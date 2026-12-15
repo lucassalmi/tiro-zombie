@@ -18,6 +18,7 @@ func build() -> void:
 	add_child(ground)
 	ground.build()
 	_build_walls()
+	_build_obstacles()
 	lighting = ArenaLighting.new()
 	lighting.name = "Lighting"
 	add_child(lighting)
@@ -63,3 +64,44 @@ func _build_walls() -> void:
 		st.material_override = stripe_mat
 		st.position.y = h / 2 - STRIPE_HEIGHT / 2
 		body.add_child(st)
+
+const OBSTACLE_COLLISION_LAYER := 1
+const PLACEHOLDER_COLOR := Color(0.45, 0.45, 0.48)
+
+func _build_obstacles() -> void:
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = PLACEHOLDER_COLOR
+	mat.roughness = 0.9
+	for o in ArenaLayout.OBSTACLES:
+		var h := ArenaLayout.collision_height(o)
+		var s: Vector3 = o["size"]
+		var body := StaticBody3D.new()
+		body.name = o["id"]
+		body.collision_layer = OBSTACLE_COLLISION_LAYER
+		body.position = o["pos"]
+		body.rotation_degrees.y = o["rot_y"]
+		add_child(body)
+		var cs := CollisionShape3D.new()
+		var mesh := MeshInstance3D.new()
+		if o["shape"] == "cylinder":
+			var cyl := CylinderShape3D.new()
+			cyl.radius = s.x / 2.0
+			cyl.height = h
+			cs.shape = cyl
+			var cm := CylinderMesh.new()
+			cm.top_radius = s.x / 2.0
+			cm.bottom_radius = s.x / 2.0
+			cm.height = h
+			mesh.mesh = cm
+		else:
+			var box := BoxShape3D.new()
+			box.size = Vector3(s.x, h, s.z)
+			cs.shape = box
+			var bm := BoxMesh.new()
+			bm.size = box.size
+			mesh.mesh = bm
+		cs.position.y = h / 2.0
+		mesh.position.y = h / 2.0
+		mesh.material_override = mat
+		body.add_child(cs)
+		body.add_child(mesh)

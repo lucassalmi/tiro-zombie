@@ -143,12 +143,18 @@ func alive_count() -> int:
 
 # ---------------- zumbis ----------------
 
-func _spawn_zombie() -> void:
+## Ponto de nascimento: dentro do mapa, longe do soldado e fora dos obstáculos.
+func _pick_spawn_point() -> Vector3:
+	var lim := ArenaLayout.HALF_SIZE - ArenaLayout.SPAWN_WALL_MARGIN
 	var pos := Vector3.ZERO
 	for i in 30:
-		pos = Vector3(randf_range(-ArenaLayout.HALF_SIZE + ArenaLayout.SPAWN_WALL_MARGIN, ArenaLayout.HALF_SIZE - ArenaLayout.SPAWN_WALL_MARGIN), 0, randf_range(-ArenaLayout.HALF_SIZE + ArenaLayout.SPAWN_WALL_MARGIN, ArenaLayout.HALF_SIZE - ArenaLayout.SPAWN_WALL_MARGIN))
-		if pos.distance_to(player.global_position) > 13.0:
+		pos = Vector3(randf_range(-lim, lim), 0, randf_range(-lim, lim))
+		if pos.distance_to(player.global_position) > 13.0 and not ArenaLayout.is_blocked(pos, ArenaLayout.SPAWN_OBSTACLE_MARGIN):
 			break
+	return pos
+
+func _spawn_zombie() -> void:
+	var pos := _pick_spawn_point()
 	var z := Zombie.new()
 	z.setup(self, player, float(kills))
 	z.position = pos
