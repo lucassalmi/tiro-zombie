@@ -115,3 +115,6 @@ SOLDADO NOVO (NÃO é CC0; uso liberado em jogo pelos termos do Mixamo, aceito p
 - assets/models/soldier2/anims/{idle,run,run_back,run_left,run_right,death}.fbx : Mixamo (Adobe) - "Rifle Aiming Idle", "Rifle Run", "Run Backwards", "Strafe Left", "Strafe Right", "Death From The Front"
 
 TEXTURA DO MURO (CC0, ambientCG): "PavingStones084" 1K JPG - https://ambientcg.com/view?id=PavingStones084 - assets/textures/wall/{color,normal(GL),roughness,ao}.jpg
+
+Fonte - NAO e CC0 (excecao aceita pelo Lucas em 15/12/2026):
+- assets/fonts/BlackOpsOne-Regular.ttf : "Black Ops One" - The Black-Ops Project Authors - SIL Open Font License 1.1 (OFL) - https://fonts.google.com/specimen/Black+Ops+One - licenca em assets/fonts/OFL.txt
