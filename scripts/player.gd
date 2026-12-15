@@ -21,6 +21,8 @@ const WEAPONS := {
 }
 
 var main: Node # main.gd (efeitos, sons, explosões)
+## Camada de renderização do soldado (os zumbis ficam na camada de valor 2).
+const PLAYER_RENDER_LAYER := 4
 var rig: SoldierRig
 var flashlight: SpotLight3D
 
@@ -60,7 +62,7 @@ func _ready() -> void:
 	rig.weapon = weapon
 	add_child(rig)
 	for mi in rig.find_children("*", "MeshInstance3D", true, false):
-		(mi as MeshInstance3D).layers = 2
+		(mi as MeshInstance3D).layers = PLAYER_RENDER_LAYER
 	# lanterna presa na arma + luz suave em volta do jogador
 	flashlight = SpotLight3D.new()
 	flashlight.light_color = Color(0.95, 0.95, 1.0)
@@ -69,6 +71,7 @@ func _ready() -> void:
 	flashlight.spot_angle = 26.0
 	flashlight.spot_angle_attenuation = 1.6
 	flashlight.shadow_enabled = true
+	flashlight.shadow_caster_mask = 0xFFFFF & ~PLAYER_RENDER_LAYER # o soldado não faz sombra no próprio facho
 	flashlight.position = Vector3(0.15, 1.5, -0.3)
 	flashlight.rotation_degrees = Vector3(-13, 0, 0)
 	add_child(flashlight)
