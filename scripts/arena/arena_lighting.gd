@@ -13,6 +13,8 @@ const MOON_COLOR := Color(0.62, 0.72, 0.95)
 const MOON_ENERGY := 0.35
 const MOON_ROTATION := Vector3(-58, -35, 0)
 const MOON_SHADOW_DISTANCE := 45.0
+const FOG_COLOR := Color(0.045, 0.060, 0.085) # azulado da noite
+const FOG_DENSITY := 0.008
 const LAMP_HEIGHT := 5.5
 const LAMP_COLOR := Color(1.0, 0.62, 0.3)
 const LAMP_ENERGY := 1.6
@@ -36,6 +38,9 @@ func build() -> void:
 	env.ssao_enabled = true
 	env.ssao_radius = SSAO_RADIUS
 	env.ssao_intensity = SSAO_INTENSITY
+	env.fog_enabled = true
+	env.fog_light_color = FOG_COLOR
+	env.fog_density = FOG_DENSITY
 	we.environment = env
 	add_child(we)
 

@@ -1,0 +1,69 @@
+extends "res://tools/tests/test_base.gd"
+## Testa chão (dentro com colisão, fora só visual), névoa e barricada nos muros.
+
+func _model_box(n: Node3D) -> AABB:
+	var acc: Array = []
+	_collect(n, Transform3D.IDENTITY, acc)
+	var box: AABB = acc[0]
+	for a in acc:
+		box = box.merge(a)
+	return box
+
+func _collect(n: Node, xf: Transform3D, acc: Array) -> void:
+	var t := xf
+	if n is Node3D:
+		t = xf * (n as Node3D).transform
+	if n is MeshInstance3D:
+		acc.append(t * (n as MeshInstance3D).get_aabb())
+	for c in n.get_children():
+		_collect(c, t, acc)
+
+func _initialize() -> void:
+	await process_frame
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	get_root().add_child(main)
+	await process_frame
+	await process_frame
+	await physics_frame
+	var arena: Arena = main.arena
+	var space: PhysicsDirectSpaceState3D = main.get_world_3d().direct_space_state
+
+	# chão de dentro sólido, de fora sem colisão
+	var q_in := PhysicsRayQueryParameters3D.create(Vector3(10, 2, 10), Vector3(10, -2, 10), 1)
+	check(not space.intersect_ray(q_in).is_empty(), "chão de dentro tem colisão (camada 1)")
+	var q_out := PhysicsRayQueryParameters3D.create(Vector3(40, 2, 40), Vector3(40, -2, 40), 1)
+	check(space.intersect_ray(q_out).is_empty(), "chão de fora não tem colisão")
+	var out_visual := arena.ground.get_node_or_null("OutsideGround")
+	check(out_visual != null and out_visual.find_children("*", "CollisionObject3D", true, false).is_empty(), "existe chão de fora visual, sem colisão")
+
+	# névoa
+	var env := (arena.lighting.find_children("*", "WorldEnvironment", true, false)[0] as WorldEnvironment).environment
+	check(env.fog_enabled, "névoa ligada")
+
+	# barricada: pelo menos uma peça perto de cada muro e nenhuma avançando mais de 0,5 m para dentro
+	var near := {"N": 0, "S": 0, "L": 0, "O": 0}
+	for row in ArenaLayout.BARRICADE:
+		var p: Vector3 = row["pos"]
+		if p.z < -ArenaLayout.HALF_SIZE + 2: near["N"] += 1
+		if p.z > ArenaLayout.HALF_SIZE - 2: near["S"] += 1
+		if p.x > ArenaLayout.HALF_SIZE - 2: near["L"] += 1
+		if p.x < -ArenaLayout.HALF_SIZE + 2: near["O"] += 1
+	for k in near:
+		check(near[k] >= 1, "barricada perto do muro %s" % k)
+	var worst := 0.0
+	for piece in arena.decor.get_children():
+		var pn := piece as Node3D
+		if pn.position.y < 1.0 or absf(maxf(absf(pn.position.x), absf(pn.position.z)) - 28.4) > 0.5:
+			continue
+		var box := _model_box(pn) # já vem no espaço do Decor (inclui a posição e a rotação da peça)
+		var along_z := absf(pn.position.z) > absf(pn.position.x)
+		var most_inside := 99.0
+		for i in 8:
+			var c := box.get_endpoint(i)
+			most_inside = minf(most_inside, absf(c.z) if along_z else absf(c.x))
+		worst = maxf(worst, ArenaLayout.HALF_SIZE - most_inside)
+	check(worst <= 0.5, "nenhuma peça de barricada avança mais de 0,5 m para dentro (pior: %.2f m)" % worst)
+
+	main.queue_free()
+	await process_frame
+	finish()
