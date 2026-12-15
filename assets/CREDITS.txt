@@ -12,6 +12,7 @@ Packs de origem:
 - Free Firearm Sound Library - autor: Ben Jaszczak, Brian Nelson, Kevin Heras, Matthew Nanney - https://opengameart.org/content/the-free-firearm-sound-library - CC0
 - Kenney Impact Sounds - autor: Kenney (kenney.nl) - https://kenney.nl/assets/impact-sounds - CC0
 - Kenney Interface Sounds - autor: Kenney (kenney.nl) - https://kenney.nl/assets/interface-sounds - CC0
+- Radio Noise 1 - autor: Kresiek The Furry - https://opengameart.org/content/radio-noise-1 - CC0
 - Kenney Sci-fi Sounds - autor: Kenney (kenney.nl) - https://kenney.nl/assets/sci-fi-sounds - CC0
 - Zombies Sound Pack - autor: artisticdude - https://opengameart.org/content/zombies-sound-pack - CC0
 - Zombie noises and moans - autor: ianzazz - https://opengameart.org/content/zombie-noises-and-moans - CC0
@@ -55,6 +56,16 @@ Arquivos (nome no jogo : origem):
 - zombie_hurt_3.ogg : OpenGameArt Zombies Sound Pack (artisticdude): zombie-6.wav
 - zombie_rise_1.ogg : OpenGameArt Zombie noises and moans (ianzazz): zombienoise1.ogg
 - zombie_rise_2.ogg : OpenGameArt Zombie noises and moans (ianzazz): zombienoise2.ogg
+- radio_click_1.ogg : Kenney Interface Sounds: switch_001 (mono)
+- radio_click_2.ogg : Kenney Interface Sounds: switch_002 (mono)
+- radio_hiss_1.ogg : Radio Noise 1 (Kresiek The Furry, https://opengameart.org/content/radio-noise-1, CC0): radio_noise_loop.wav, trecho 30,0-38,0 s, passa-alta 300 Hz, pontas emendadas para repetir
+- radio_crackle_1.ogg : Radio Noise 1 (Kresiek The Furry, https://opengameart.org/content/radio-noise-1, CC0): trecho 26,26-26,36 s
+- radio_crackle_2.ogg : Radio Noise 1 (Kresiek The Furry, CC0): trecho 38,96-39,06 s
+- radio_crackle_3.ogg : Radio Noise 1 (Kresiek The Furry, CC0): trecho 46,56-46,66 s
+- radio_crackle_4.ogg : Radio Noise 1 (Kresiek The Furry, CC0): trecho 17,90-18,00 s
+- radio_squelch_1.ogg : Radio Noise 1 (Kresiek The Furry, CC0): trecho 6,68-6,93 s
+- radio_squelch_2.ogg : Radio Noise 1 (Kresiek The Furry, CC0): trecho 26,94-27,19 s
+- radio_squelch_3.ogg : Radio Noise 1 (Kresiek The Furry, CC0): trecho 2,09-2,34 s
 
 Modelos da arena - todos CC0 (dominio publico), autor: Quaternius.
 Packs: Zombie Apocalypse Kit - https://quaternius.com (arquivos originais em glTF) / Stylized Nature MegaKit - https://quaternius.com/packs/stylizednaturemegakit.html
