@@ -1,14 +1,19 @@
 extends SceneTree
 # Ferramenta de desenvolvimento: renderiza o SoldierRig em vários estados para conferir as poses.
-# Uso: godot --path . -s res://tools/pose_test.gd -- <pasta_saida>
+# Uso: godot --path . -s res://tools/pose_test.gd -- <pasta_saida> [--model <caminho>]
+# Com --model, todos os soldados usam esse modelo (res:// ou arquivo .glb/.gltf fora do projeto).
 
 var rigs: Array = []
 
 func _initialize() -> void:
 	var out_dir := "user://"
+	var model_path := ""
 	var args := OS.get_cmdline_user_args()
-	if args.size() > 0:
+	if args.size() > 0 and args[0] != "--model":
 		out_dir = args[0]
+	var mi := args.find("--model")
+	if mi >= 0 and mi + 1 < args.size():
+		model_path = args[mi + 1]
 	await process_frame
 	var root3d := Node3D.new()
 	get_root().add_child(root3d)
@@ -36,6 +41,13 @@ func _initialize() -> void:
 	var x := 0.0
 	for c in cases:
 		var r := SoldierRig.new()
+		if model_path != "":
+			var m := RigRequirements.load_model(model_path)
+			if m == null:
+				push_error("não consegui abrir o modelo: " + model_path)
+				quit(1)
+				return
+			r.model_override = m
 		r.weapon = c[0]
 		root3d.add_child(r)
 		r.position = Vector3(x, 0, 0)

@@ -43,6 +43,8 @@ const SLIDE_POSE := [
 ## Deslocamento do peito na pose de deslizar (o corpo desce e inclina pra trás)
 const SLIDE_CHEST_OFFSET := Vector3(0, -0.72, 0.28)
 
+## Só para testes de ferramenta: se definido antes de entrar na árvore, é usado no lugar do soldado padrão.
+var model_override: Node3D = null
 var model: Node3D
 var skel: Skeleton3D
 var anim: AnimationPlayer
@@ -74,7 +76,7 @@ var _chest := -1
 var _reload_t := 0.0
 
 func _ready() -> void:
-	model = MODEL.instantiate()
+	model = model_override if model_override != null else MODEL.instantiate()
 	add_child(model)
 	model.rotation_degrees.y = 180.0 # o modelo olha para +Z; o rig olha para -Z
 	skel = model.find_children("*", "Skeleton3D", true, false)[0]
@@ -84,7 +86,8 @@ func _ready() -> void:
 		if a:
 			a.loop_mode = Animation.LOOP_LINEAR
 	_chest = skel.find_bone("Chest")
-	_recolor()
+	if model_override == null:
+		_recolor() # os nomes de material são do soldado padrão
 
 	# Arma (pivot = ponto da empunhadura, -Z = cano)
 	gun_pivot = Node3D.new()
