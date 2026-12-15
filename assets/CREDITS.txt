@@ -33,8 +33,8 @@ Arquivos (nome no jogo : origem):
 - hit_1.ogg : Kenney Impact Sounds: impactSoft_heavy_000 + impactWood_light_000 (montado)
 - hit_2.ogg : Kenney Impact Sounds: impactSoft_heavy_001 + impactWood_light_001 (montado)
 - hit_3.ogg : Kenney Impact Sounds: impactSoft_heavy_002 + impactWood_light_002 (montado)
-- hurt_1.ogg : OpenGameArt Hurt Sound Effects (CC0): hurt_05.mp3
-- hurt_2.ogg : OpenGameArt Hurt Sound Effects (CC0): hurt_05.mp3, mais grave (variação)
+- hurt_1.ogg : Pixabay "grunt-1" (freesound_community, id 85280) - https://pixabay.com/sound-effects/search/grunt/ - Pixabay Content License (uso livre, NÃO é CC0; escolha do Lucas); recortado em 0,6 s e normalizado
+- hurt_2.ogg : o mesmo grunt-1 do Pixabay, um pouco mais grave (variação)
 - pickup_1.ogg : Kenney Interface Sounds: confirmation_002
 - pistol_1.ogg : Free Firearm Sound Library: Walther PPQ/X_31P.wav, tiro em 1.08s
 - pistol_2.ogg : Free Firearm Sound Library: Walther PPQ/X_31P.wav, tiro em 5.24s
