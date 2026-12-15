@@ -27,6 +27,7 @@ var _trauma := 0.0
 var _cam_pos := Vector3.ZERO
 var auto_aim: Variant = null # usado só pelo teste automático (tools/playtest.gd)
 var in_intro := false
+var max_infected := 0 # maior número de infectados da partida (tela de morte)
 var _intro: Intro
 var _release_lock := false # soldado continua travado até soltar as teclas de ação
 var _intro_end_frame := -1
@@ -129,7 +130,11 @@ func _actions_held() -> bool:
 
 # ---------------- loop ----------------
 
+func infected_count() -> int:
+	return alive_count() + pending
+
 func _process(delta: float) -> void:
+	max_infected = maxi(max_infected, infected_count())
 	if _release_lock and not in_intro and not _actions_held():
 		player.controls_locked = false
 		_release_lock = false
@@ -217,6 +222,7 @@ func _spawn_zombie() -> void:
 func _on_zombie_killed(z: Zombie) -> void:
 	kills += 1
 	pending += 2
+	hud.on_kill()
 	var r := randf()
 	if r < 0.16 and player.reserve["rifle"] < player.max_reserve["rifle"]:
 		_drop("ammo", z.global_position)

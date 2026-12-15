@@ -8,14 +8,13 @@ var font: Font
 
 var _hit_t := 0.0
 var _hurt_t := 0.0
-var _msg := ""
-var _msg_t := 0.0
-var _intro_t := 7.0
+var logic := HudLogic.new()
 
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	font = ThemeDB.fallback_font
+	logic.start_match()
 
 func flash_hit() -> void:
 	_hit_t = 0.12
@@ -25,17 +24,25 @@ func flash_hurt() -> void:
 
 ## Mostra de novo a lista de controles (usado quando a abertura termina).
 func show_controls() -> void:
-	_intro_t = 7.0
+	logic.show_controls()
+
+## O jogo avisa a cada zumbi morto (pulo do número, +N e esporos).
+func on_kill() -> void:
+	logic.on_kill()
 
 func notify(t: String) -> void:
-	_msg = t
-	_msg_t = 1.8
+	logic.show_message(t)
 
 func _process(delta: float) -> void:
 	_hit_t = max(0.0, _hit_t - delta)
 	_hurt_t = max(0.0, _hurt_t - delta)
-	_msg_t = max(0.0, _msg_t - delta)
-	_intro_t = max(0.0, _intro_t - delta)
+	if get_tree().paused:
+		queue_redraw()
+		return
+	logic.tick(delta)
+	logic.update_weapon(player.weapon)
+	logic.update_record(main.kills, main.best)
+	logic.update_stamina(player.stamina, delta)
 	queue_redraw()
 
 func _text(pos: Vector2, t: String, size: int, col: Color, align := HORIZONTAL_ALIGNMENT_LEFT, width := -1.0) -> void:
@@ -72,8 +79,8 @@ func _draw() -> void:
 		_text(Vector2(vs.x - 220, 30), "RECORDE %d" % main.best, 15, dim)
 
 	# controles
-	if _intro_t > 0.0:
-		var a: float = clamp(_intro_t, 0.0, 1.0)
+	if logic.controls_t > 0.0:
+		var a: float = clamp(logic.controls_t, 0.0, 1.0)
 		var lines := ["WASD  mover", "MOUSE  mirar", "BOTÃO ESQ  atirar", "SHIFT  correr (arma pra cima, não atira)", "C / CTRL / ESPAÇO  deslizar (correndo)", "R  recarregar     1 / 2  pistola / M4", "G ou BOTÃO DIR  granada     ESC  pausa"]
 		for i in lines.size():
 			_text(Vector2(24, 110 + i * 22), lines[i], 16, Color(white.r, white.g, white.b, a * 0.9))
@@ -131,8 +138,8 @@ func _draw() -> void:
 	elif player.ammo[player.weapon] == 0:
 		_text(m + Vector2(-60, 40), "SEM MUNIÇÃO", 13, Color(1, 0.4, 0.3), HORIZONTAL_ALIGNMENT_CENTER, 120)
 
-	if _msg_t > 0.0:
-		_text(Vector2(0, vs.y * 0.5 - 120), _msg, 20, Color(1, 0.9, 0.5, min(1.0, _msg_t)), HORIZONTAL_ALIGNMENT_CENTER, vs.x)
+	if logic.message_t > 0.0:
+		_text(Vector2(0, vs.y * 0.5 - 120), logic.message, 20, Color(1, 0.9, 0.5, min(1.0, logic.message_t)), HORIZONTAL_ALIGNMENT_CENTER, vs.x)
 
 	# telas
 	if player.dead:
