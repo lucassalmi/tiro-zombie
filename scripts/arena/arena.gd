@@ -11,6 +11,7 @@ const WALL_COLLISION_EXTRA_HEIGHT := 2.0 # a colisão é mais alta que o muro (s
 
 var ground: ArenaGround
 var lighting: ArenaLighting
+var navigation: ArenaNavigation
 
 func build() -> void:
 	ground = ArenaGround.new()
@@ -19,6 +20,10 @@ func build() -> void:
 	ground.build()
 	_build_walls()
 	_build_obstacles()
+	navigation = ArenaNavigation.new()
+	navigation.name = "Navigation"
+	add_child(navigation)
+	navigation.bake_now()
 	lighting = ArenaLighting.new()
 	lighting.name = "Lighting"
 	add_child(lighting)

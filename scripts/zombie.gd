@@ -8,6 +8,8 @@ const MODEL := preload("res://assets/models/zombie.glb")
 const SCALE := 1.25
 const ATTACK_RANGE := 1.35
 const ATTACK_DAMAGE := 12.0
+const REPATH_INTERVAL := 0.3 # de quanto em quanto tempo refaz o caminho (cada zumbi começa com um atraso diferente)
+const STRAIGHT_PATH_POINTS := 2 # caminho com até 2 pontos = reto até o soldado
 
 var main: Node
 var target: Player
@@ -26,6 +28,8 @@ var _knock := Vector3.ZERO
 var _cur := ""
 var _groan_t := 0.0
 var _hurt_cd := 0.0
+var _agent: NavigationAgent3D
+var _repath_t := 0.0
 
 func setup(p_main: Node, p_target: Player, difficulty: float) -> void:
 	main = p_main
@@ -39,6 +43,12 @@ func setup(p_main: Node, p_target: Player, difficulty: float) -> void:
 
 func _ready() -> void:
 	add_to_group("zombies")
+	_agent = NavigationAgent3D.new()
+	_agent.avoidance_enabled = false
+	_agent.path_desired_distance = 0.6
+	_agent.target_desired_distance = 0.5
+	add_child(_agent)
+	_repath_t = randf_range(0.0, REPATH_INTERVAL)
 	collision_layer = 4
 	collision_mask = 1 | 2 | 4
 	motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
@@ -105,7 +115,7 @@ func _physics_process(delta: float) -> void:
 	var to := target.global_position - global_position
 	to.y = 0.0
 	var dist := to.length()
-	var dir := to / maxf(dist, 0.001)
+	var dir := chase_direction(target.global_position)
 
 	if target.dead:
 		_play("Idle", 0.3)
@@ -147,6 +157,29 @@ func _physics_process(delta: float) -> void:
 	else:
 		_play("Walk", 0.2)
 		anim.speed_scale = speed / 1.6
+
+## Direção em que o zumbi anda. Reta até o soldado (como sempre foi); só contorna quando há obstáculo no meio.
+func chase_direction(goal: Vector3) -> Vector3:
+	var straight := goal - global_position
+	straight.y = 0.0
+	if straight.length() < 0.001:
+		return Vector3.ZERO
+	straight = straight.normalized()
+	var arena = main.get("arena") if main != null else null
+	if arena == null or arena.navigation == null or not arena.navigation.is_ready():
+		return straight
+	_repath_t -= get_physics_process_delta_time()
+	if _repath_t <= 0.0:
+		_repath_t = REPATH_INTERVAL
+		_agent.target_position = goal
+	var next_point := _agent.get_next_path_position() # também atualiza o caminho depois de mudar o alvo
+	if _agent.get_current_navigation_path().size() <= STRAIGHT_PATH_POINTS:
+		return straight
+	var next := next_point - global_position
+	next.y = 0.0
+	if next.length() < 0.05:
+		return straight
+	return next.normalized()
 
 func _t_attack(_delta: float, dist: float) -> void:
 	if not _attack_hit and _t >= 0.35:
