@@ -91,6 +91,44 @@ func _initialize() -> void:
 				obst_shadow += 1
 	check(obst_shadow > 0, "obstáculos continuam projetando sombra")
 
+	# manchas de grama no chão (V.1)
+	var np := ArenaLayout.GRASS_PATCHES.size()
+	check(np >= 20 and np <= 35, "entre 20 e 35 manchas de grama (%d)" % np)
+	var radii_ok := true
+	for g in ArenaLayout.GRASS_PATCHES:
+		if g.z < 2.5 or g.z > 7.0:
+			radii_ok = false
+	check(radii_ok, "raio de cada mancha entre 2,5 e 7 m")
+	var covered := 0
+	var total := 0
+	var gx := -27.5
+	while gx <= 27.5:
+		var gz := -27.5
+		while gz <= 27.5:
+			total += 1
+			if ArenaLayout.grass_cover(Vector3(gx, 0, gz)):
+				covered += 1
+			gz += 0.5
+		gx += 0.5
+	var frac := float(covered) / float(total)
+	check(frac >= 0.40 and frac <= 0.60, "cerca de metade do chão é grama (%.2f)" % frac)
+	check(ArenaLayout.GRASS_COVER_TARGET == 0.5, "alvo de cobertura 0,5")
+	check(ArenaGround.PATCH_EDGE_JITTER <= 1.0, "borda irregular até 1 m")
+	var gmat: ShaderMaterial = null
+	for mi in arena.ground.find_children("*", "MeshInstance3D", true, false):
+		if mi.get_parent() is StaticBody3D:
+			gmat = (mi as MeshInstance3D).material_override as ShaderMaterial
+	check(gmat != null and int(gmat.get_shader_parameter("patch_count")) == np, "shader recebe a mesma quantidade de manchas")
+	var arr = gmat.get_shader_parameter("patches") if gmat != null else null
+	var same: bool = arr != null and arr.size() >= np
+	if same:
+		for i in np:
+			var v: Vector4 = arr[i]
+			var g: Vector3 = ArenaLayout.GRASS_PATCHES[i]
+			if not (is_equal_approx(v.x, g.x) and is_equal_approx(v.y, g.y) and is_equal_approx(v.z, g.z)):
+				same = false
+	check(same, "manchas do shader iguais às da tabela, item por item")
+
 	main.queue_free()
 	await process_frame
 	finish()

@@ -9,6 +9,8 @@ const THICKNESS := 1.0
 const OUTSIDE_SIZE := 220.0 # lado do chão visual de fora (sem colisão)
 const OUTSIDE_OVERLAP := 0.2 # as faixas de fora entram um pouco por baixo do chão de dentro (sem fresta)
 const OUTSIDE_Y := -0.02 # um pouco abaixo do chão de dentro (evita brilho duplo na emenda)
+const PATCH_EDGE_JITTER := 0.8 # a borda das manchas de grama varia até isso (m), só visual
+const MAX_PATCHES := 40 # tamanho do array de manchas no shader (a tabela tem que caber)
 
 ## Asfalto escuro e rachado, faixas de rua apagadas e manchas de grama nas rachaduras.
 const SHADER := """
@@ -17,6 +19,11 @@ render_mode diffuse_burley;
 varying vec3 wpos;
 const vec3 ASPHALT = vec3(0.060, 0.064, 0.074);
 const vec3 GRASS = vec3(0.035, 0.080, 0.040);
+const vec3 GRASS_FLOOR = vec3(0.075, 0.150, 0.060); // grama das manchas grandes (mais clara, aparece no escuro)
+const vec3 SOIL = vec3(0.040, 0.034, 0.026);
+const float EDGE_JITTER = %JITTER%;
+uniform vec4 patches[%MAXP%]; // x, z, raio, 0
+uniform int patch_count;
 const vec3 PAINT = vec3(0.34, 0.30, 0.13);
 const float CRACK_SCALE = 0.22;   // tamanho das placas (menor = placas maiores)
 const float CRACK_WIDTH = 0.055;
@@ -56,11 +63,21 @@ void fragment() {
 	// grama nas rachaduras (só onde o ruído deixa)
 	float gmask = crack * smoothstep(0.50, 0.62, vnoise(p * 0.9 + 7.0));
 	col = mix(col, GRASS * (0.7 + 0.6 * grain), gmask);
-	// faixas de rua apagadas
+	// manchas grandes de grama: borda irregular por ruído
+	float dmin = 100.0;
+	for (int i = 0; i < %MAXP%; i++) {
+		if (i >= patch_count) { break; }
+		dmin = min(dmin, length(p - patches[i].xy) - patches[i].z);
+	}
+	dmin += (vnoise(p * 0.7) - 0.5) * 2.0 * EDGE_JITTER;
+	float pmask = 1.0 - smoothstep(-0.3, 0.3, dmin);
+	vec3 gcol = mix(GRASS_FLOOR, SOIL, 0.35 * smoothstep(0.55, 0.8, vnoise(p * 2.3 + 3.0))) * (0.7 + 0.6 * grain);
+	col = mix(col, gcol, pmask);
+	// faixas de rua apagadas (somem por baixo da grama)
 	float lane_x = step(abs(p.x), LANE_HALF_WIDTH) * step(fract(p.y / LANE_DASH), 0.55);
 	float lane_z = step(abs(p.y), LANE_HALF_WIDTH) * step(fract(p.x / LANE_DASH), 0.55);
 	float worn = smoothstep(0.35, 0.75, vnoise(p * 3.1));
-	col = mix(col, PAINT * 0.5, max(lane_x, lane_z) * worn * 0.8);
+	col = mix(col, PAINT * 0.5, max(lane_x, lane_z) * worn * 0.8 * (1.0 - pmask));
 	ALBEDO = col;
 	ROUGHNESS = 0.9;
 }
@@ -106,9 +123,16 @@ func build() -> void:
 	fmesh.mesh = bm
 	fmesh.position.y = -THICKNESS / 2.0
 	var sh := Shader.new()
-	sh.code = SHADER
+	sh.code = SHADER.replace("%MAXP%", str(MAX_PATCHES)).replace("%JITTER%", str(PATCH_EDGE_JITTER))
 	var smat := ShaderMaterial.new()
 	smat.shader = sh
+	var patches := PackedVector4Array()
+	patches.resize(MAX_PATCHES)
+	for i in ArenaLayout.GRASS_PATCHES.size():
+		var g: Vector3 = ArenaLayout.GRASS_PATCHES[i]
+		patches[i] = Vector4(g.x, g.y, g.z, 0.0)
+	smat.set_shader_parameter("patches", patches)
+	smat.set_shader_parameter("patch_count", ArenaLayout.GRASS_PATCHES.size())
 	fmesh.material_override = smat
 	floor_body.add_child(fmesh)
 	_build_outside()

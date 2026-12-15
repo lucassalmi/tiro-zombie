@@ -145,6 +145,26 @@ const INSIDE_DECOR: Array[Dictionary] = [
 	{"model": "res://assets/models/arena/RockPath_Square_Wide.gltf", "pos": Vector3(-2.9, 0, 3.3), "rot_y": 265, "scale": 1.00},
 ]
 
+## Manchas de grama no chão ("rua tomada"): cada item é (x, z, raio). Escritas à mão; as primeiras 4 encostam nos
+## obstáculos, as 4 seguintes tocam a barricada. O chão (shader) e o mato (ArenaVegetation) leem esta mesma lista.
+const GRASS_PATCHES: Array[Vector3] = [
+	Vector3(5.5, -15.5, 3.5), Vector3(16, 3, 3.2), Vector3(-4, 16, 3.5), Vector3(-16.5, -3.5, 3.2),
+	Vector3(-12, -27, 4.5), Vector3(16, 26, 5.0), Vector3(27, -8, 4.5), Vector3(-27, 10, 4.5),
+	Vector3(18.1, -26.0, 6.3), Vector3(-22.4, -14.1, 5.4), Vector3(3.3, -0.5, 5.7), Vector3(-14.7, 25.9, 6.2),
+	Vector3(24.9, 16.5, 4.4), Vector3(7.9, 15.8, 6.4), Vector3(-3.9, -10.8, 3.3), Vector3(12.0, -8.9, 3.3),
+	Vector3(-10.2, 4.9, 5.5), Vector3(-12.7, -17.7, 3.2), Vector3(1.0, -23.1, 5.6), Vector3(-10.0, -7.3, 4.5),
+	Vector3(17.4, 11.7, 4.3), Vector3(0.6, 25.7, 5.7), Vector3(24.5, 24.8, 4.9), Vector3(24.5, 1.3, 3.1),
+	Vector3(-24.8, 22.6, 5.1), Vector3(-22.0, 1.4, 4.6),
+]
+const GRASS_COVER_TARGET := 0.5 # fração do chão de dentro que é grama (os testes aceitam de 0,40 a 0,60)
+
+## Verdadeiro se o ponto (no chão) está dentro de alguma mancha de grama.
+static func grass_cover(p: Vector3) -> bool:
+	for g in GRASS_PATCHES:
+		if Vector2(p.x - g.x, p.z - g.y).length() <= g.z:
+			return true
+	return false
+
 ## Vegetação (ArenaVegetation lê estes valores).
 const GRASS_MAX_HEIGHT := 0.6 # mato dentro da arena nunca passa disso (não esconde zumbi visto de cima)
 const GRASS_INSTANCES := 3500 # quantos tufos de mato dentro da arena
