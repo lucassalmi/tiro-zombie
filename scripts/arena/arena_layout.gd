@@ -21,10 +21,10 @@ const SPAWN_OBSTACLE_MARGIN := 1.0 # zumbi não nasce a menos disso de um obstá
 ## "extras" são cópias do modelo (deslocamentos) para formar um grupo (barris, pneus); a colisão cobre o grupo todo.
 ## Obstáculos fixos (com colisão).
 const OBSTACLES: Array[Dictionary] = [
-	{"id": "carro", "model": "res://assets/models/arena/Vehicle_Pickup.gltf", "pos": Vector3(5, 0, -18), "rot_y": 20.0, "scale": 1.0, "height": "tall", "shape": "box", "size": Vector3(2.3, 0, 5.2), "extras": []},
-	{"id": "barris", "model": "res://assets/models/arena/Barrel.gltf", "pos": Vector3(18, 0, 5), "rot_y": 0.0, "scale": 1.0, "height": "low", "shape": "cylinder", "size": Vector3(1.8, 0, 0), "extras": [Vector3(-0.5, 0, 0.2), Vector3(0.5, 0, 0.2), Vector3(0, 0, -0.5)]},
-	{"id": "container", "model": "res://assets/models/arena/Container_Green.gltf", "pos": Vector3(-5, 0, 18), "rot_y": 0.0, "scale": 1.0, "height": "tall", "shape": "box", "size": Vector3(5.7, 0, 2.56), "extras": []},
-	{"id": "pneus", "model": "res://assets/models/arena/Wheels_Stack.gltf", "pos": Vector3(-18, 0, -5), "rot_y": 0.0, "scale": 1.0, "height": "low", "shape": "cylinder", "size": Vector3(1.6, 0, 0), "extras": [Vector3(-0.45, 0, 0), Vector3(0.45, 0, 0.1), Vector3(0, 0, -0.5)]},
+	{"id": "carro", "model": "res://assets/models/arena/Vehicle_Pickup.gltf", "pos": Vector3(5, 0, -18), "rot_y": 20.0, "scale": 1.0, "height": "tall", "shape": "box", "size": Vector3(2.3, 0, 5.2), "extras": [], "overgrowth": {"ring": 22, "top": 8}},
+	{"id": "barris", "model": "res://assets/models/arena/Barrel.gltf", "pos": Vector3(18, 0, 5), "rot_y": 0.0, "scale": 1.0, "height": "low", "shape": "cylinder", "size": Vector3(1.8, 0, 0), "extras": [Vector3(-0.5, 0, 0.2), Vector3(0.5, 0, 0.2), Vector3(0, 0, -0.5)], "overgrowth": {"ring": 14, "top": 0}},
+	{"id": "container", "model": "res://assets/models/arena/Container_Green.gltf", "pos": Vector3(-5, 0, 18), "rot_y": 0.0, "scale": 1.0, "height": "tall", "shape": "box", "size": Vector3(5.7, 0, 2.56), "extras": [], "overgrowth": {"ring": 24, "top": 10}},
+	{"id": "pneus", "model": "res://assets/models/arena/Wheels_Stack.gltf", "pos": Vector3(-18, 0, -5), "rot_y": 0.0, "scale": 1.0, "height": "low", "shape": "cylinder", "size": Vector3(1.6, 0, 0), "extras": [Vector3(-0.45, 0, 0), Vector3(0.45, 0, 0.1), Vector3(0, 0, -0.5)], "overgrowth": {"ring": 14, "top": 0}},
 ]
 
 ## Barricada: peças em cima do muro (só visuais; a colisão é a dos muros).
@@ -167,8 +167,10 @@ static func grass_cover(p: Vector3) -> bool:
 
 ## Vegetação (ArenaVegetation lê estes valores).
 const GRASS_MAX_HEIGHT := 0.6 # mato dentro da arena nunca passa disso (não esconde zumbi visto de cima)
-const GRASS_INSTANCES := 3500 # quantos tufos de mato dentro da arena
+const GRASS_INSTANCES := 5000 # quantos tufos de mato dentro da arena
 const GRASS_TUFT_MAX_HEIGHT := 0.45 # nenhum tufo passa disso: em proporção com o chão e com o soldado (1,8 m)
+const WALL_OVERGROWTH_SHARE := 0.5 # fração do comprimento de cada muro com plantas grandes encostadas por dentro
+const WALL_OVERGROWTH_PER_M := 2.0 # plantas por metro de trecho
 const WALL_CLEARANCE_GRASS := 1.0 # distância mínima do mato até o muro, por dentro
 const TREES_OUTSIDE := 48 # árvores extras do lado de fora (além das da tabela OUTSIDE)
 const GRASS_MODELS: Array[String] = [
@@ -201,13 +203,15 @@ static func footprint_radius(o: Dictionary) -> float:
 ## Verdadeiro se o ponto (no chão) está dentro da pegada de algum obstáculo aumentada de "margin".
 static func is_blocked(pos: Vector3, margin: float) -> bool:
 	for o in OBSTACLES:
-		var c: Vector3 = o["pos"]
-		var s: Vector3 = o["size"]
-		if o["shape"] == "cylinder":
-			if Vector2(pos.x - c.x, pos.z - c.z).length() <= s.x / 2.0 + margin:
-				return true
-		else:
-			var d := Vector2(pos.x - c.x, pos.z - c.z).rotated(deg_to_rad(o["rot_y"]))
-			if absf(d.x) <= s.x / 2.0 + margin and absf(d.y) <= s.z / 2.0 + margin:
-				return true
+		if in_footprint(o, pos, margin):
+			return true
 	return false
+
+## Verdadeiro se o ponto está dentro da pegada deste obstáculo aumentada de "margin".
+static func in_footprint(o: Dictionary, pos: Vector3, margin: float) -> bool:
+	var c: Vector3 = o["pos"]
+	var s: Vector3 = o["size"]
+	if o["shape"] == "cylinder":
+		return Vector2(pos.x - c.x, pos.z - c.z).length() <= s.x / 2.0 + margin
+	var d := Vector2(pos.x - c.x, pos.z - c.z).rotated(deg_to_rad(o["rot_y"]))
+	return absf(d.x) <= s.x / 2.0 + margin and absf(d.y) <= s.z / 2.0 + margin

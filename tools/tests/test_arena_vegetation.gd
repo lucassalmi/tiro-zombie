@@ -42,6 +42,42 @@ func _initialize() -> void:
 			inside += 1
 	check(inside == 0, "toda árvore fica fora da arena (%d dentro)" % inside)
 
+	# V.2: tufos nas manchas, mato nos obstáculos e na barricada
+	var in_cover := 0
+	for p in a:
+		if ArenaLayout.grass_cover(p):
+			in_cover += 1
+	var share := float(in_cover) / float(a.size())
+	check(share >= 0.65, "pelo menos 65%% dos tufos dentro das manchas (%.2f)" % share)
+	for o in ArenaLayout.OBSTACLES:
+		var og: Dictionary = o["overgrowth"]
+		var ring := ArenaVegetation.ring_positions(o)
+		var near := 0
+		var in_foot := 0
+		for p in ring:
+			if ArenaLayout.in_footprint(o, p, 0.6):
+				near += 1
+			if ArenaLayout.in_footprint(o, p, 0.1):
+				in_foot += 1
+		check(ring.size() >= int(og["ring"]) and near == ring.size(), "%s: %d plantas em volta, todas a até 0,6 m da pegada" % [o["id"], ring.size()])
+		check(in_foot == 0, "%s: nenhuma planta na pegada + 0,1 m (%d)" % [o["id"], in_foot])
+		var top := ArenaVegetation.top_positions(o)
+		if o["height"] == "tall":
+			var high := 0
+			for p in top:
+				if p.y > 1.2:
+					high += 1
+			check(top.size() >= int(og["top"]) and high == top.size() and top.size() > 0, "%s: %d plantas no teto, todas acima de 1,2 m" % [o["id"], top.size()])
+		else:
+			check(top.is_empty() and int(og["top"]) == 0, "%s: sem plantas no teto" % o["id"])
+	var wall := ArenaVegetation.wall_positions()
+	check(wall.size() >= 100, "plantas encostadas na barricada (%d)" % wall.size())
+	var wall_bad := 0
+	for p in wall:
+		if maxf(absf(p.x), absf(p.z)) >= ArenaLayout.HALF_SIZE or maxf(absf(p.x), absf(p.z)) < ArenaLayout.HALF_SIZE - 1.2:
+			wall_bad += 1
+	check(wall_bad == 0, "plantas da barricada coladas por dentro do muro (%d fora da faixa)" % wall_bad)
+
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	get_root().add_child(main)
 	await process_frame
@@ -52,10 +88,18 @@ func _initialize() -> void:
 		check(veg.find_children("*", "CollisionObject3D", true, false).is_empty(), "vegetação sem colisão")
 		var tops := veg.find_children("*", "MultiMeshInstance3D", true, false)
 		check(tops.size() >= 1, "mato é MultiMesh")
+		var top_nodes := 0
 		for mm in tops:
+			if (mm as Node).has_meta("teto"):
+				top_nodes += 1
+				var roof_h: float = (mm as MultiMeshInstance3D).multimesh.get_aabb().end.y
+				var roof_y: float = (mm as Node).get_meta("teto")
+				check(roof_h <= roof_y + 0.5 + 0.001, "mato do teto no máximo 0,5 m acima do teto (%.2f, teto %.2f)" % [roof_h, roof_y])
+				continue
 			var h: float = (mm as MultiMeshInstance3D).multimesh.get_aabb().end.y
 			check(h <= ArenaLayout.GRASS_MAX_HEIGHT + 0.001, "mato com no máximo %.1f m (%.2f)" % [ArenaLayout.GRASS_MAX_HEIGHT, h])
 			check(h <= ArenaLayout.GRASS_TUFT_MAX_HEIGHT + 0.001, "tufo realista, no máximo %.2f m (%.2f)" % [ArenaLayout.GRASS_TUFT_MAX_HEIGHT, h])
+		check(top_nodes >= 1, "existe mato em cima do carro e do container")
 	main.queue_free()
 	await process_frame
 	finish()
