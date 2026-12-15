@@ -2,8 +2,10 @@ class_name Arena
 extends Node3D
 ## Monta a arena: chão, muros e luz. O layout vem de ArenaLayout.
 
-const WALL_COLOR := Color(0.22, 0.24, 0.28)
 const WALL_ROUGHNESS := 0.9
+const WALL_TEX := "res://assets/textures/wall/"
+const WALL_TEX_METERS := 4.0 # tamanho real de uma repetição da textura
+const WALL_TINT := Color(1.0, 1.05, 1.2)
 const STRIPE_COLOR := Color(0.85, 0.6, 0.12)
 const STRIPE_HEIGHT := 0.12
 const STRIPE_SINK := 0.015 # a faixa fica 1,5 cm abaixo do topo do muro (evita piscar)
@@ -36,8 +38,17 @@ func build() -> void:
 
 func _build_walls() -> void:
 	var wall_mat := StandardMaterial3D.new()
-	wall_mat.albedo_color = WALL_COLOR
-	wall_mat.roughness = WALL_ROUGHNESS
+	wall_mat.albedo_color = WALL_TINT # a cor da pedra escurecida: o muro é de noite
+	wall_mat.albedo_texture = load(WALL_TEX + "color.jpg")
+	wall_mat.normal_enabled = true
+	wall_mat.normal_texture = load(WALL_TEX + "normal.jpg") # formato OpenGL (o do Godot)
+	wall_mat.roughness_texture = load(WALL_TEX + "roughness.jpg")
+	wall_mat.ao_enabled = true
+	wall_mat.ao_texture = load(WALL_TEX + "ao.jpg")
+	# triplanar de mundo: a pedra repete a cada 4 m em qualquer face, sem esticar na caixa
+	wall_mat.uv1_triplanar = true
+	wall_mat.uv1_world_triplanar = true
+	wall_mat.uv1_scale = Vector3.ONE / WALL_TEX_METERS
 	var stripe_mat := StandardMaterial3D.new()
 	stripe_mat.albedo_color = STRIPE_COLOR
 	var h := ArenaLayout.WALL_HEIGHT

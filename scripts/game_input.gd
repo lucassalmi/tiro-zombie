@@ -11,8 +11,11 @@ static func setup() -> void:
 	_keys("sprint", [KEY_SHIFT])
 	_keys("slide", [KEY_C, KEY_CTRL, KEY_SPACE])
 	_keys("reload", [KEY_R])
-	_keys("weapon_1", [KEY_1])
-	_keys("weapon_2", [KEY_2])
+	_keys("weapon_1", [KEY_1, KEY_KP_1])
+	_keys("weapon_2", [KEY_2, KEY_KP_2])
+	# também pela letra impressa na tecla (layouts de teclado diferentes) e não só pela posição física
+	_labels("weapon_1", [KEY_1, KEY_KP_1])
+	_labels("weapon_2", [KEY_2, KEY_KP_2])
 	_keys("grenade", [KEY_G])
 	_keys("pause", [KEY_ESCAPE, KEY_P])
 	_keys("restart", [KEY_ENTER, KEY_KP_ENTER])
@@ -30,6 +33,12 @@ static func _keys(action: String, keys: Array) -> void:
 	for k in keys:
 		var e := InputEventKey.new()
 		e.physical_keycode = k
+		InputMap.action_add_event(action, e)
+
+static func _labels(action: String, keys: Array) -> void:
+	for k in keys:
+		var e := InputEventKey.new()
+		e.keycode = k
 		InputMap.action_add_event(action, e)
 
 static func _mouse(action: String, buttons: Array) -> void:

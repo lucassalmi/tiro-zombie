@@ -26,6 +26,12 @@ func _initialize() -> void:
 			if absf(p.x - w.x) < 0.01 and absf(p.z - w.z) < 0.01:
 				found = true
 		check(found, "muro em %s" % str(w))
+	# textura de pedra (PBR) nos muros, repetindo a cada 4 m no mundo todo (sem esticar)
+	for b in walls:
+		var mi := (b as Node).get_child(1) as MeshInstance3D
+		var m := mi.material_override as StandardMaterial3D
+		check(m != null and m.albedo_texture != null and m.normal_enabled and m.normal_texture != null and m.roughness_texture != null, "muro com textura de cor, relevo e aspereza")
+		check(m != null and m.uv1_triplanar and m.uv1_world_triplanar and absf(m.uv1_scale.x - 0.25) < 0.001, "textura do muro em triplanar de mundo, 4 m por repetição")
 
 	# só as luzes do meio (os postes têm luzes próprias, testadas em test_arena_lighting.gd)
 	var lights := arena.find_children("CenterLight*", "OmniLight3D", true, false)

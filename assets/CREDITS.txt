@@ -103,3 +103,4 @@ SOLDADO NOVO (NÃO é CC0; uso liberado em jogo pelos termos do Mixamo, aceito p
 - assets/models/soldier2/soldado.glb (+ png ao lado) : personagem "Ch15" do Mixamo (Adobe) - https://www.mixamo.com ; texturas reduzidas de 4096 para 1024 e salvas como .glb com tools/model_shrink.gd
 - assets/models/soldier2/anims/{idle,run,run_back,run_left,run_right,death}.fbx : Mixamo (Adobe) - "Rifle Aiming Idle", "Rifle Run", "Run Backwards", "Strafe Left", "Strafe Right", "Death From The Front"
 
+TEXTURA DO MURO (CC0, ambientCG): "PavingStones084" 1K JPG - https://ambientcg.com/view?id=PavingStones084 - assets/textures/wall/{color,normal(GL),roughness,ao}.jpg
