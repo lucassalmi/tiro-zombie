@@ -1,0 +1,11 @@
+extends "res://tools/tests/test_base.gd"
+## Confere a posição da fita do topo em várias resoluções.
+
+func _initialize() -> void:
+	for vs in [Vector2(1600, 900), Vector2(1280, 720), Vector2(2560, 1080)]:
+		var r: Rect2 = HudTape.tape_rect(vs)
+		check(absf(r.get_center().x - vs.x / 2.0) < 0.01, "%s: fita centralizada" % vs)
+		check(absf(r.size.x - vs.x * 0.42) < 0.01, "%s: fita com 42%% da largura" % vs)
+		check(r.position.y >= 0.0, "%s: fita não sai pelo topo" % vs)
+		check(r.end.y < vs.y * 0.12, "%s: fita só no topo da tela (termina em %.0f)" % [vs, r.end.y])
+	finish()

@@ -72,11 +72,8 @@ func _draw() -> void:
 			draw_rect(Rect2(o, o + th, th, vs.y - 2 * o - 2 * th), c)
 			draw_rect(Rect2(vs.x - o - th, o + th, th, vs.y - 2 * o - 2 * th), c)
 
-	# placar (topo)
-	_text(Vector2(0, 38), "MORTES %03d     ZUMBIS %03d" % [main.kills, main.alive_count() + main.pending], 26, white, HORIZONTAL_ALIGNMENT_CENTER, vs.x)
-	_text(Vector2(0, 64), "CADA ZUMBI MORTO = NASCEM +2", 15, dim, HORIZONTAL_ALIGNMENT_CENTER, vs.x)
-	if main.best > 0:
-		_text(Vector2(vs.x - 220, 30), "RECORDE %d" % main.best, 15, dim)
+	# topo: fita de quarentena, +N e faixa de mensagens
+	HudTape.draw(self)
 
 	# controles
 	if logic.controls_t > 0.0:
@@ -137,9 +134,6 @@ func _draw() -> void:
 		draw_rect(Rect2(m.x - 40, m.y + 48, 80 * p, 4), white)
 	elif player.ammo[player.weapon] == 0:
 		_text(m + Vector2(-60, 40), "SEM MUNIÇÃO", 13, Color(1, 0.4, 0.3), HORIZONTAL_ALIGNMENT_CENTER, 120)
-
-	if logic.message_t > 0.0:
-		_text(Vector2(0, vs.y * 0.5 - 120), logic.message, 20, Color(1, 0.9, 0.5, min(1.0, logic.message_t)), HORIZONTAL_ALIGNMENT_CENTER, vs.x)
 
 	# telas
 	if player.dead:
