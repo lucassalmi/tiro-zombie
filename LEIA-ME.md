@@ -29,7 +29,8 @@ Começa com 1 zumbi e **cada zumbi morto faz nascer +2**.
 - `scripts/player.gd` → jogador, armas, stamina, deslizar
 - `scripts/soldier_rig.gd` → animações do soldado + arma nas mãos (IK) + poses
 - `scripts/pose_overlay.gd` → pose de deslizar feita por código
-- `scripts/zombie.gd` → zumbi (nasce do chão, persegue, ataca, morre)
+- `scripts/zombie.gd` → zumbi (nasce do chão, persegue, ataca, morre; morto por granada vira metade e rasteja)
+- `scripts/zombie_look.gd` → visual do zumbi: pele, roupa e animações do Mixamo
 - `scripts/hud.gd`, `scripts/fx.gd`, `scripts/sfx.gd` → interface, efeitos e sons (os arquivos de som ficam em `assets/sounds`)
 - `tools/` → testes automáticos (bot que joga sozinho e tira prints)
 - `assets/models/arena/` → modelos da arena (caminhão, barris, árvores...)

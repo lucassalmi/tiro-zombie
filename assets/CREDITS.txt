@@ -1,7 +1,6 @@
 Modelos 3D - todos CC0 (dominio publico), autor: Quaternius (quaternius.com)
 Baixados via poly.pizza:
 - soldier.glb : "SWAT" (com animacoes)   https://poly.pizza/m/Btfn3G5Xv4
-- zombie.glb  : "Zombie" (com animacoes) https://poly.pizza/m/VlXjG0N8Eg
 - pistol.glb  : "Pistol"                 https://poly.pizza/m/J3i9KDQ3kt
 - rifle.glb   : "Assault Rifle" (usado como M4) https://poly.pizza/m/Bgvuu4CUMV
 - grenade.glb : "Grenade"                https://poly.pizza/m/xnuUzBTsUg
@@ -96,3 +95,7 @@ Arquivos em assets/models/arena (nome : pack):
 - Fern_1.gltf : Stylized Nature MegaKit
 - Clover_1.gltf : Stylized Nature MegaKit
 Obs.: os .png e .bin ao lado dos modelos em assets/models/arena fazem parte dos mesmos packs (texturas e geometria), tambem CC0.
+
+ZUMBI (NÃO é CC0; uso liberado em jogo pelas licenças abaixo, aceito pelo Lucas em 15/12/2026):
+- assets/models/zombie2/zombie.fbx e assets/models/zombie2/tex/* (peles body, body2, body3 e roupas cloth, cloth2, cloth3; texturas reduzidas para 1024x1024) : "Zombies kit" - autor: tonnynevel - https://www.cgtrader.com/free-3d-models/character/fantasy-character/zombies-kit - Royalty Free License (no AI) do CGTrader (pode usar em jogo, sem pagar; proibido usar para treinar IA)
+- assets/models/zombie2/anims/{walk,run,idle,punch,hit,death,crawl}.fbx : Mixamo (Adobe) - https://www.mixamo.com - animações "Zombie Walk", "Zombie Running", "Zombie Idle", "Zombie Attack", "Zombie Reaction Hit", "Zombie Death" e "Zombie Crawl"; uso livre em jogos pelos termos do Mixamo

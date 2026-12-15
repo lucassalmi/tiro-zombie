@@ -8,11 +8,7 @@ func _initialize() -> void:
 	check(r["bones"].is_empty(), "soldado atual tem todos os ossos (faltando: %s)" % [r["bones"]])
 	check(r["anims"].is_empty(), "soldado atual tem todas as animações (faltando: %s)" % [r["anims"]])
 
-	var zombie := RigRequirements.load_model("res://assets/models/zombie.glb")
-	check(zombie != null, "zombie.glb carrega")
-	r = RigRequirements.missing(zombie, "zombie")
-	check(r["anims"].is_empty(), "zumbi atual tem todas as animações (faltando: %s)" % [r["anims"]])
-
+	# o zumbi novo (zombie2) não usa o RigRequirements: o ZombieLook é conferido em test_zombie_look.gd
 	var only_hips := _fake_model(["Hips"], [])
 	r = RigRequirements.missing(only_hips, "soldier")
 	check("Chest" in r["bones"], "modelo só com Hips: falta Chest")
@@ -27,7 +23,7 @@ func _initialize() -> void:
 
 	check(RigRequirements.load_model("C:/nao/existe.glb") == null, "caminho inexistente devolve null")
 
-	for n in [soldier, zombie, only_hips, other_prefix]:
+	for n in [soldier, only_hips, other_prefix]:
 		if n:
 			n.free()
 	finish()
