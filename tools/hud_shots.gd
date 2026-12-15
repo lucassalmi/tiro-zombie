@@ -6,8 +6,11 @@ extends SceneTree
 var out_dir := "user://"
 var main: Node
 
+var aim := Vector2(1070, 420)
+
 func _shot(shot_name: String, frames := 5) -> void:
 	for i in frames:
+		root.warp_mouse(aim) # o ponteiro de verdade se mexe; prende na posição combinada
 		await process_frame
 	root.get_texture().get_image().save_png(out_dir.path_join("hud_%s.png" % shot_name))
 
@@ -59,6 +62,34 @@ func _initialize() -> void:
 	await _shot("numeros_grandes")
 	main.pending = 0
 	main.kills = 0
+	for z in get_nodes_in_group("zombies"):
+		z.queue_free()
+	for i in 10:
+		await process_frame
+
+	# ---- mira, fôlego, vida e arma (mira em (1070, 420)) ----
+	root.warp_mouse(Vector2(1070, 420))
+	await _shot("mira_cheia", 10)
+	player.ammo[player.weapon] = 4
+	await _shot("mira_acabando")
+	player.ammo[player.weapon] = 0
+	await _shot("mira_zerada")
+	player.ammo[player.weapon] = 10
+	player._start_reload()
+	await _shot("recarregando", 30)
+	for i in 120:
+		await process_frame
+	Input.action_press("sprint")
+	Input.action_press("move_right")
+	await _shot("correndo", 30)
+	Input.action_release("sprint")
+	Input.action_release("move_right")
+	player.health = 25.0
+	player.stamina = 40.0
+	await _shot("vida_baixa", 10)
+	player.health = 100.0
+	player._switch("pistol")
+	await _shot("troca_arma", 6)
 
 	print("prints salvos em ", out_dir)
 	quit()

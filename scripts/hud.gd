@@ -82,58 +82,9 @@ func _draw() -> void:
 		for i in lines.size():
 			_text(Vector2(24, 110 + i * 22), lines[i], 16, Color(white.r, white.g, white.b, a * 0.9))
 
-	# vida (baixo esquerda)
-	var hx := 30.0
-	var hy := vs.y - 60.0
-	_text(Vector2(hx, hy - 8), "VIDA  %d" % int(ceil(player.health)), 15, dim)
-	draw_rect(Rect2(hx, hy, 240, 10), Color(0, 0, 0, 0.5))
-	var hp_col := Color(0.85, 0.2, 0.2) if player.health < 35.0 else Color(0.85, 0.85, 0.85)
-	draw_rect(Rect2(hx, hy, 240 * player.health / player.max_health, 10), hp_col)
-
-	# stamina (baixo centro)
-	var sw := 220.0
-	var sx := vs.x * 0.5 - sw * 0.5
-	var sy := vs.y - 46.0
-	_text(Vector2(sx, sy - 8), "STAMINA  %d" % int(player.stamina), 13, dim)
-	draw_rect(Rect2(sx, sy, sw, 6), Color(0, 0, 0, 0.5))
-	var st_col := Color(0.35, 0.95, 0.85) if not player._sprint_lock else Color(0.9, 0.5, 0.3)
-	draw_rect(Rect2(sx, sy, sw * player.stamina / 100.0, 6), st_col)
-
-	# arma (baixo direita)
-	var px := vs.x - 330.0
-	var py := vs.y - 92.0
-	draw_rect(Rect2(px, py, 300, 70), Color(0.03, 0.04, 0.06, 0.65))
-	var w: Dictionary = Player.WEAPONS[player.weapon]
-	_text(Vector2(px + 14, py + 26), w["name"], 18, white)
-	var res: int = player.reserve[player.weapon]
-	var res_txt := "∞" if res < 0 else str(res)
-	_text(Vector2(px + 14, py + 58), "%d" % player.ammo[player.weapon], 30, Color(1, 0.4, 0.3) if player.ammo[player.weapon] <= 5 else white)
-	_text(Vector2(px + 70, py + 58), "/ %s" % res_txt, 18, dim)
-	_text(Vector2(px + 150, py + 26), "1 PISTOLA", 13, white if player.weapon == "pistol" else dim)
-	_text(Vector2(px + 150, py + 44), "2 M4", 13, white if player.weapon == "rifle" else dim)
-	_text(Vector2(px + 150, py + 62), "G GRANADA x%d" % player.grenades, 13, Color(0.6, 1.0, 0.6) if player.grenades > 0 else dim)
-
-	# mira
-	var m := get_viewport().get_mouse_position()
-	var moving := Vector2(player.velocity.x, player.velocity.z).length() > 1.0
-	var gap: float = 8.0 + player.spread_bonus * 3.0 + (6.0 if moving else 0.0)
-	var cc := Color(1, 1, 1, 0.9)
-	if player.state == "sprint" or player.state == "slide":
-		cc = Color(1, 1, 1, 0.3)
-	for d in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
-		draw_line(m + d * gap, m + d * (gap + 9.0), cc, 2.0)
-	draw_circle(m, 1.6, cc)
-	if _hit_t > 0.0:
-		var hc := Color(1, 0.3, 0.25, _hit_t / 0.12)
-		for d in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
-			draw_line(m + d * 6.0, m + d * 13.0, hc, 2.5)
-	if player.is_reloading():
-		var p := player.reload_progress()
-		_text(m + Vector2(-60, 40), "RECARREGANDO", 13, white, HORIZONTAL_ALIGNMENT_CENTER, 120)
-		draw_rect(Rect2(m.x - 40, m.y + 48, 80, 4), Color(0, 0, 0, 0.5))
-		draw_rect(Rect2(m.x - 40, m.y + 48, 80 * p, 4), white)
-	elif player.ammo[player.weapon] == 0:
-		_text(m + Vector2(-60, 40), "SEM MUNIÇÃO", 13, Color(1, 0.4, 0.3), HORIZONTAL_ALIGNMENT_CENTER, 120)
+	# mira com anel de munição e arco de fôlego; vida e arma nos cantos
+	HudAim.draw(self)
+	HudCorners.draw(self)
 
 	# telas
 	if player.dead:
