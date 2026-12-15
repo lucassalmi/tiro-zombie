@@ -1,5 +1,5 @@
 extends "res://tools/tests/test_base.gd"
-## Testa os perfis do SoldierRig (SWAT antigo e Mixamo): ossos, animações, direção de corrida, altura e camada.
+## Testa os perfis do SoldierRig (hoje só o Mixamo): ossos, animações, direção de corrida, altura e camada.
 
 func _height(n: Node3D) -> float:
 	var lo := 9999.0
