@@ -91,7 +91,8 @@ Arquivos em assets/models/arena (nome : pack):
 - Wheels_Stack.gltf : Zombie Apocalypse Kit
 - Grass_Common_Short.gltf : Stylized Nature MegaKit
 - Grass_Wispy_Short.gltf : Stylized Nature MegaKit
-- Bush_Common.gltf : Stylized Nature MegaKit
+- Plant_1.gltf : Stylized Nature MegaKit
+- Plant_7.gltf : Stylized Nature MegaKit
 - Fern_1.gltf : Stylized Nature MegaKit
 - Clover_1.gltf : Stylized Nature MegaKit
 Obs.: os .png e .bin ao lado dos modelos em assets/models/arena fazem parte dos mesmos packs (texturas e geometria), tambem CC0.

@@ -147,12 +147,17 @@ const INSIDE_DECOR: Array[Dictionary] = [
 
 ## Vegetação (ArenaVegetation lê estes valores).
 const GRASS_MAX_HEIGHT := 0.6 # mato dentro da arena nunca passa disso (não esconde zumbi visto de cima)
-const GRASS_INSTANCES := 400 # quantos tufos de mato dentro da arena
+const GRASS_INSTANCES := 3500 # quantos tufos de mato dentro da arena
+const GRASS_TUFT_MAX_HEIGHT := 0.45 # nenhum tufo passa disso: em proporção com o chão e com o soldado (1,8 m)
 const WALL_CLEARANCE_GRASS := 1.0 # distância mínima do mato até o muro, por dentro
-const TREES_OUTSIDE := 24 # árvores extras do lado de fora (além das da tabela OUTSIDE)
+const TREES_OUTSIDE := 48 # árvores extras do lado de fora (além das da tabela OUTSIDE)
 const GRASS_MODELS: Array[String] = [
 	"res://assets/models/arena/Grass_Common_Short.gltf",
 	"res://assets/models/arena/Grass_Wispy_Short.gltf",
+	"res://assets/models/arena/Plant_1.gltf",
+	"res://assets/models/arena/Plant_7.gltf",
+	"res://assets/models/arena/Fern_1.gltf",
+	"res://assets/models/arena/Clover_1.gltf",
 ]
 const TREE_MODELS: Array[String] = [
 	"res://assets/models/arena/Pine_1.gltf",

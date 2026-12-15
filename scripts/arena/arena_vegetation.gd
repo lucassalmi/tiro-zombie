@@ -7,23 +7,45 @@ const GRASS_SEED := 20261215
 const TREE_SEED := 20261216
 const CENTER_CLEARANCE := 2.0 # nada de mato colado no soldado ao nascer
 const OBSTACLE_MARGIN := 0.3
-const GRASS_SCALE_MIN := 0.28 # altura do modelo (cerca de 1,3 m) vezes isto fica abaixo de GRASS_MAX_HEIGHT
-const GRASS_SCALE_MAX := 0.42
+# como o mato se espalha: uma parte solta pelo chão, uma parte em manchas e uma parte junto dos muros
+const SHARE_PATCHES := 0.40
+const SHARE_WALLS := 0.20
+const PATCH_COUNT := 140
+const PATCH_SPREAD := 1.5 # espalhamento de cada mancha, em metros
+const WALL_BAND := 4.0 # largura da faixa junto dos muros onde o mato é mais denso
+const GRASS_SCALE_MIN := 0.18 # o modelo mais alto (cerca de 1,3 m) vezes o máximo abaixo fica abaixo de GRASS_MAX_HEIGHT
+const GRASS_SCALE_MAX := 0.30
 const TREE_INNER_LIMIT := 32.0 # árvores extras começam além daqui
 const TREE_OUTER_LIMIT := 56.0
 const TREE_SCALE_MIN := 0.85
 const TREE_SCALE_MAX := 1.3
 
-## Posições do mato dentro da arena (sempre as mesmas).
+## Posições do mato dentro da arena (sempre as mesmas): parte solta, parte em manchas, parte junto dos muros.
 static func grass_positions() -> Array[Vector3]:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = GRASS_SEED
 	var limit := ArenaLayout.HALF_SIZE - ArenaLayout.WALL_CLEARANCE_GRASS
+	var centers: Array[Vector2] = []
+	for i in PATCH_COUNT:
+		centers.append(Vector2(rng.randf_range(-limit, limit), rng.randf_range(-limit, limit)))
 	var out: Array[Vector3] = []
 	var guard := 0
 	while out.size() < ArenaLayout.GRASS_INSTANCES and guard < ArenaLayout.GRASS_INSTANCES * 50:
 		guard += 1
-		var p := Vector3(rng.randf_range(-limit, limit), 0.0, rng.randf_range(-limit, limit))
+		var roll := rng.randf()
+		var p: Vector3
+		if roll < SHARE_PATCHES:
+			var c := centers[rng.randi() % centers.size()]
+			p = Vector3(c.x + rng.randfn(0.0, PATCH_SPREAD), 0.0, c.y + rng.randfn(0.0, PATCH_SPREAD))
+		elif roll < SHARE_PATCHES + SHARE_WALLS:
+			var along := rng.randf_range(-limit, limit)
+			var depth := limit - rng.randf_range(0.0, WALL_BAND)
+			var sign := -1.0 if rng.randf() < 0.5 else 1.0
+			p = Vector3(sign * depth, 0.0, along) if rng.randf() < 0.5 else Vector3(along, 0.0, sign * depth)
+		else:
+			p = Vector3(rng.randf_range(-limit, limit), 0.0, rng.randf_range(-limit, limit))
+		if maxf(absf(p.x), absf(p.z)) > limit:
+			continue
 		if Vector2(p.x, p.z).length() < CENTER_CLEARANCE:
 			continue
 		if ArenaLayout.is_blocked(p, OBSTACLE_MARGIN):

@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://ckp80vl76scr5"
-path="res://.godot/imported/Bush_Common.gltf-54508e8ebe91aea8ce9b201e92d08c19.scn"
+uid="uid://qem5duuws6h5"
+path="res://.godot/imported/Plant_7.gltf-71ab650d4990f822c7ae95a78937a35f.scn"
 
 [deps]
 
-source_file="res://assets/models/arena/Bush_Common.gltf"
-dest_files=["res://.godot/imported/Bush_Common.gltf-54508e8ebe91aea8ce9b201e92d08c19.scn"]
+source_file="res://assets/models/arena/Plant_7.gltf"
+dest_files=["res://.godot/imported/Plant_7.gltf-71ab650d4990f822c7ae95a78937a35f.scn"]
 
 [params]
 
