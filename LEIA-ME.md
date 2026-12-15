@@ -29,6 +29,6 @@ Começa com 1 zumbi e **cada zumbi morto faz nascer +2**.
 - `scripts/soldier_rig.gd` → animações do soldado + arma nas mãos (IK) + poses
 - `scripts/pose_overlay.gd` → pose de deslizar feita por código
 - `scripts/zombie.gd` → zumbi (nasce do chão, persegue, ataca, morre)
-- `scripts/hud.gd`, `scripts/fx.gd`, `scripts/sfx.gd` → interface, efeitos e sons
+- `scripts/hud.gd`, `scripts/fx.gd`, `scripts/sfx.gd` → interface, efeitos e sons (os arquivos de som ficam em `assets/sounds`)
 - `tools/` → testes automáticos (bot que joga sozinho e tira prints)
 - `assets/CREDITS.txt` → origem dos modelos (todos CC0)

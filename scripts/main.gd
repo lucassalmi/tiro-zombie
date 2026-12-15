@@ -277,7 +277,7 @@ func _spawn_zombie() -> void:
 	z.killed.connect(_on_zombie_killed)
 	zombies_node.add_child(z)
 	fx.dirt_burst(pos)
-	sfx.play_at("zombie_rise", pos, -6.0)
+	sfx.play_at("zombie_rise", pos, -12.0)
 
 func _on_zombie_killed(z: Zombie) -> void:
 	kills += 1

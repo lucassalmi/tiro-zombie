@@ -55,6 +55,6 @@ func _process(delta: float) -> void:
 			player.add_ammo(30)
 		else:
 			player.grenades = min(player.grenades + 1, 6)
-		main.sfx.play("pickup", -6.0)
+		main.sfx.play("pickup", -9.0)
 		main.notify("+30 MUNIÇÃO M4" if kind == "ammo" else "+1 GRANADA")
 		queue_free()

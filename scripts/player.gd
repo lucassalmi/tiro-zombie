@@ -143,7 +143,7 @@ func _physics_process(delta: float) -> void:
 			_slide_dir = move_dir.normalized()
 			stamina -= 12.0
 			velocity = _slide_dir * SLIDE_SPEED
-			main.sfx.play("whoosh", -6.0)
+			main.sfx.play("whoosh", -14.0)
 		elif Input.is_action_just_pressed("grenade") and grenades > 0:
 			state = "throw"
 			_throw_t = 0.0
@@ -197,7 +197,7 @@ func _physics_process(delta: float) -> void:
 			pass
 		elif ammo[weapon] <= 0:
 			if Input.is_action_just_pressed("shoot"):
-				main.sfx.play("click", -4.0)
+				main.sfx.play("click", -9.0)
 				_start_reload()
 		elif _fire_cd <= 0.0:
 			_shoot()
@@ -225,7 +225,7 @@ func _switch(w: String) -> void:
 	_reload_t = 0.0
 	_fire_cd = 0.25
 	rig.set_weapon(w)
-	main.sfx.play("click", -8.0)
+	main.sfx.play("click", -12.0)
 
 func _start_reload() -> void:
 	if _reload_t > 0.0:
@@ -236,7 +236,7 @@ func _start_reload() -> void:
 	if reserve[weapon] == 0:
 		return
 	_reload_t = w["reload"]
-	main.sfx.play("reload", -4.0)
+	main.sfx.play("reload", -5.0)
 
 func _finish_reload() -> void:
 	var w: Dictionary = WEAPONS[weapon]
@@ -275,7 +275,7 @@ func _shoot() -> void:
 			hit_enemy.emit()
 	main.fx.tracer(muzzle.origin, end)
 	main.fx.muzzle_flash(muzzle)
-	main.sfx.play(w["sound"], -6.0 if weapon == "rifle" else -5.0)
+	main.sfx.play(w["sound"], -3.0 if weapon == "rifle" else 0.0)
 	main.shake(0.12 if weapon == "rifle" else 0.16)
 	rig.recoil = min(rig.recoil + w["recoil"], 1.0)
 	fired.emit()
@@ -296,7 +296,7 @@ func _release_grenade() -> void:
 	var v := (target - start) / t
 	v.y = ((target.y + 0.15) - start.y + 0.5 * g * t * t) / t
 	main.spawn_grenade(start, v)
-	main.sfx.play("whoosh", -10.0)
+	main.sfx.play("whoosh", -18.0)
 
 func take_damage(amount: float) -> void:
 	if dead:
@@ -304,7 +304,7 @@ func take_damage(amount: float) -> void:
 	health -= amount
 	_since_hurt = 0.0
 	hurt.emit(amount)
-	main.sfx.play("hurt", -2.0)
+	main.sfx.play("hurt", -4.0)
 	if health <= 0.0:
 		health = 0.0
 		dead = true

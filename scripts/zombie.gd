@@ -100,7 +100,7 @@ func _physics_process(delta: float) -> void:
 	_groan_t -= delta
 	if _groan_t <= 0.0:
 		_groan_t = randf_range(4.0, 10.0)
-		main.sfx.play_at("groan", global_position, -8.0, 0.25)
+		main.sfx.play_at("groan", global_position, -14.0, 0.25)
 
 	var to := target.global_position - global_position
 	to.y = 0.0
@@ -125,7 +125,7 @@ func _physics_process(delta: float) -> void:
 		state = "attack"
 		_t = 0.0
 		_attack_hit = false
-		main.sfx.play_at("zombie_attack", global_position)
+		main.sfx.play_at("zombie_attack", global_position, -8.0)
 		_play("Punch", 0.12)
 		anim.speed_scale = 1.3
 		return
@@ -173,7 +173,7 @@ func take_damage(amount: float, dir: Vector3, at: Vector3) -> void:
 		return
 	hp -= amount
 	main.fx.blood_hit(at, dir, 10)
-	main.sfx.play("hit", -10.0)
+	main.sfx.play("hit", -12.0)
 	_knock += dir * 1.6
 	if randf() < 0.45:
 		_stagger = 0.22
@@ -181,7 +181,7 @@ func take_damage(amount: float, dir: Vector3, at: Vector3) -> void:
 		_die(dir)
 	elif _hurt_cd <= 0.0 and randf() < 0.3:
 		_hurt_cd = 0.5
-		main.sfx.play_at("zombie_hurt", global_position, -4.0)
+		main.sfx.play_at("zombie_hurt", global_position, -8.0)
 
 func explode_damage(amount: float, push: Vector3) -> void:
 	if state == "dead":
@@ -203,5 +203,5 @@ func _die(dir: Vector3) -> void:
 	_play("Death", 0.1)
 	anim.speed_scale = 1.0
 	main.fx.blood_decal(global_position + dir * 0.6, randf_range(1.4, 2.2))
-	main.sfx.play_at("zombie_death", global_position)
+	main.sfx.play_at("zombie_death", global_position, -4.0)
 	killed.emit(self)
