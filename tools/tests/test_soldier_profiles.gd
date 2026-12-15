@@ -47,6 +47,15 @@ func _initialize() -> void:
 		rig.anim.advance(0.01)
 		var h := _height(rig.skel.get_parent() as Node3D)
 		check(h >= 1.7 and h <= 1.95, "%s: altura entre 1,7 e 1,95 m (%.2f)" % [prof, h])
+		var bright := 0
+		for mi in rig.model.find_children("*", "MeshInstance3D", true, false):
+			var mm := (mi as MeshInstance3D)
+			for i in mm.mesh.get_surface_count():
+				var mat := mm.get_surface_override_material(i) as StandardMaterial3D
+				if mat != null and mat.albedo_color.r >= 1.5:
+					bright += 1
+		if prof == "mixamo":
+			check(bright >= 2, "mixamo: uniforme clareado (%d materiais)" % bright)
 		rig.free()
 	# no jogo, o soldado fica na camada de render do jogador
 	var main: Node = load("res://scenes/main.tscn").instantiate()

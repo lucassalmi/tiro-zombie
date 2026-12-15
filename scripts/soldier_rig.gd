@@ -10,7 +10,7 @@ const SOLDIER_PROFILE := "mixamo"
 const PROFILES := {
 	"quaternius": {
 		"model": "res://assets/models/soldier.glb", "anim_prefix": "CharacterArmature|", "library": false, "recolor": true,
-		"drop_bone": "Body",
+		"drop_bone": "Body", "tint": Color.WHITE,
 		"bones": {"hips": "Hips", "spine0": "Abdomen", "spine1": "Torso", "chest": "Chest", "head": "Head",
 			"upper_arm_r": "UpperArm.R", "lower_arm_r": "LowerArm.R", "hand_r": "Wrist.R",
 			"upper_arm_l": "UpperArm.L", "lower_arm_l": "LowerArm.L", "hand_l": "Wrist.L",
@@ -20,7 +20,7 @@ const PROFILES := {
 	},
 	"mixamo": {
 		"model": "res://assets/models/soldier2/soldado.glb", "anim_prefix": "m/", "library": true, "recolor": false,
-		"drop_bone": "mixamorig_Hips",
+		"drop_bone": "mixamorig_Hips", "tint": Color(2.0, 2.0, 2.0), # o uniforme é escuro: clareia para achar o soldado de cima
 		"bones": {"hips": "mixamorig_Hips", "spine0": "mixamorig_Spine", "spine1": "mixamorig_Spine1", "chest": "mixamorig_Spine2", "head": "mixamorig_Head",
 			"upper_arm_r": "mixamorig_RightArm", "lower_arm_r": "mixamorig_RightForeArm", "hand_r": "mixamorig_RightHand",
 			"upper_arm_l": "mixamorig_LeftArm", "lower_arm_l": "mixamorig_LeftForeArm", "hand_l": "mixamorig_LeftHand",
@@ -30,6 +30,7 @@ const PROFILES := {
 	},
 }
 ## Animações do Mixamo (arquivo em ANIM_DIR) com o nome que o jogo usa.
+const TINT_EMISSION := 0.12 # brilho próprio mínimo da textura (aparece mesmo fora da luz)
 const MIXAMO_ANIMS := {"Idle_Gun": "idle", "Run": "run", "Run_Back": "run_back", "Run_Left": "run_left", "Run_Right": "run_right", "Death": "death"}
 const MIXAMO_ANIM_DIR := "res://assets/models/soldier2/anims/"
 const MIXAMO_LIB := "m"
@@ -139,6 +140,8 @@ func _ready() -> void:
 	_chest = skel.find_bone(_bone("chest"))
 	if model_override == null and prof["recolor"]:
 		_recolor() # os nomes de material são do soldado padrão
+	if model_override == null and prof["tint"] != Color.WHITE:
+		_tint(prof["tint"])
 
 	# Arma (pivot = ponto da empunhadura, -Z = cano)
 	gun_pivot = Node3D.new()
@@ -221,6 +224,21 @@ func _recolor() -> void:
 				var nm: StandardMaterial3D = mat.duplicate()
 				nm.albedo_color = UNIFORM_COLORS[mat.resource_name]
 				nm.roughness = 0.8
+				m.set_surface_override_material(i, nm)
+
+## Clareia o material do modelo (multiplica a cor da textura e dá um brilho próprio pequeno).
+func _tint(c: Color) -> void:
+	for mi in model.find_children("*", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D
+		for i in m.mesh.get_surface_count():
+			var mat := m.mesh.surface_get_material(i)
+			if mat is StandardMaterial3D:
+				var nm: StandardMaterial3D = mat.duplicate()
+				nm.albedo_color = c
+				if nm.albedo_texture != null and not nm.emission_enabled:
+					nm.emission_enabled = true
+					nm.emission_texture = nm.albedo_texture
+					nm.emission_energy_multiplier = TINT_EMISSION
 				m.set_surface_override_material(i, nm)
 
 func _an(n: String) -> String:
