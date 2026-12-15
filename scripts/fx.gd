@@ -17,6 +17,8 @@ var _blood_mat: StandardMaterial3D
 var _fire_mat: StandardMaterial3D
 var _smoke_mat: StandardMaterial3D
 var _spark_mat: StandardMaterial3D
+var _streak_mat: StandardMaterial3D
+var _streak_ramp: Gradient
 var _soft_tex: Texture2D
 var _tracers: Array[Tracer] = []
 var _tracer_next := 0
@@ -115,29 +117,54 @@ func _free_tracer() -> Tracer:
 	_tracer_next = (_tracer_next + 1) % _tracers.size()
 	return oldest
 
-## Faíscas quando a bala bate na parede.
+## Faíscas quando a bala bate em metal/parede: leque de riscos finos laranja + ponto quente branco no impacto (estilo do print do usuário).
 func impact_sparks(pos: Vector3, normal: Vector3) -> void:
 	impact_spawned.emit(pos)
+	if _streak_mat == null:
+		_streak_mat = StandardMaterial3D.new()
+		_streak_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_streak_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_streak_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		_streak_mat.vertex_color_use_as_albedo = true
+		_streak_mat.albedo_color = Color(3.2, 2.2, 1.0)
+		_streak_ramp = Gradient.new()
+		_streak_ramp.offsets = PackedFloat32Array([0.0, 0.35, 1.0])
+		_streak_ramp.colors = PackedColorArray([Color(1, 1, 0.9, 1), Color(1, 0.55, 0.15, 0.9), Color(0.6, 0.12, 0.0, 0.0)])
 	var sp := CPUParticles3D.new()
 	var bm := BoxMesh.new()
-	bm.size = Vector3(0.025, 0.025, 0.12)
+	bm.size = Vector3(0.012, 0.26, 0.012) # risco fino, comprido no eixo Y (que acompanha a direção)
 	sp.mesh = bm
-	sp.material_override = _spark_mat
+	sp.material_override = _streak_mat
+	sp.color_ramp = _streak_ramp
 	sp.one_shot = true
 	sp.explosiveness = 1.0
-	sp.amount = 10
-	sp.lifetime = 0.25
-	sp.direction = (normal + Vector3(0, 0.4, 0)).normalized()
-	sp.spread = 55.0
-	sp.initial_velocity_min = 3.0
-	sp.initial_velocity_max = 7.0
-	sp.gravity = Vector3(0, -14, 0)
+	sp.amount = 22
+	sp.lifetime = 0.32
+	sp.lifetime_randomness = 0.4
+	sp.direction = (normal + Vector3(0, 0.15, 0)).normalized()
+	sp.spread = 70.0
+	sp.initial_velocity_min = 3.5
+	sp.initial_velocity_max = 10.0
+	sp.scale_amount_min = 0.5
+	sp.scale_amount_max = 1.3
+	sp.gravity = Vector3(0, -9, 0)
 	sp.particle_flag_align_y = true
 	sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(sp)
 	sp.global_position = pos
 	sp.emitting = true
-	_auto_free(sp, 0.6)
+	_auto_free(sp, 0.7)
+	# ponto quente no impacto (brilho redondo que apaga rápido)
+	var q := MeshInstance3D.new()
+	var qm := QuadMesh.new()
+	qm.size = Vector2(0.34, 0.34)
+	q.mesh = qm
+	q.material_override = _flash_mat
+	q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(q)
+	q.global_position = pos + normal * 0.05
+	q.rotation.z = randf() * TAU
+	_auto_free(q, 0.07)
 	var l := OmniLight3D.new()
 	l.light_color = Color(1.0, 0.6, 0.25)
 	l.light_energy = 2.5
