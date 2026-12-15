@@ -27,7 +27,8 @@ func _initialize() -> void:
 				found = true
 		check(found, "muro em %s" % str(w))
 
-	var lights := arena.find_children("*", "OmniLight3D", true, false)
+	# só as luzes do meio (os postes têm luzes próprias, testadas em test_arena_lighting.gd)
+	var lights := arena.find_children("CenterLight*", "OmniLight3D", true, false)
 	check(lights.size() == 5, "5 luzes do meio (tem %d)" % lights.size())
 	for pos in ArenaLayout.CENTER_LIGHTS:
 		var ok := false
