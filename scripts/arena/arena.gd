@@ -122,8 +122,6 @@ func _build_obstacles() -> void:
 			for off in o["extras"]:
 				_add_model(body, o["model"], off, 0.0, scale)
 
-const POST_LIGHT_COLOR := Color(1.0, 0.7, 0.35)
-
 ## Decoração sem colisão: barricada, postes, lado de fora e props soltos.
 func _build_decor() -> void:
 	decor = Node3D.new()

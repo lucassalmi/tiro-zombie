@@ -147,7 +147,7 @@ func _physics_process(delta: float) -> void:
 	_knock = _knock.move_toward(Vector3.ZERO, delta * 12.0)
 	move_and_slide()
 	global_position.y = 0.0
-	_face_target(delta, 7.0)
+	_face_target(delta, 7.0, look_direction(to, dir, dist, ATTACK_RANGE))
 	if _stagger > 0.0:
 		_play("HitReact", 0.08)
 		anim.speed_scale = 1.6
@@ -191,10 +191,19 @@ func _t_attack(_delta: float, dist: float) -> void:
 		state = "chase"
 		_attack_cd = 0.35
 
-func _face_target(delta: float, rate: float) -> void:
+## Para onde o zumbi olha: para onde anda (assim, ao contornar um obstáculo ele não anda de lado);
+## perto do soldado ou parado, olha para o soldado.
+static func look_direction(to_target: Vector3, move_dir: Vector3, dist: float, attack_range: float) -> Vector3:
+	if dist < attack_range or move_dir.length() < 0.001:
+		return to_target
+	return move_dir
+
+func _face_target(delta: float, rate: float, look_dir := Vector3.ZERO) -> void:
 	if target == null:
 		return
-	var to := target.global_position - global_position
+	var to := look_dir
+	if to == Vector3.ZERO:
+		to = target.global_position - global_position
 	to.y = 0.0
 	if to.length() < 0.05:
 		return

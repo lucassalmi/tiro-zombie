@@ -50,7 +50,7 @@ const DUST_SIZE := 0.05
 const LEAF_AMOUNT := 14
 const LEAF_COLOR := Color(0.30, 0.22, 0.10)
 const LEAF_SIZE := 0.16
-const LEAF_WIND := Vector3(1.6, -0.15, 0.5)
+const LEAF_WIND := Vector3(1.6, 0.0, 0.5) # sem componente vertical: as folhas flutuam e atravessam a arena
 
 var post_lights: Array[OmniLight3D] = []
 var flicker_light: OmniLight3D
@@ -90,7 +90,8 @@ func build() -> void:
 	moon.directional_shadow_max_distance = MOON_SHADOW_DISTANCE
 	add_child(moon)
 
-	for p in ArenaLayout.CENTER_LIGHTS:
+	for i in ArenaLayout.CENTER_LIGHTS.size():
+		var p: Vector3 = ArenaLayout.CENTER_LIGHTS[i]
 		var l := OmniLight3D.new()
 		l.light_color = LAMP_COLOR
 		l.light_energy = LAMP_ENERGY
@@ -98,7 +99,7 @@ func build() -> void:
 		l.omni_attenuation = LAMP_ATTENUATION
 		l.shadow_enabled = false
 		l.position = p + Vector3(0, LAMP_HEIGHT, 0)
-		l.name = "CenterLight%d" % get_child_count()
+		l.name = "CenterLight%d" % i
 		add_child(l)
 	_build_post_lights()
 	_build_particles()

@@ -8,6 +8,7 @@ const STYLES := {
 	"pistol": {"speed": 200.0, "bolt_len": 1.6, "bolt_width": 0.10, "trail_width": 0.035, "glow": 1.3},
 }
 const TRAIL_FADE := 0.15
+const CLOSE_STREAK := 0.3 # alvo mais perto que o cano: o traço vira um risco curto até o alvo, nunca para trás
 const HEAD_CORE := Color(6.0, 5.0, 3.6)
 const HEAD_EDGE := Color(3.0, 1.1, 0.2)
 const TRAIL_COLOR := Color(2.2, 0.9, 0.2)
@@ -154,3 +155,10 @@ func tail_distance() -> float:
 
 func has_light() -> bool:
 	return _light_on
+
+## De onde o traço deve sair. Normalmente do cano; se o ponto atingido está colado (zumbi encostado,
+## parede junto do soldado), o cano já passou dele e o traço andaria para trás: aí vira um risco curto até o alvo.
+static func safe_start(muzzle: Vector3, end: Vector3, dir: Vector3) -> Vector3:
+	if (end - muzzle).dot(dir) >= CLOSE_STREAK:
+		return muzzle
+	return end - dir * CLOSE_STREAK

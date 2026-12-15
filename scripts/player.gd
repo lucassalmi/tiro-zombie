@@ -279,7 +279,7 @@ func _shoot() -> void:
 			hit_enemy.emit()
 		else:
 			wall_normal = hit["normal"]
-	main.fx.tracer(muzzle.origin, end, weapon, wall_normal)
+	main.fx.tracer(Tracer.safe_start(muzzle.origin, end, dir), end, weapon, wall_normal)
 	main.fx.muzzle_flash(muzzle)
 	main.sfx.play(w["sound"], -3.0 if weapon == "rifle" else 0.0)
 	main.shake(0.12 if weapon == "rifle" else 0.16)
