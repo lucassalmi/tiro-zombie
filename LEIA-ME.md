@@ -25,6 +25,7 @@ Começa com 1 zumbi e **cada zumbi morto faz nascer +2**.
 ## Estrutura
 - `scenes/main.tscn` → cena principal (o resto é montado por código)
 - `scripts/main.gd` → câmera, horda (+2 por morte), granadas
+- `scripts/intro.gd` → abertura da história do fungo (câmera sobre a arena, texto e faixas de cinema; qualquer tecla pula; só na primeira partida)
 - `scripts/arena/` → a arena, um arquivo por assunto: `arena_layout.gd` (tabela com a posição de tudo), `arena.gd` (monta muros, obstáculos e decoração), `arena_ground.gd` (chão de asfalto e chão de fora), `arena_lighting.gd` (luzes, postes, névoa e partículas), `arena_navigation.gd` (por onde os zumbis contornam os obstáculos), `arena_vegetation.gd` (mato e árvores)
 - `scripts/player.gd` → jogador, armas, stamina, deslizar
 - `scripts/soldier_rig.gd` → soldado do Mixamo: animações + arma nas mãos (IK) + poses (perfil de ossos no topo do arquivo)

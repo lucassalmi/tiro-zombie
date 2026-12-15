@@ -50,6 +50,24 @@ func _initialize() -> void:
 	check(main.in_intro == true, "start_intro liga in_intro")
 	check(main.hud.visible == false, "HUD escondido durante a abertura")
 	check(p.controls_locked == true, "soldado travado durante a abertura")
+	# --- texto da história e câmera ---
+	var b: Array = Intro.BLOCKS
+	check(b.size() == 3, "3 blocos de texto")
+	check(b[0]["lines"] == ["Dia 41. O fungo tomou a cidade, as pessoas já não são mais as mesmas.", "Seu posto base da quarentena caiu, e você está sozinho."], "texto do bloco 1 exato")
+	check(b[1]["lines"] == ["Cada infectado que morre solta esporos.", "E cada esporo solto no ar chama mais atenção ainda dos infectados por perto."], "texto do bloco 2 exato")
+	check(b[2]["lines"] == ["O resgate está vindo.", "Se prepare, recarregue suas armas, esteja atento e sobreviva."], "texto do bloco 3 exato")
+	check(is_equal_approx(b[0]["start"], 0.8) and is_equal_approx(b[0]["end"], 7.0), "bloco 1 de 0,8 a 7,0 s")
+	check(is_equal_approx(b[1]["start"], 7.0) and is_equal_approx(b[1]["end"], 13.5), "bloco 2 de 7,0 a 13,5 s")
+	check(is_equal_approx(b[2]["start"], 13.5) and is_equal_approx(b[2]["end"], 20.0), "bloco 3 de 13,5 a 20,0 s")
+	check(Intro.SKIP_HINT == "qualquer tecla para pular", "aviso de pular")
+	var intro: Intro = main._intro
+	check(intro._cam_at(0.0).origin.distance_to(Vector3(-22, 26, 24)) < 0.01, "câmera começa alta no canto")
+	var end_cam: Transform3D = intro._cam_at(Intro.DURATION)
+	check(end_cam.origin.distance_to(p.global_position + main.CAM_OFFSET) < 0.01, "câmera termina na posição do jogo")
+	var game_fwd: Vector3 = (p.global_position - (p.global_position + main.CAM_OFFSET)).normalized()
+	check((-end_cam.basis.z).distance_to(game_fwd) < 0.01, "câmera termina olhando o soldado como no jogo")
+	check(main.cam.global_position.distance_to(intro._cam_at(0.0).origin) < 0.5, "a câmera do jogo segue o caminho da abertura")
+
 	await create_timer(1.0).timeout
 	check(main.alive_count() == 0, "nenhum zumbi nasce durante a abertura")
 	check(main.pending == 1, "a fila de zumbis não anda durante a abertura (pending=%d)" % main.pending)
