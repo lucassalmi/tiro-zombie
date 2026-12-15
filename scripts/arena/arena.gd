@@ -13,6 +13,7 @@ var ground: ArenaGround
 var lighting: ArenaLighting
 var navigation: ArenaNavigation
 var decor: Node3D
+var vegetation: ArenaVegetation
 
 func build() -> void:
 	ground = ArenaGround.new()
@@ -22,6 +23,7 @@ func build() -> void:
 	_build_walls()
 	_build_obstacles()
 	_build_decor()
+	_build_vegetation()
 	navigation = ArenaNavigation.new()
 	navigation.name = "Navigation"
 	add_child(navigation)
@@ -144,3 +146,8 @@ func _add_model(parent: Node, path: String, pos: Vector3, rot_y: float, scale: f
 	inst.scale = Vector3.ONE * scale
 	parent.add_child(inst)
 	return inst
+
+func _build_vegetation() -> void:
+	vegetation = ArenaVegetation.new()
+	add_child(vegetation)
+	vegetation.build()

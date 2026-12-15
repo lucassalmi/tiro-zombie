@@ -145,6 +145,24 @@ const INSIDE_DECOR: Array[Dictionary] = [
 	{"model": "res://assets/models/arena/RockPath_Square_Wide.gltf", "pos": Vector3(-2.9, 0, 3.3), "rot_y": 265, "scale": 1.00},
 ]
 
+## Vegetação (ArenaVegetation lê estes valores).
+const GRASS_MAX_HEIGHT := 0.6 # mato dentro da arena nunca passa disso (não esconde zumbi visto de cima)
+const GRASS_INSTANCES := 400 # quantos tufos de mato dentro da arena
+const WALL_CLEARANCE_GRASS := 1.0 # distância mínima do mato até o muro, por dentro
+const TREES_OUTSIDE := 24 # árvores extras do lado de fora (além das da tabela OUTSIDE)
+const GRASS_MODELS: Array[String] = [
+	"res://assets/models/arena/Grass_Common_Short.gltf",
+	"res://assets/models/arena/Grass_Wispy_Short.gltf",
+]
+const TREE_MODELS: Array[String] = [
+	"res://assets/models/arena/Pine_1.gltf",
+	"res://assets/models/arena/Pine_3.gltf",
+	"res://assets/models/arena/CommonTree_1.gltf",
+	"res://assets/models/arena/CommonTree_3.gltf",
+	"res://assets/models/arena/DeadTree_1.gltf",
+	"res://assets/models/arena/DeadTree_3.gltf",
+]
+
 static func collision_height(o: Dictionary) -> float:
 	return TALL_HEIGHT if o["height"] == "tall" else LOW_HEIGHT
 
