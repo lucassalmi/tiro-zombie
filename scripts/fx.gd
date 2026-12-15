@@ -3,23 +3,32 @@ extends Node3D
 ## Efeitos visuais: traçante, clarão do cano, sangue, poças, explosão.
 
 const MAX_DECALS := 160
+const TRACER_POOL := 24
+const MAX_TRACER_LIGHTS := 6
+
+## Emitido quando faíscas de impacto nascem (usado pelos testes).
+signal impact_spawned(pos: Vector3)
 
 var _decals: Array[Node3D] = []
 var _blood_tex: Array[Texture2D] = []
 var _scorch_tex: Texture2D
-var _tracer_mat: StandardMaterial3D
 var _flash_mat: StandardMaterial3D
 var _blood_mat: StandardMaterial3D
 var _fire_mat: StandardMaterial3D
 var _smoke_mat: StandardMaterial3D
 var _spark_mat: StandardMaterial3D
 var _soft_tex: Texture2D
+var _tracers: Array[Tracer] = []
+var _tracer_next := 0
 
 func _ready() -> void:
+	for i in TRACER_POOL:
+		var t := Tracer.new()
+		add_child(t)
+		_tracers.append(t)
 	for i in 4:
 		_blood_tex.append(_make_splat_texture(Color(0.42, 0.0, 0.02), i * 17 + 3, 9))
 	_scorch_tex = _make_splat_texture(Color(0.02, 0.02, 0.02), 99, 5)
-	_tracer_mat = _unshaded(Color(1.0, 0.85, 0.5), 1.6)
 	_flash_mat = _unshaded(Color(1.0, 0.75, 0.3), 3.0)
 	_flash_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 	_blood_mat = StandardMaterial3D.new()
@@ -84,22 +93,61 @@ func _auto_free(n: Node, t: float) -> void:
 
 # ---------- tiro ----------
 
-func tracer(from: Vector3, to: Vector3) -> void:
-	var len := from.distance_to(to)
-	if len < 0.05:
-		return
-	var mi := MeshInstance3D.new()
+func tracer(from: Vector3, to: Vector3, style: String, wall_normal := Vector3.ZERO) -> void:
+	var t := _free_tracer()
+	var lit := 0
+	for o in _tracers:
+		if o != t and o.is_active() and o.has_light():
+			lit += 1
+	var cb := Callable()
+	if wall_normal != Vector3.ZERO:
+		cb = impact_sparks.bind(to, wall_normal)
+	t.launch(from, to, style, lit < MAX_TRACER_LIGHTS, cb)
+
+## Pega um traço parado; se todos estiverem em uso, reaproveita o mais antigo.
+func _free_tracer() -> Tracer:
+	for i in _tracers.size():
+		var t := _tracers[(_tracer_next + i) % _tracers.size()]
+		if not t.is_active():
+			_tracer_next = (_tracer_next + i + 1) % _tracers.size()
+			return t
+	var oldest := _tracers[_tracer_next]
+	_tracer_next = (_tracer_next + 1) % _tracers.size()
+	return oldest
+
+## Faíscas quando a bala bate na parede.
+func impact_sparks(pos: Vector3, normal: Vector3) -> void:
+	impact_spawned.emit(pos)
+	var sp := CPUParticles3D.new()
 	var bm := BoxMesh.new()
-	bm.size = Vector3(0.022, 0.022, len)
-	mi.mesh = bm
-	mi.material_override = _tracer_mat
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(mi)
-	mi.global_position = (from + to) * 0.5
-	mi.look_at(to, Vector3.UP if abs((to - from).normalized().y) < 0.99 else Vector3.RIGHT)
-	var tw := mi.create_tween()
-	tw.tween_property(mi, "scale", Vector3(0.2, 0.2, 1.0), 0.06)
-	tw.tween_callback(mi.queue_free)
+	bm.size = Vector3(0.025, 0.025, 0.12)
+	sp.mesh = bm
+	sp.material_override = _spark_mat
+	sp.one_shot = true
+	sp.explosiveness = 1.0
+	sp.amount = 10
+	sp.lifetime = 0.25
+	sp.direction = (normal + Vector3(0, 0.4, 0)).normalized()
+	sp.spread = 55.0
+	sp.initial_velocity_min = 3.0
+	sp.initial_velocity_max = 7.0
+	sp.gravity = Vector3(0, -14, 0)
+	sp.particle_flag_align_y = true
+	sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(sp)
+	sp.global_position = pos
+	sp.emitting = true
+	_auto_free(sp, 0.6)
+	var l := OmniLight3D.new()
+	l.light_color = Color(1.0, 0.6, 0.25)
+	l.light_energy = 2.5
+	l.omni_range = 2.0
+	l.shadow_enabled = false
+	add_child(l)
+	l.global_position = pos + normal * 0.2
+	var tw := l.create_tween()
+	tw.tween_property(l, "light_energy", 0.0, 0.06)
+	tw.tween_callback(l.queue_free)
 
 func muzzle_flash(t: Transform3D) -> void:
 	var l := OmniLight3D.new()

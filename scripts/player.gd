@@ -270,13 +270,16 @@ func _shoot() -> void:
 	q.exclude = [get_rid()]
 	var hit := space.intersect_ray(q)
 	var end := origin + dir * 70.0
+	var wall_normal := Vector3.ZERO
 	if hit:
 		end = hit["position"]
 		var col: Object = hit["collider"]
 		if col and col.has_method("take_damage"):
 			col.take_damage(w["dmg"], dir, end)
 			hit_enemy.emit()
-	main.fx.tracer(muzzle.origin, end)
+		else:
+			wall_normal = hit["normal"]
+	main.fx.tracer(muzzle.origin, end, weapon, wall_normal)
 	main.fx.muzzle_flash(muzzle)
 	main.sfx.play(w["sound"], -3.0 if weapon == "rifle" else 0.0)
 	main.shake(0.12 if weapon == "rifle" else 0.16)
