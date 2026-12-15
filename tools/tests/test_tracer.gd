@@ -60,7 +60,7 @@ func _initialize() -> void:
 	var ps: Dictionary = Tracer.STYLES["pistol"]
 	check(float(rs["bolt_len"]) / float(rs["bolt_width"]) >= 60.0, "M4: traço bem mais comprido que largo")
 	check(float(ps["bolt_len"]) / float(ps["bolt_width"]) >= 40.0, "pistola: traço bem mais comprido que largo")
-	check(float(ps["bolt_width"]) > float(rs["bolt_width"]), "pistola mais grossa que a M4")
+	check(float(rs["bolt_width"]) >= 0.05 and float(rs["bolt_len"]) >= 4.0, "M4: ponta engrossada com cauda mais longa (pedido do usuário)")
 	check(Tracer.HEAD_EDGE.g >= 0.6 * Tracer.HEAD_EDGE.r, "borda pêssego, não vermelho fogo")
 
 	t.queue_free()

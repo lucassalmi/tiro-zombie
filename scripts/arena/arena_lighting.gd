@@ -4,13 +4,13 @@ extends Node3D
 
 const BACKGROUND := Color(0.02, 0.025, 0.035)
 const AMBIENT_COLOR := Color(0.38, 0.44, 0.58)
-const AMBIENT_ENERGY := 0.32
+const AMBIENT_ENERGY := 0.46
 const GLOW_INTENSITY := 0.45
 const GLOW_HDR_THRESHOLD := 1.2
 const SSAO_RADIUS := 1.2
 const SSAO_INTENSITY := 1.5
 const MOON_COLOR := Color(0.62, 0.72, 0.95)
-const MOON_ENERGY := 0.35
+const MOON_ENERGY := 0.5
 const MOON_ROTATION := Vector3(-58, -35, 0)
 const MOON_SHADOW_DISTANCE := 45.0
 const FOG_COLOR := Color(0.045, 0.060, 0.085) # azulado da noite

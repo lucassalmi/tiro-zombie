@@ -52,10 +52,10 @@ func _initialize() -> void:
 			var mm := (mi as MeshInstance3D)
 			for i in mm.mesh.get_surface_count():
 				var mat := mm.get_surface_override_material(i) as StandardMaterial3D
-				if mat != null and mat.albedo_color.r >= 1.5:
+				if mat != null and mat.albedo_color.b > mat.albedo_color.r + 0.2:
 					bright += 1
 		if prof == "mixamo":
-			check(bright >= 2, "mixamo: uniforme clareado (%d materiais)" % bright)
+			check(bright >= 2, "mixamo: uniforme azul escuro (%d materiais)" % bright)
 		rig.free()
 	# no jogo, o soldado fica na camada de render do jogador
 	var main: Node = load("res://scenes/main.tscn").instantiate()

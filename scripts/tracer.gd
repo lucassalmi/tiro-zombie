@@ -5,7 +5,7 @@ extends Node3D
 
 ## Estilo copiado do vídeo de cinema: risco reto, fino e comprido, creme com ponta pêssego (sem ondulação, escolha do usuário).
 const STYLES := {
-	"rifle": {"speed": 220.0, "bolt_len": 3.5, "bolt_width": 0.035, "trail_width": 0.015, "glow": 1.0},
+	"rifle": {"speed": 220.0, "bolt_len": 4.8, "bolt_width": 0.058, "trail_width": 0.015, "glow": 1.0},
 	"pistol": {"speed": 200.0, "bolt_len": 3.0, "bolt_width": 0.05, "trail_width": 0.022, "glow": 1.2},
 }
 const TRAIL_FADE := 0.15
@@ -28,7 +28,7 @@ uniform float tip_width = 0.3;
 void vertex() {
 	if (taper > 0.5) {
 		float along_v = 1.0 - UV.y;
-		VERTEX.x *= smoothstep(0.0, 0.5, along_v) * mix(1.0, tip_width, smoothstep(0.8, 1.0, along_v));
+		VERTEX.x *= smoothstep(0.0, 0.7, along_v) * mix(1.0, tip_width, smoothstep(0.8, 1.0, along_v));
 	}
 }
 void fragment() {

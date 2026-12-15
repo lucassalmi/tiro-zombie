@@ -10,7 +10,7 @@ const SOLDIER_PROFILE := "mixamo"
 const PROFILES := {
 	"mixamo": {
 		"model": "res://assets/models/soldier2/soldado.glb", "anim_prefix": "m/", "library": true,
-		"drop_bone": "mixamorig_Hips", "tint": Color(2.0, 2.0, 2.0), # o uniforme é escuro: clareia para achar o soldado de cima
+		"drop_bone": "mixamorig_Hips", "tint": Color(0.14, 0.2, 0.42), # uniforme azul-marinho escuro (pedido do usuário)
 		"bones": {"hips": "mixamorig_Hips", "spine0": "mixamorig_Spine", "spine1": "mixamorig_Spine1", "chest": "mixamorig_Spine2", "head": "mixamorig_Head",
 			"upper_arm_r": "mixamorig_RightArm", "lower_arm_r": "mixamorig_RightForeArm", "hand_r": "mixamorig_RightHand",
 			"upper_arm_l": "mixamorig_LeftArm", "lower_arm_l": "mixamorig_LeftForeArm", "hand_l": "mixamorig_LeftHand",
@@ -20,7 +20,7 @@ const PROFILES := {
 	},
 }
 ## Animações do Mixamo (arquivo em ANIM_DIR) com o nome que o jogo usa.
-const TINT_EMISSION := 0.12 # brilho próprio mínimo da textura (aparece mesmo fora da luz)
+const TINT_EMISSION := 0.03 # brilho próprio mínimo da textura (aparece mesmo fora da luz)
 const MIXAMO_ANIMS := {"Idle_Gun": "idle", "Run": "run", "Run_Back": "run_back", "Run_Left": "run_left", "Run_Right": "run_right", "Death": "death"}
 const MIXAMO_ANIM_DIR := "res://assets/models/soldier2/anims/"
 const MIXAMO_LIB := "m"
@@ -28,8 +28,9 @@ const MIXAMO_CLIP := "mixamo_com" # nome que o Mixamo dá à animação dentro d
 const LOOPED_ANIMS := ["Idle", "Idle_Gun", "Idle_Gun_Pointing", "Run", "Run_Back", "Run_Left", "Run_Right", "Run_Shoot", "Walk", "Roll"]
 static var _mixamo_library: AnimationLibrary
 const GUNS := {
-	"pistol": {"path": "res://assets/models/pistol.glb", "length": 0.30},
-	"rifle": {"path": "res://assets/models/rifle.glb", "length": 1.0},
+	# fix_rot (graus) / fix_pos: ajuste do modelo se ele não vier com o cano em +X; muzzle_y: altura do cano no modelo (antes de escalar).
+	"pistol": {"path": "res://assets/models/guns/pistol.fbx", "length": 0.30, "fix_rot": Vector3.ZERO, "fix_pos": Vector3.ZERO, "muzzle_y": 0.58},
+	"rifle": {"path": "res://assets/models/guns/rifle.fbx", "length": 1.0, "fix_rot": Vector3.ZERO, "fix_pos": Vector3.ZERO, "muzzle_y": 0.64},
 }
 
 ## Poses da arma relativas ao peito (pos em metros, rot em graus: x=pitch(+ cano pra cima), y=yaw(+ esquerda), z=roll)
@@ -126,7 +127,9 @@ func _ready() -> void:
 	add_child(gun_pivot)
 	for k in GUNS:
 		var g: Node3D = load(GUNS[k]["path"]).instantiate()
-		var box := _local_aabb(g)
+		var fix := Transform3D(Basis.from_euler(GUNS[k]["fix_rot"] * (PI / 180.0)), GUNS[k]["fix_pos"])
+		g.transform = fix
+		var box := fix * _local_aabb(g)
 		var s: float = GUNS[k]["length"] / box.size.x
 		var holder := Node3D.new()
 		holder.name = k
@@ -134,7 +137,7 @@ func _ready() -> void:
 		holder.scale = Vector3.ONE * s
 		holder.add_child(g)
 		gun_pivot.add_child(holder)
-		gun_models[k] = {"node": holder, "front": box.end.x * s, "back": -box.position.x * s, "top": box.end.y * s}
+		gun_models[k] = {"node": holder, "front": box.end.x * s, "back": -box.position.x * s, "top": box.end.y * s, "muzzle_y": GUNS[k]["muzzle_y"] * s}
 	muzzle = Node3D.new()
 	muzzle.name = "Muzzle"
 	gun_pivot.add_child(muzzle)
@@ -198,10 +201,10 @@ func _tint(c: Color) -> void:
 			if mat is StandardMaterial3D:
 				var nm: StandardMaterial3D = mat.duplicate()
 				nm.albedo_color = c
-				if nm.albedo_texture != null and not nm.emission_enabled:
-					nm.emission_enabled = true
-					nm.emission_texture = nm.albedo_texture
-					nm.emission_energy_multiplier = TINT_EMISSION
+				nm.emission_enabled = true
+				nm.emission = Color(0.3, 0.45, 1.0)
+				nm.emission_texture = nm.albedo_texture
+				nm.emission_energy_multiplier = TINT_EMISSION
 				m.set_surface_override_material(i, nm)
 
 func _an(n: String) -> String:
@@ -236,7 +239,7 @@ func set_weapon(w: String) -> void:
 	for k in gun_models:
 		gun_models[k]["node"].visible = (k == w)
 	var info: Dictionary = gun_models[w]
-	muzzle.position = Vector3(0, info["top"] * 0.55, -info["front"])
+	muzzle.position = Vector3(0, info["muzzle_y"], -info["front"])
 	r_target.position = Vector3(0.0, -0.035, 0.07)
 	if w == "rifle":
 		l_target.position = Vector3(-0.02, -0.05, -info["front"] * 0.48)

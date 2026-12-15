@@ -1,7 +1,7 @@
 Modelos 3D - todos CC0 (dominio publico), autor: Quaternius (quaternius.com)
 Baixados via poly.pizza:
-- pistol.glb  : "Pistol"                 https://poly.pizza/m/J3i9KDQ3kt
-- rifle.glb   : "Assault Rifle" (usado como M4) https://poly.pizza/m/Bgvuu4CUMV
+- guns/pistol.fbx : "Pistol_1" do Ultimate Gun Pack (Quaternius, CC0) https://quaternius.itch.io/50-lowpoly-guns
+- guns/rifle.fbx  : "AssaultRifle2_1" do Ultimate Gun Pack (Quaternius, CC0) (usado como M4)
 - grenade.glb : "Grenade"                https://poly.pizza/m/xnuUzBTsUg
 
 Animacoes extras feitas por codigo (scripts/soldier_rig.gd e scripts/pose_overlay.gd):
