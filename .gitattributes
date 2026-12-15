@@ -1,0 +1,2 @@
+# Padrao do Godot: normaliza fim de linha dos arquivos de texto
+* text=auto eol=lf

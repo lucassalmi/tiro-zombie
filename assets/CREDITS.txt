@@ -1,0 +1,11 @@
+Modelos 3D - todos CC0 (dominio publico), autor: Quaternius (quaternius.com)
+Baixados via poly.pizza:
+- soldier.glb : "SWAT" (com animacoes)   https://poly.pizza/m/Btfn3G5Xv4
+- zombie.glb  : "Zombie" (com animacoes) https://poly.pizza/m/VlXjG0N8Eg
+- pistol.glb  : "Pistol"                 https://poly.pizza/m/J3i9KDQ3kt
+- rifle.glb   : "Assault Rifle" (usado como M4) https://poly.pizza/m/Bgvuu4CUMV
+- grenade.glb : "Grenade"                https://poly.pizza/m/xnuUzBTsUg
+
+Animacoes extras feitas por codigo (scripts/soldier_rig.gd e scripts/pose_overlay.gd):
+arma pra cima ao correr, deslizar, segurar arma com as duas maos (IK), recarregar e arremessar granada.
+Sons gerados por codigo (scripts/sfx.gd).

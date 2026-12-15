@@ -1,0 +1,107 @@
+extends SceneTree
+# Teste automático: joga sozinho e salva prints.
+# Uso: godot --path . -s res://tools/playtest.gd -- <pasta_saida>
+
+var main: Node
+var out_dir := "user://"
+var t := 0.0
+var shots := {}
+var held := {}
+
+func press(a: String) -> void:
+	var e := InputEventAction.new()
+	e.action = a
+	e.pressed = true
+	Input.parse_input_event(e)
+	held[a] = true
+
+func release(a: String) -> void:
+	var e := InputEventAction.new()
+	e.action = a
+	e.pressed = false
+	Input.parse_input_event(e)
+	held.erase(a)
+
+func release_all() -> void:
+	for a in held.keys():
+		release(a)
+
+func nearest_zombie() -> Node3D:
+	var best: Node3D = null
+	var bd := 1e9
+	for z in root.get_tree().get_nodes_in_group("zombies"):
+		if z.state == "rise":
+			continue
+		var d: float = z.global_position.distance_to(main.player.global_position)
+		if d < bd:
+			bd = d
+			best = z
+	return best
+
+func snap(name: String) -> void:
+	var img := root.get_texture().get_image()
+	img.save_png(out_dir.path_join("play_%s.png" % name))
+	print("[%.1fs] snap %s  kills=%d alive=%d pending=%d hp=%.0f stamina=%.0f state=%s ammo=%s fps=%d" % [t, name, main.kills, main.alive_count(), main.pending, main.player.health, main.player.stamina, main.player.state, str(main.player.ammo), Engine.get_frames_per_second()])
+
+func _initialize() -> void:
+	var args := OS.get_cmdline_user_args()
+	if args.size() > 0:
+		out_dir = args[0]
+	await process_frame
+	main = load("res://scenes/main.tscn").instantiate()
+	root.add_child(main)
+	current_scene = main
+	main.auto_aim = Vector3(0, 1.35, -10)
+	await process_frame
+	main.pending = 6
+	main._spawn_cd = 0.3
+
+func _process(delta: float) -> bool:
+	if main == null or main.player == null:
+		return false
+	t += delta
+	var p: Player = main.player
+	var z := nearest_zombie()
+	# roteiro
+	if t < 1.5:
+		pass
+	elif t < 3.2:
+		if not held.has("move_right"):
+			press("move_right"); press("sprint")
+	elif t < 3.3:
+		if not held.has("slide"):
+			press("slide")
+	elif t < 4.2:
+		if held.has("slide"):
+			release("slide")
+	elif t < 4.3:
+		release_all()
+	else:
+		# combate: mira no zumbi mais perto e atira; anda pra trás se ele chegar perto
+		if z:
+			main.auto_aim = z.global_position + Vector3(0, 1.35, 0)
+			var d := z.global_position.distance_to(p.global_position)
+			if d < 4.0:
+				if not held.has("move_left"):
+					press("move_left")
+			elif held.has("move_left"):
+				release("move_left")
+			if not held.has("shoot"):
+				press("shoot")
+		elif held.has("shoot"):
+			release("shoot")
+		if t > 7.0 and t < 7.1 and z and not held.has("grenade"):
+			press("grenade")
+		elif held.has("grenade") and t > 7.2:
+			release("grenade")
+		if t > 12.0 and t < 12.1 and not held.has("weapon_1"):
+			press("weapon_1")
+		elif held.has("weapon_1") and t > 12.2:
+			release("weapon_1")
+	for k in [[1.0, "start"], [2.6, "sprint"], [3.55, "slide"], [5.5, "combat"], [8.85, "grenade"], [9.0, "explosion"], [14.0, "pistol"], [22.0, "horde"]]:
+		if t >= k[0] and not shots.has(k[1]):
+			shots[k[1]] = true
+			snap(k[1])
+	if t > 22.5:
+		quit()
+	return false

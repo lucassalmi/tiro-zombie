@@ -1,0 +1,283 @@
+class_name Fx
+extends Node3D
+## Efeitos visuais: traçante, clarão do cano, sangue, poças, explosão.
+
+const MAX_DECALS := 160
+
+var _decals: Array[Node3D] = []
+var _blood_tex: Array[Texture2D] = []
+var _scorch_tex: Texture2D
+var _tracer_mat: StandardMaterial3D
+var _flash_mat: StandardMaterial3D
+var _blood_mat: StandardMaterial3D
+var _fire_mat: StandardMaterial3D
+var _smoke_mat: StandardMaterial3D
+var _spark_mat: StandardMaterial3D
+var _soft_tex: Texture2D
+
+func _ready() -> void:
+	for i in 4:
+		_blood_tex.append(_make_splat_texture(Color(0.42, 0.0, 0.02), i * 17 + 3, 9))
+	_scorch_tex = _make_splat_texture(Color(0.02, 0.02, 0.02), 99, 5)
+	_tracer_mat = _unshaded(Color(1.0, 0.85, 0.5), 1.6)
+	_flash_mat = _unshaded(Color(1.0, 0.75, 0.3), 3.0)
+	_flash_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	_blood_mat = StandardMaterial3D.new()
+	_blood_mat.albedo_color = Color(0.5, 0.0, 0.02)
+	_blood_mat.roughness = 0.4
+	_fire_mat = _unshaded(Color(1.0, 0.55, 0.15), 2.2)
+	_fire_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_smoke_mat = StandardMaterial3D.new()
+	_smoke_mat.albedo_color = Color(0.18, 0.18, 0.2, 0.7)
+	_smoke_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_smoke_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_smoke_mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	_smoke_mat.vertex_color_use_as_albedo = true
+	var g := Gradient.new()
+	g.set_color(0, Color(1, 1, 1, 1))
+	g.set_color(1, Color(1, 1, 1, 0))
+	var gt := GradientTexture2D.new()
+	gt.gradient = g
+	gt.fill = GradientTexture2D.FILL_RADIAL
+	gt.fill_from = Vector2(0.5, 0.5)
+	gt.fill_to = Vector2(1.0, 0.5)
+	gt.width = 64
+	gt.height = 64
+	_smoke_mat.albedo_texture = gt
+	_soft_tex = gt
+	_flash_mat.albedo_texture = gt
+	_flash_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_spark_mat = _unshaded(Color(1.0, 0.8, 0.4), 6.0)
+
+func _unshaded(c: Color, emission := 1.0) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_color = c * emission
+	m.albedo_color.a = c.a
+	return m
+
+func _make_splat_texture(c: Color, seed_v: int, blobs: int) -> Texture2D:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_v
+	var size := 128
+	var img := Image.create(size, size, false, Image.FORMAT_RGBA8)
+	img.fill(Color(c.r, c.g, c.b, 0.0))
+	var circles := []
+	circles.append([Vector2(64, 64), rng.randf_range(22, 30)])
+	for i in blobs:
+		var a := rng.randf() * TAU
+		var d := rng.randf_range(15, 48)
+		circles.append([Vector2(64, 64) + Vector2(cos(a), sin(a)) * d, rng.randf_range(3, 12)])
+	for y in size:
+		for x in size:
+			var p := Vector2(x, y)
+			var best := 0.0
+			for cc in circles:
+				var dd: float = p.distance_to(cc[0]) / float(cc[1])
+				best = max(best, clamp(1.6 - dd * 1.1, 0.0, 1.0))
+			if best > 0.0:
+				img.set_pixel(x, y, Color(c.r, c.g, c.b, min(1.0, best) * 0.92))
+	return ImageTexture.create_from_image(img)
+
+func _auto_free(n: Node, t: float) -> void:
+	get_tree().create_timer(t, false).timeout.connect(n.queue_free)
+
+# ---------- tiro ----------
+
+func tracer(from: Vector3, to: Vector3) -> void:
+	var len := from.distance_to(to)
+	if len < 0.05:
+		return
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(0.022, 0.022, len)
+	mi.mesh = bm
+	mi.material_override = _tracer_mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+	mi.global_position = (from + to) * 0.5
+	mi.look_at(to, Vector3.UP if abs((to - from).normalized().y) < 0.99 else Vector3.RIGHT)
+	var tw := mi.create_tween()
+	tw.tween_property(mi, "scale", Vector3(0.2, 0.2, 1.0), 0.06)
+	tw.tween_callback(mi.queue_free)
+
+func muzzle_flash(t: Transform3D) -> void:
+	var l := OmniLight3D.new()
+	l.light_color = Color(1.0, 0.7, 0.35)
+	l.light_energy = 3.5
+	l.omni_range = 5.0
+	add_child(l)
+	l.global_position = t.origin
+	var q := MeshInstance3D.new()
+	var qm := QuadMesh.new()
+	qm.size = Vector2(0.32, 0.32)
+	q.mesh = qm
+	q.material_override = _flash_mat
+	q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(q)
+	q.global_position = t.origin
+	q.rotation.z = randf() * TAU
+	_auto_free(l, 0.05)
+	_auto_free(q, 0.04)
+
+# ---------- sangue ----------
+
+func blood_hit(pos: Vector3, dir: Vector3, amount := 14) -> void:
+	var p := CPUParticles3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(0.06, 0.06, 0.06)
+	p.mesh = bm
+	p.material_override = _blood_mat
+	p.one_shot = true
+	p.explosiveness = 0.95
+	p.amount = amount
+	p.lifetime = 0.6
+	p.direction = (dir + Vector3(0, 0.6, 0)).normalized()
+	p.spread = 35.0
+	p.initial_velocity_min = 2.0
+	p.initial_velocity_max = 5.5
+	p.gravity = Vector3(0, -14, 0)
+	p.scale_amount_min = 0.6
+	p.scale_amount_max = 1.4
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(p)
+	p.global_position = pos
+	p.emitting = true
+	_auto_free(p, 1.0)
+	if randf() < 0.55:
+		blood_decal(pos + dir * randf_range(0.6, 1.6) + Vector3(randf_range(-0.3, 0.3), 0, randf_range(-0.3, 0.3)), randf_range(0.6, 1.2))
+
+func blood_decal(pos: Vector3, size := 1.0) -> void:
+	var d := Decal.new()
+	d.texture_albedo = _blood_tex[randi() % _blood_tex.size()]
+	d.size = Vector3(size, 1.0, size)
+	d.cull_mask = 1
+	d.upper_fade = 0.1
+	d.lower_fade = 0.1
+	add_child(d)
+	d.global_position = Vector3(pos.x, 0.0, pos.z)
+	d.rotation.y = randf() * TAU
+	_push_decal(d)
+
+func scorch(pos: Vector3) -> void:
+	var d := Decal.new()
+	d.texture_albedo = _scorch_tex
+	d.size = Vector3(4.5, 1.0, 4.5)
+	d.cull_mask = 1
+	d.modulate = Color(1, 1, 1, 0.85)
+	add_child(d)
+	d.global_position = Vector3(pos.x, 0.0, pos.z)
+	d.rotation.y = randf() * TAU
+	_push_decal(d)
+
+func _push_decal(d: Node3D) -> void:
+	_decals.append(d)
+	while _decals.size() > MAX_DECALS:
+		var old: Node3D = _decals.pop_front()
+		if is_instance_valid(old):
+			old.queue_free()
+
+# ---------- poeira ao nascer ----------
+
+func dirt_burst(pos: Vector3) -> void:
+	var p := CPUParticles3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(0.09, 0.09, 0.09)
+	p.mesh = bm
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.12, 0.11, 0.1)
+	p.material_override = m
+	p.one_shot = true
+	p.explosiveness = 0.7
+	p.amount = 18
+	p.lifetime = 0.9
+	p.direction = Vector3.UP
+	p.spread = 50.0
+	p.initial_velocity_min = 1.5
+	p.initial_velocity_max = 4.0
+	p.gravity = Vector3(0, -12, 0)
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	p.emission_sphere_radius = 0.4
+	add_child(p)
+	p.global_position = pos
+	p.emitting = true
+	_auto_free(p, 1.3)
+
+# ---------- explosão ----------
+
+func explosion(pos: Vector3) -> void:
+	var l := OmniLight3D.new()
+	l.light_color = Color(1.0, 0.6, 0.25)
+	l.light_energy = 10.0
+	l.omni_range = 12.0
+	add_child(l)
+	l.global_position = pos + Vector3(0, 1.0, 0)
+	var tl := l.create_tween()
+	tl.tween_property(l, "light_energy", 0.0, 0.45)
+	tl.tween_callback(l.queue_free)
+
+	var ball := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = 1.0
+	sm.height = 2.0
+	ball.mesh = sm
+	var fm: StandardMaterial3D = _fire_mat.duplicate()
+	ball.material_override = fm
+	ball.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(ball)
+	ball.global_position = pos + Vector3(0, 0.5, 0)
+	ball.scale = Vector3.ONE * 0.3
+	var tb := ball.create_tween().set_parallel(true)
+	tb.tween_property(ball, "scale", Vector3.ONE * 2.2, 0.2).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+	tb.tween_property(fm, "albedo_color:a", 0.0, 0.28)
+	tb.chain().tween_callback(ball.queue_free)
+
+	var smoke := CPUParticles3D.new()
+	var qm := QuadMesh.new()
+	qm.size = Vector2(1.4, 1.4)
+	smoke.mesh = qm
+	smoke.material_override = _smoke_mat
+	smoke.one_shot = true
+	smoke.explosiveness = 0.85
+	smoke.amount = 26
+	smoke.lifetime = 2.2
+	smoke.direction = Vector3.UP
+	smoke.spread = 80.0
+	smoke.initial_velocity_min = 1.0
+	smoke.initial_velocity_max = 4.0
+	smoke.gravity = Vector3(0, 0.6, 0)
+	smoke.damping_min = 1.5
+	smoke.damping_max = 2.5
+	smoke.scale_amount_min = 0.8
+	smoke.scale_amount_max = 2.2
+	var grad := Gradient.new()
+	grad.set_color(0, Color(0.25, 0.22, 0.2, 0.8))
+	grad.set_color(1, Color(0.15, 0.15, 0.17, 0.0))
+	smoke.color_ramp = grad
+	smoke.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(smoke)
+	smoke.global_position = pos + Vector3(0, 0.6, 0)
+	smoke.emitting = true
+	_auto_free(smoke, 2.6)
+
+	var sp := CPUParticles3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(0.05, 0.05, 0.22)
+	sp.mesh = bm
+	sp.material_override = _spark_mat
+	sp.one_shot = true
+	sp.explosiveness = 1.0
+	sp.amount = 40
+	sp.lifetime = 0.7
+	sp.direction = Vector3.UP
+	sp.spread = 90.0
+	sp.initial_velocity_min = 6.0
+	sp.initial_velocity_max = 14.0
+	sp.gravity = Vector3(0, -16, 0)
+	sp.particle_flag_align_y = true
+	sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(sp)
+	sp.global_position = pos + Vector3(0, 0.3, 0)
+	sp.emitting = true
+	_auto_free(sp, 1.0)
+	scorch(pos)

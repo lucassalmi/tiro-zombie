@@ -1,0 +1,316 @@
+class_name Player
+extends CharacterBody3D
+## Jogador: movimento, correr (arma pra cima, sem atirar), deslizar,
+## pistola / M4, recarregar e granada.
+
+signal died
+signal hurt(amount: float)
+signal fired
+signal hit_enemy
+
+const WALK_SPEED := 4.8
+const SPRINT_SPEED := 7.8
+const SLIDE_SPEED := 12.0
+const SLIDE_TIME := 0.8
+const ACCEL := 45.0
+const GUN_HEIGHT := 1.35
+
+const WEAPONS := {
+	"pistol": {"name": "PISTOLA", "mag": 12, "dmg": 34.0, "rate": 0.15, "auto": false, "spread": 1.2, "reload": 1.1, "recoil": 0.55, "sound": "pistol"},
+	"rifle": {"name": "M4", "mag": 30, "dmg": 26.0, "rate": 0.09, "auto": true, "spread": 2.6, "reload": 1.9, "recoil": 0.32, "sound": "rifle"},
+}
+
+var main: Node # main.gd (efeitos, sons, explosões)
+var rig: SoldierRig
+var flashlight: SpotLight3D
+
+var max_health := 100.0
+var health := 100.0
+var stamina := 100.0
+var weapon := "rifle"
+var ammo := {"pistol": 12, "rifle": 30}
+var reserve := {"pistol": -1, "rifle": 180} # -1 = infinita
+var max_reserve := {"pistol": -1, "rifle": 300}
+var grenades := 3
+var aim_point := Vector3.ZERO
+var dead := false
+
+var state := "aim"
+var _fire_cd := 0.0
+var _reload_t := 0.0
+var _slide_t := 0.0
+var _slide_dir := Vector3.ZERO
+var _throw_t := 0.0
+var _threw := false
+var _sprint_lock := false
+var _since_hurt := 99.0
+var spread_bonus := 0.0
+
+func _ready() -> void:
+	collision_layer = 2
+	collision_mask = 1 | 4
+	var shape := CollisionShape3D.new()
+	var cap := CapsuleShape3D.new()
+	cap.radius = 0.35
+	cap.height = 1.8
+	shape.shape = cap
+	shape.position.y = 0.9
+	add_child(shape)
+	rig = SoldierRig.new()
+	rig.weapon = weapon
+	add_child(rig)
+	for mi in rig.find_children("*", "MeshInstance3D", true, false):
+		(mi as MeshInstance3D).layers = 2
+	# lanterna presa na arma + luz suave em volta do jogador
+	flashlight = SpotLight3D.new()
+	flashlight.light_color = Color(0.95, 0.95, 1.0)
+	flashlight.light_energy = 7.0
+	flashlight.spot_range = 16.0
+	flashlight.spot_angle = 26.0
+	flashlight.spot_angle_attenuation = 1.6
+	flashlight.shadow_enabled = true
+	flashlight.position = Vector3(0.15, 1.5, -0.3)
+	flashlight.rotation_degrees = Vector3(-13, 0, 0)
+	add_child(flashlight)
+	var fill := OmniLight3D.new()
+	fill.light_color = Color(0.7, 0.8, 1.0)
+	fill.light_energy = 1.0
+	fill.omni_range = 6.0
+	fill.position = Vector3(0, 3.0, 0)
+	add_child(fill)
+
+func is_reloading() -> bool:
+	return _reload_t > 0.0
+
+func reload_progress() -> float:
+	if _reload_t <= 0.0:
+		return 0.0
+	return 1.0 - _reload_t / float(WEAPONS[weapon]["reload"])
+
+func _physics_process(delta: float) -> void:
+	if dead:
+		velocity = velocity.move_toward(Vector3.ZERO, ACCEL * delta)
+		velocity.y = 0.0
+		move_and_slide()
+		rig.state = "dead"
+		rig.move_speed = 0.0
+		rig.update_rig(delta)
+		return
+
+	_since_hurt += delta
+	if _since_hurt > 4.0 and health < max_health:
+		health = min(max_health, health + 7.0 * delta)
+
+	var input := Input.get_vector("move_left", "move_right", "move_up", "move_down")
+	var move_dir := Vector3(input.x, 0.0, input.y)
+	if move_dir.length() > 1.0:
+		move_dir = move_dir.normalized()
+
+	var to_aim := aim_point - global_position
+	to_aim.y = 0.0
+	var aim_dir := to_aim.normalized() if to_aim.length() > 0.2 else -global_transform.basis.z
+
+	# ----- troca de arma / recarga -----
+	if Input.is_action_just_pressed("weapon_1"):
+		_switch("pistol")
+	elif Input.is_action_just_pressed("weapon_2"):
+		_switch("rifle")
+	if Input.is_action_just_pressed("reload"):
+		_start_reload()
+	if _reload_t > 0.0:
+		_reload_t -= delta
+		if _reload_t <= 0.0:
+			_finish_reload()
+
+	# ----- estado -----
+	var wants_sprint := Input.is_action_pressed("sprint") and move_dir.length() > 0.3 and not _sprint_lock
+	if state == "slide":
+		_slide_t -= delta
+		if _slide_t <= 0.0:
+			state = "sprint" if wants_sprint else "aim"
+	elif state == "throw":
+		_throw_t += delta
+		if _throw_t >= 0.22 and not _threw:
+			_threw = true
+			_release_grenade()
+		if _throw_t >= 0.5:
+			state = "aim"
+	else:
+		state = "sprint" if wants_sprint else "aim"
+		if Input.is_action_just_pressed("slide") and move_dir.length() > 0.3 and stamina >= 12.0 and (state == "sprint" or velocity.length() > 3.5):
+			state = "slide"
+			_slide_t = SLIDE_TIME
+			_slide_dir = move_dir.normalized()
+			stamina -= 12.0
+			velocity = _slide_dir * SLIDE_SPEED
+			main.sfx.play("whoosh", -6.0)
+		elif Input.is_action_just_pressed("grenade") and grenades > 0:
+			state = "throw"
+			_throw_t = 0.0
+			_threw = false
+
+	# ----- stamina -----
+	if state == "sprint":
+		stamina = max(0.0, stamina - 20.0 * delta)
+		if stamina <= 0.0:
+			_sprint_lock = true
+	elif state != "slide":
+		stamina = min(100.0, stamina + (14.0 if state == "aim" and move_dir.length() > 0.1 else 22.0) * delta)
+	if _sprint_lock and stamina > 30.0:
+		_sprint_lock = false
+
+	# ----- movimento -----
+	var target_vel := Vector3.ZERO
+	match state:
+		"sprint":
+			target_vel = move_dir * SPRINT_SPEED
+		"slide":
+			var k := _slide_t / SLIDE_TIME
+			var sp: float = lerp(WALK_SPEED * 0.6, SLIDE_SPEED, k * k)
+			target_vel = _slide_dir * sp
+		"throw":
+			target_vel = move_dir * WALK_SPEED * 0.6
+		_:
+			target_vel = move_dir * WALK_SPEED * (0.75 if is_reloading() else 1.0)
+	if state == "slide":
+		velocity = Vector3(target_vel.x, 0.0, target_vel.z)
+	else:
+		var hv := Vector3(velocity.x, 0, velocity.z).move_toward(target_vel, ACCEL * delta)
+		velocity = Vector3(hv.x, 0.0, hv.z)
+	move_and_slide()
+	global_position.y = 0.0
+
+	# ----- rotação -----
+	var face := aim_dir
+	if state == "sprint" or state == "slide":
+		face = _slide_dir if state == "slide" else (move_dir.normalized() if move_dir.length() > 0.1 else aim_dir)
+	var want_yaw := atan2(-face.x, -face.z)
+	rotation.y = lerp_angle(rotation.y, want_yaw, 1.0 - exp(-delta * (10.0 if state == "sprint" else 22.0)))
+
+	# ----- tiro -----
+	_fire_cd -= delta
+	spread_bonus = move_toward(spread_bonus, 0.0, delta * 8.0)
+	var w: Dictionary = WEAPONS[weapon]
+	var trigger: bool = Input.is_action_pressed("shoot") if w["auto"] else Input.is_action_just_pressed("shoot")
+	if trigger and state == "aim":
+		if is_reloading():
+			pass
+		elif ammo[weapon] <= 0:
+			if Input.is_action_just_pressed("shoot"):
+				main.sfx.play("click", -4.0)
+				_start_reload()
+		elif _fire_cd <= 0.0:
+			_shoot()
+
+	# ----- visual -----
+	var local_v := global_transform.basis.inverse() * velocity
+	rig.move_local = Vector2(local_v.x, -local_v.z).normalized()
+	rig.move_speed = Vector2(velocity.x, velocity.z).length()
+	if state == "aim" and is_reloading():
+		rig.state = "reload"
+	else:
+		rig.state = state
+	rig.throw_progress = clamp(_throw_t / 0.5, 0.0, 1.0)
+	rig.update_rig(delta)
+	flashlight.visible = state == "aim" or state == "throw"
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not dead and event.is_action_pressed("weapon_next"):
+		_switch("rifle" if weapon == "pistol" else "pistol")
+
+func _switch(w: String) -> void:
+	if w == weapon or state == "throw":
+		return
+	weapon = w
+	_reload_t = 0.0
+	_fire_cd = 0.25
+	rig.set_weapon(w)
+	main.sfx.play("click", -8.0)
+
+func _start_reload() -> void:
+	if _reload_t > 0.0:
+		return
+	var w: Dictionary = WEAPONS[weapon]
+	if ammo[weapon] >= w["mag"]:
+		return
+	if reserve[weapon] == 0:
+		return
+	_reload_t = w["reload"]
+	main.sfx.play("reload", -4.0)
+
+func _finish_reload() -> void:
+	var w: Dictionary = WEAPONS[weapon]
+	var need: int = w["mag"] - ammo[weapon]
+	if reserve[weapon] < 0:
+		ammo[weapon] = w["mag"]
+	else:
+		var take: int = min(need, reserve[weapon])
+		ammo[weapon] += take
+		reserve[weapon] -= take
+	_reload_t = 0.0
+
+func _shoot() -> void:
+	var w: Dictionary = WEAPONS[weapon]
+	_fire_cd = w["rate"]
+	ammo[weapon] -= 1
+	var muzzle := rig.get_muzzle_transform()
+	var origin := global_position + Vector3(0, GUN_HEIGHT, 0)
+	var to_aim := aim_point - origin
+	to_aim.y = 0.0
+	var dir := to_aim.normalized() if to_aim.length() > 0.5 else -global_transform.basis.z
+	var moving := Vector2(velocity.x, velocity.z).length() > 1.0
+	var spread_deg: float = w["spread"] * (1.6 if moving else 1.0) + spread_bonus
+	dir = dir.rotated(Vector3.UP, deg_to_rad(randf_range(-spread_deg, spread_deg)))
+	spread_bonus = min(spread_bonus + 0.8, 5.0)
+	var space := get_world_3d().direct_space_state
+	var q := PhysicsRayQueryParameters3D.create(origin, origin + dir * 70.0, 1 | 4)
+	q.exclude = [get_rid()]
+	var hit := space.intersect_ray(q)
+	var end := origin + dir * 70.0
+	if hit:
+		end = hit["position"]
+		var col: Object = hit["collider"]
+		if col and col.has_method("take_damage"):
+			col.take_damage(w["dmg"], dir, end)
+			hit_enemy.emit()
+	main.fx.tracer(muzzle.origin, end)
+	main.fx.muzzle_flash(muzzle)
+	main.sfx.play(w["sound"], -6.0 if weapon == "rifle" else -5.0)
+	main.shake(0.12 if weapon == "rifle" else 0.16)
+	rig.recoil = min(rig.recoil + w["recoil"], 1.0)
+	fired.emit()
+	if ammo[weapon] <= 0:
+		_start_reload()
+
+func _release_grenade() -> void:
+	grenades -= 1
+	var start := global_position + global_transform.basis * Vector3(-0.25, 1.9, -0.3)
+	var target := aim_point
+	target.y = 0.0
+	var flat := target - global_position
+	flat.y = 0.0
+	if flat.length() > 18.0:
+		target = global_position + flat.normalized() * 18.0
+	var t: float = clamp(flat.length() / 13.0, 0.45, 1.1)
+	var g := 9.8
+	var v := (target - start) / t
+	v.y = ((target.y + 0.15) - start.y + 0.5 * g * t * t) / t
+	main.spawn_grenade(start, v)
+	main.sfx.play("whoosh", -10.0)
+
+func take_damage(amount: float) -> void:
+	if dead:
+		return
+	health -= amount
+	_since_hurt = 0.0
+	hurt.emit(amount)
+	main.sfx.play("hurt", -2.0)
+	if health <= 0.0:
+		health = 0.0
+		dead = true
+		state = "dead"
+		rig.play_once("Death", 0.1)
+		died.emit()
+
+func add_ammo(amount: int) -> void:
+	reserve["rifle"] = min(max_reserve["rifle"], reserve["rifle"] + amount)

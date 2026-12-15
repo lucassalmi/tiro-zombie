@@ -1,0 +1,201 @@
+class_name Zombie
+extends CharacterBody3D
+## Zumbi: sai do chão, persegue o jogador, ataca e morre.
+
+signal killed(z: Zombie)
+
+const MODEL := preload("res://assets/models/zombie.glb")
+const SCALE := 1.25
+const ATTACK_RANGE := 1.35
+const ATTACK_DAMAGE := 12.0
+
+var main: Node
+var target: Player
+var hp := 100.0
+var speed := 2.0
+var runner := false
+var state := "rise"
+
+var model: Node3D
+var anim: AnimationPlayer
+var _t := 0.0
+var _attack_cd := 0.0
+var _attack_hit := false
+var _stagger := 0.0
+var _knock := Vector3.ZERO
+var _cur := ""
+var _groan_t := 0.0
+
+func setup(p_main: Node, p_target: Player, difficulty: float) -> void:
+	main = p_main
+	target = p_target
+	runner = randf() < clamp(0.35 + difficulty * 0.02, 0.35, 0.8)
+	if runner:
+		speed = randf_range(3.3, 4.3) + min(difficulty * 0.02, 0.6)
+	else:
+		speed = randf_range(1.5, 2.2) + min(difficulty * 0.015, 0.5)
+	hp = 100.0 + min(difficulty * 1.5, 60.0)
+
+func _ready() -> void:
+	add_to_group("zombies")
+	collision_layer = 4
+	collision_mask = 1 | 2 | 4
+	motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
+	var shape := CollisionShape3D.new()
+	var cap := CapsuleShape3D.new()
+	cap.radius = 0.38
+	cap.height = 1.75
+	shape.shape = cap
+	shape.position.y = 0.92
+	add_child(shape)
+	model = MODEL.instantiate()
+	add_child(model)
+	model.rotation_degrees.y = 180.0
+	model.scale = Vector3.ONE * SCALE
+	for mi in model.find_children("*", "MeshInstance3D", true, false):
+		(mi as MeshInstance3D).layers = 2
+	anim = model.find_children("*", "AnimationPlayer", true, false)[0]
+	for n in ["Run", "Walk", "Idle", "Crawl"]:
+		var a := anim.get_animation("CharacterArmature|" + n)
+		if a:
+			a.loop_mode = Animation.LOOP_LINEAR
+	# sai do chão
+	state = "rise"
+	model.position.y = -1.9
+	_play("Walk", 0.0)
+	anim.speed_scale = 1.4
+	_groan_t = randf_range(1.0, 6.0)
+	collision_layer = 0
+
+func _play(n: String, blend := 0.2) -> void:
+	var full := "CharacterArmature|" + n
+	if _cur != full:
+		anim.play(full, blend)
+		_cur = full
+
+func _physics_process(delta: float) -> void:
+	_t += delta
+	match state:
+		"rise":
+			model.position.y = min(0.0, model.position.y + delta * 2.4)
+			if model.position.y >= 0.0:
+				state = "chase"
+				collision_layer = 4
+			_face_target(delta, 4.0)
+			return
+		"dead":
+			if _t > 6.0:
+				model.position.y -= delta * 0.5
+				if _t > 9.0:
+					queue_free()
+			return
+
+	if target == null or not is_instance_valid(target):
+		return
+
+	_attack_cd -= delta
+	_stagger = max(0.0, _stagger - delta)
+	_groan_t -= delta
+	if _groan_t <= 0.0:
+		_groan_t = randf_range(4.0, 10.0)
+		if global_position.distance_to(target.global_position) < 14.0:
+			main.sfx.play("groan", -18.0, 0.25)
+
+	var to := target.global_position - global_position
+	to.y = 0.0
+	var dist := to.length()
+	var dir := to / maxf(dist, 0.001)
+
+	if target.dead:
+		_play("Idle", 0.3)
+		velocity = Vector3.ZERO
+		return
+
+	if state == "attack":
+		_t_attack(delta, dist)
+		velocity = _knock
+		_knock = _knock.move_toward(Vector3.ZERO, delta * 12.0)
+		move_and_slide()
+		global_position.y = 0.0
+		_face_target(delta, 8.0)
+		return
+
+	if dist < ATTACK_RANGE and _attack_cd <= 0.0 and _stagger <= 0.0:
+		state = "attack"
+		_t = 0.0
+		_attack_hit = false
+		_play("Punch", 0.12)
+		anim.speed_scale = 1.3
+		return
+
+	var sp := speed * (0.25 if _stagger > 0.0 else 1.0)
+	if dist < ATTACK_RANGE * 0.8:
+		sp = 0.0
+	velocity = dir * sp + _knock
+	_knock = _knock.move_toward(Vector3.ZERO, delta * 12.0)
+	move_and_slide()
+	global_position.y = 0.0
+	_face_target(delta, 7.0)
+	if _stagger > 0.0:
+		_play("HitReact", 0.08)
+		anim.speed_scale = 1.6
+	elif runner:
+		_play("Run", 0.2)
+		anim.speed_scale = speed / 3.6
+	else:
+		_play("Walk", 0.2)
+		anim.speed_scale = speed / 1.6
+
+func _t_attack(_delta: float, dist: float) -> void:
+	if not _attack_hit and _t >= 0.35:
+		_attack_hit = true
+		if dist < ATTACK_RANGE + 0.45 and not target.dead:
+			target.take_damage(ATTACK_DAMAGE)
+			main.shake(0.25)
+	if _t >= 0.85:
+		state = "chase"
+		_attack_cd = 0.35
+
+func _face_target(delta: float, rate: float) -> void:
+	if target == null:
+		return
+	var to := target.global_position - global_position
+	to.y = 0.0
+	if to.length() < 0.05:
+		return
+	var yaw := atan2(-to.x, -to.z)
+	rotation.y = lerp_angle(rotation.y, yaw, 1.0 - exp(-delta * rate))
+
+func take_damage(amount: float, dir: Vector3, at: Vector3) -> void:
+	if state == "dead":
+		return
+	hp -= amount
+	main.fx.blood_hit(at, dir, 10)
+	main.sfx.play("hit", -10.0)
+	_knock += dir * 1.6
+	if randf() < 0.45:
+		_stagger = 0.22
+	if hp <= 0.0:
+		_die(dir)
+
+func explode_damage(amount: float, push: Vector3) -> void:
+	if state == "dead":
+		return
+	hp -= amount
+	_knock += push
+	main.fx.blood_hit(global_position + Vector3(0, 1.0, 0), push.normalized(), 16)
+	if hp <= 0.0:
+		_die(push.normalized())
+	else:
+		_stagger = 0.6
+
+func _die(dir: Vector3) -> void:
+	state = "dead"
+	_t = 0.0
+	collision_layer = 0
+	collision_mask = 0
+	remove_from_group("zombies")
+	_play("Death", 0.1)
+	anim.speed_scale = 1.0
+	main.fx.blood_decal(global_position + dir * 0.6, randf_range(1.4, 2.2))
+	killed.emit(self)
