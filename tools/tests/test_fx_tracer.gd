@@ -37,6 +37,19 @@ func _initialize() -> void:
 	await create_timer(0.3).timeout
 	check(_impacts.is_empty(), "tiro em zumbi (sem normal): sem faísca")
 
+	# 2b. parede de pedra: faísca + poeira + lascas; metal: só o leque de faíscas
+	var before := fx.get_children().filter(func(c: Node) -> bool: return c is CPUParticles3D).size()
+	fx.impact_sparks(Vector3(3, 1, 3), Vector3(0, 0, 1), "metal")
+	var metal_n := fx.get_children().filter(func(c: Node) -> bool: return c is CPUParticles3D).size() - before
+	before += metal_n
+	fx.impact_sparks(Vector3(6, 1, 3), Vector3(0, 0, 1), "stone")
+	var stone_n := fx.get_children().filter(func(c: Node) -> bool: return c is CPUParticles3D).size() - before
+	check(metal_n == 1, "metal: 1 emissor de faíscas (teve %d)" % metal_n)
+	check(stone_n == 3, "pedra: 3 emissores — faíscas, poeira e lascas (teve %d)" % stone_n)
+	# o tiro do soldado em parede de pedra avisa o tipo da superfície
+	var wall_bodies: Array = main.arena.get_children().filter(func(c: Node) -> bool: return c is StaticBody3D and c.has_meta("surface"))
+	check(wall_bodies.size() == 4 and wall_bodies.all(func(c: Node) -> bool: return c.get_meta("surface") == "stone"), "os 4 muros são de pedra (%d com marca)" % wall_bodies.size())
+
 	# 3. pausa congela os traços ativos
 	fx.tracer(a, b, "rifle")
 	var active := fx.get_children().filter(func(c: Node) -> bool: return c is Tracer and c.is_active())

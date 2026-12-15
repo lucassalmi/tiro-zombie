@@ -271,6 +271,7 @@ func _shoot() -> void:
 	var hit := space.intersect_ray(q)
 	var end := origin + dir * 70.0
 	var wall_normal := Vector3.ZERO
+	var surface := "metal"
 	if hit:
 		end = hit["position"]
 		var col: Object = hit["collider"]
@@ -279,7 +280,9 @@ func _shoot() -> void:
 			hit_enemy.emit()
 		else:
 			wall_normal = hit["normal"]
-	main.fx.tracer(Tracer.safe_start(muzzle.origin, end, dir), end, weapon, wall_normal)
+			if col and col.has_meta("surface"):
+				surface = col.get_meta("surface")
+	main.fx.tracer(Tracer.safe_start(muzzle.origin, end, dir), end, weapon, wall_normal, surface)
 	main.fx.muzzle_flash(muzzle)
 	main.sfx.play(w["sound"], -3.0 if weapon == "rifle" else 0.0)
 	main.shake(0.12 if weapon == "rifle" else 0.16)

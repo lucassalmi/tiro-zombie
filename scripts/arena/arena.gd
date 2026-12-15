@@ -64,6 +64,7 @@ func _build_walls() -> void:
 	for w in walls:
 		var body := StaticBody3D.new()
 		body.collision_layer = WALL_COLLISION_LAYER
+		body.set_meta("surface", "stone") # tiro no muro faz poeira e lascas; no resto (metal) só faíscas
 		body.position = w[0]
 		add_child(body)
 		var cs := CollisionShape3D.new()

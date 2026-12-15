@@ -32,7 +32,7 @@ func _initialize() -> void:
 	cam.make_current()
 	for i in 4:
 		await process_frame
-	fx.impact_sparks(Vector3(0, 0, 0.15), Vector3(0, 0, 1))
+	fx.impact_sparks(Vector3(0, 0, 0.15), Vector3(0, 0, 1), OS.get_cmdline_user_args()[1] if OS.get_cmdline_user_args().size() > 1 else "metal")
 	for n in [3, 6, 10]:
 		for i in 3:
 			await process_frame

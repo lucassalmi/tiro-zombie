@@ -19,6 +19,10 @@ var _smoke_mat: StandardMaterial3D
 var _spark_mat: StandardMaterial3D
 var _streak_mat: StandardMaterial3D
 var _streak_ramp: Gradient
+var _dust_mat: StandardMaterial3D
+var _dust_ramp: Gradient
+var _dust_grow: Curve
+var _chip_mat: StandardMaterial3D
 var _soft_tex: Texture2D
 var _tracers: Array[Tracer] = []
 var _tracer_next := 0
@@ -95,7 +99,7 @@ func _auto_free(n: Node, t: float) -> void:
 
 # ---------- tiro ----------
 
-func tracer(from: Vector3, to: Vector3, style: String, wall_normal := Vector3.ZERO) -> void:
+func tracer(from: Vector3, to: Vector3, style: String, wall_normal := Vector3.ZERO, surface := "metal") -> void:
 	var t := _free_tracer()
 	var lit := 0
 	for o in _tracers:
@@ -103,7 +107,7 @@ func tracer(from: Vector3, to: Vector3, style: String, wall_normal := Vector3.ZE
 			lit += 1
 	var cb := Callable()
 	if wall_normal != Vector3.ZERO:
-		cb = impact_sparks.bind(to, wall_normal)
+		cb = impact_sparks.bind(to, wall_normal, surface)
 	t.launch(from, to, style, lit < MAX_TRACER_LIGHTS, cb)
 
 ## Pega um traço parado; se todos estiverem em uso, reaproveita o mais antigo.
@@ -117,19 +121,26 @@ func _free_tracer() -> Tracer:
 	_tracer_next = (_tracer_next + 1) % _tracers.size()
 	return oldest
 
+func _ensure_streak_mat() -> void:
+	if _streak_mat != null:
+		return
+	_streak_mat = StandardMaterial3D.new()
+	_streak_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_streak_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_streak_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	_streak_mat.vertex_color_use_as_albedo = true
+	_streak_mat.albedo_color = Color(3.2, 2.2, 1.0)
+	_streak_ramp = Gradient.new()
+	_streak_ramp.offsets = PackedFloat32Array([0.0, 0.35, 1.0])
+	_streak_ramp.colors = PackedColorArray([Color(1, 1, 0.9, 1), Color(1, 0.55, 0.15, 0.9), Color(0.6, 0.12, 0.0, 0.0)])
+
 ## Faíscas quando a bala bate em metal/parede: leque de riscos finos laranja + ponto quente branco no impacto (estilo do print do usuário).
-func impact_sparks(pos: Vector3, normal: Vector3) -> void:
+func impact_sparks(pos: Vector3, normal: Vector3, surface := "metal") -> void:
 	impact_spawned.emit(pos)
-	if _streak_mat == null:
-		_streak_mat = StandardMaterial3D.new()
-		_streak_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		_streak_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		_streak_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-		_streak_mat.vertex_color_use_as_albedo = true
-		_streak_mat.albedo_color = Color(3.2, 2.2, 1.0)
-		_streak_ramp = Gradient.new()
-		_streak_ramp.offsets = PackedFloat32Array([0.0, 0.35, 1.0])
-		_streak_ramp.colors = PackedColorArray([Color(1, 1, 0.9, 1), Color(1, 0.55, 0.15, 0.9), Color(0.6, 0.12, 0.0, 0.0)])
+	if surface == "stone":
+		_impact_stone(pos, normal)
+		return
+	_ensure_streak_mat()
 	var sp := CPUParticles3D.new()
 	var bm := BoxMesh.new()
 	bm.size = Vector3(0.012, 0.26, 0.012) # risco fino, comprido no eixo Y (que acompanha a direção)
@@ -168,6 +179,121 @@ func impact_sparks(pos: Vector3, normal: Vector3) -> void:
 	var l := OmniLight3D.new()
 	l.light_color = Color(1.0, 0.6, 0.25)
 	l.light_energy = 2.5
+	l.omni_range = 2.0
+	l.shadow_enabled = false
+	add_child(l)
+	l.global_position = pos + normal * 0.2
+	var tw := l.create_tween()
+	tw.tween_property(l, "light_energy", 0.0, 0.06)
+	tw.tween_callback(l.queue_free)
+
+## Batida na parede de pedra: clarão quente, faíscas curtas, nuvem de poeira cinza e lascas marrons (estilo do print do usuário).
+func _impact_stone(pos: Vector3, normal: Vector3) -> void:
+	_ensure_streak_mat()
+	var dir := (normal + Vector3(0, 0.1, 0)).normalized()
+	# 1) faíscas curtas e finas
+	var sp := CPUParticles3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(0.010, 0.16, 0.010)
+	sp.mesh = bm
+	sp.material_override = _streak_mat
+	sp.color_ramp = _streak_ramp
+	sp.one_shot = true
+	sp.explosiveness = 1.0
+	sp.amount = 14
+	sp.lifetime = 0.26
+	sp.lifetime_randomness = 0.4
+	sp.direction = dir
+	sp.spread = 75.0
+	sp.initial_velocity_min = 2.5
+	sp.initial_velocity_max = 7.0
+	sp.gravity = Vector3(0, -9, 0)
+	sp.particle_flag_align_y = true
+	sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	sp.position = pos
+	add_child(sp)
+	sp.emitting = true
+	_auto_free(sp, 0.6)
+	# 2) poeira cinza que incha e some
+	if _dust_mat == null:
+		_dust_mat = StandardMaterial3D.new()
+		_dust_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_dust_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_dust_mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+		_dust_mat.vertex_color_use_as_albedo = true
+		_dust_mat.albedo_texture = _soft_tex
+		_dust_mat.albedo_color = Color(0.62, 0.6, 0.57)
+		_dust_ramp = Gradient.new()
+		_dust_ramp.offsets = PackedFloat32Array([0.0, 1.0])
+		_dust_ramp.colors = PackedColorArray([Color(1, 1, 1, 0.6), Color(1, 1, 1, 0.0)])
+		_dust_grow = Curve.new()
+		_dust_grow.add_point(Vector2(0, 0.4))
+		_dust_grow.add_point(Vector2(1, 1.6))
+	var dust := CPUParticles3D.new()
+	var qm := QuadMesh.new()
+	qm.size = Vector2(0.55, 0.55)
+	dust.mesh = qm
+	dust.material_override = _dust_mat
+	dust.color_ramp = _dust_ramp
+	dust.scale_amount_curve = _dust_grow
+	dust.one_shot = true
+	dust.explosiveness = 1.0
+	dust.amount = 5
+	dust.lifetime = 0.55
+	dust.lifetime_randomness = 0.3
+	dust.direction = normal
+	dust.spread = 50.0
+	dust.initial_velocity_min = 0.3
+	dust.initial_velocity_max = 1.1
+	dust.gravity = Vector3(0, 0.3, 0)
+	dust.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	dust.position = pos + normal * 0.05
+	add_child(dust)
+	dust.emitting = true
+	_auto_free(dust, 1.0)
+	# 3) lascas de pedra marrons
+	if _chip_mat == null:
+		_chip_mat = StandardMaterial3D.new()
+		_chip_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_chip_mat.albedo_color = Color(0.55, 0.34, 0.24)
+	var chips := CPUParticles3D.new()
+	var cm := BoxMesh.new()
+	cm.size = Vector3(0.045, 0.032, 0.04)
+	chips.mesh = cm
+	chips.material_override = _chip_mat
+	chips.one_shot = true
+	chips.explosiveness = 1.0
+	chips.amount = 20
+	chips.lifetime = 0.55
+	chips.lifetime_randomness = 0.3
+	chips.direction = dir
+	chips.spread = 65.0
+	chips.initial_velocity_min = 1.2
+	chips.initial_velocity_max = 4.5
+	chips.gravity = Vector3(0, -11, 0)
+	chips.angular_velocity_min = -540.0
+	chips.angular_velocity_max = 540.0
+	chips.scale_amount_min = 0.6
+	chips.scale_amount_max = 1.4
+	chips.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	chips.position = pos
+	add_child(chips)
+	chips.emitting = true
+	_auto_free(chips, 0.9)
+	# clarão quente e luz curta
+	var q := MeshInstance3D.new()
+	var fm := QuadMesh.new()
+	fm.size = Vector2(0.4, 0.4)
+	q.mesh = fm
+	q.material_override = _flash_mat
+	q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(q)
+	q.global_position = pos + normal * 0.05
+	q.rotation.z = randf() * TAU
+	_auto_free(q, 0.07)
+	var l := OmniLight3D.new()
+	l.light_color = Color(1.0, 0.65, 0.3)
+	l.light_energy = 2.2
 	l.omni_range = 2.0
 	l.shadow_enabled = false
 	add_child(l)
