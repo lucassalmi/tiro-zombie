@@ -36,6 +36,8 @@ var max_reserve := {"pistol": -1, "rifle": 300}
 var grenades := 3
 var aim_point := Vector3.ZERO
 var dead := false
+## Travado pela abertura: sem andar, atirar, recarregar, trocar arma, granada nem deslizar.
+var controls_locked := false
 
 var state := "aim"
 var _fire_cd := 0.0
@@ -104,7 +106,8 @@ func _physics_process(delta: float) -> void:
 	if _since_hurt > 4.0 and health < max_health:
 		health = min(max_health, health + 7.0 * delta)
 
-	var input := Input.get_vector("move_left", "move_right", "move_up", "move_down")
+	var locked := controls_locked
+	var input := Vector2.ZERO if locked else Input.get_vector("move_left", "move_right", "move_up", "move_down")
 	var move_dir := Vector3(input.x, 0.0, input.y)
 	if move_dir.length() > 1.0:
 		move_dir = move_dir.normalized()
@@ -114,11 +117,13 @@ func _physics_process(delta: float) -> void:
 	var aim_dir := to_aim.normalized() if to_aim.length() > 0.2 else -global_transform.basis.z
 
 	# ----- troca de arma / recarga -----
-	if Input.is_action_just_pressed("weapon_1"):
+	if locked:
+		pass
+	elif Input.is_action_just_pressed("weapon_1"):
 		_switch("pistol")
 	elif Input.is_action_just_pressed("weapon_2"):
 		_switch("rifle")
-	if Input.is_action_just_pressed("reload"):
+	if not locked and Input.is_action_just_pressed("reload"):
 		_start_reload()
 	if _reload_t > 0.0:
 		_reload_t -= delta
@@ -126,7 +131,7 @@ func _physics_process(delta: float) -> void:
 			_finish_reload()
 
 	# ----- estado -----
-	var wants_sprint := Input.is_action_pressed("sprint") and move_dir.length() > 0.3 and not _sprint_lock
+	var wants_sprint := not locked and Input.is_action_pressed("sprint") and move_dir.length() > 0.3 and not _sprint_lock
 	if state == "slide":
 		_slide_t -= delta
 		if _slide_t <= 0.0:
@@ -140,14 +145,14 @@ func _physics_process(delta: float) -> void:
 			state = "aim"
 	else:
 		state = "sprint" if wants_sprint else "aim"
-		if Input.is_action_just_pressed("slide") and move_dir.length() > 0.3 and stamina >= 12.0 and (state == "sprint" or velocity.length() > 3.5):
+		if not locked and Input.is_action_just_pressed("slide") and move_dir.length() > 0.3 and stamina >= 12.0 and (state == "sprint" or velocity.length() > 3.5):
 			state = "slide"
 			_slide_t = SLIDE_TIME
 			_slide_dir = move_dir.normalized()
 			stamina -= 12.0
 			velocity = _slide_dir * SLIDE_SPEED
 			main.sfx.play("whoosh", -14.0)
-		elif Input.is_action_just_pressed("grenade") and grenades > 0:
+		elif not locked and Input.is_action_just_pressed("grenade") and grenades > 0:
 			state = "throw"
 			_throw_t = 0.0
 			_threw = false
@@ -194,7 +199,7 @@ func _physics_process(delta: float) -> void:
 	_fire_cd -= delta
 	spread_bonus = move_toward(spread_bonus, 0.0, delta * 8.0)
 	var w: Dictionary = WEAPONS[weapon]
-	var trigger: bool = Input.is_action_pressed("shoot") if w["auto"] else Input.is_action_just_pressed("shoot")
+	var trigger: bool = not locked and (Input.is_action_pressed("shoot") if w["auto"] else Input.is_action_just_pressed("shoot"))
 	if trigger and state == "aim":
 		if is_reloading():
 			pass
@@ -218,7 +223,7 @@ func _physics_process(delta: float) -> void:
 	flashlight.visible = state == "aim" or state == "throw"
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not dead and event.is_action_pressed("weapon_next"):
+	if not dead and not controls_locked and event.is_action_pressed("weapon_next"):
 		_switch("rifle" if weapon == "pistol" else "pistol")
 
 func _switch(w: String) -> void:

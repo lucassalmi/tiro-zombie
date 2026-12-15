@@ -6,6 +6,9 @@ const MAX_ALIVE := 90 # limite de zumbis vivos ao mesmo tempo (o resto espera na
 const CAM_OFFSET := Vector3(0, 14.5, 8.0)
 const BEST_PATH := "user://recorde.txt"
 
+## Fica verdadeiro depois da primeira abertura; sobrevive ao reload_current_scene.
+static var intro_done := false
+
 var fx: Fx
 var sfx: Sfx
 var hud: Hud
@@ -23,6 +26,10 @@ var _spawn_cd := 1.5
 var _trauma := 0.0
 var _cam_pos := Vector3.ZERO
 var auto_aim: Variant = null # usado só pelo teste automático (tools/playtest.gd)
+var in_intro := false
+var _intro: Intro
+var _release_lock := false # soldado continua travado até soltar as teclas de ação
+var _intro_end_frame := -1
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -82,11 +89,52 @@ func _ready() -> void:
 	layer.add_child(hud)
 
 	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
+	if should_play_intro():
+		start_intro()
+
+# ---------------- abertura ----------------
+
+## Só a cena que o jogo abriu toca a abertura (testes e ferramentas não), e só uma vez.
+func should_play_intro() -> bool:
+	return get_tree().current_scene == self and not intro_done
+
+func start_intro() -> void:
+	in_intro = true
+	hud.visible = false
+	player.controls_locked = true
+	_intro = Intro.new()
+	_intro.name = "Intro"
+	_intro.main = self
+	_intro.finished.connect(end_intro)
+	add_child(_intro)
+
+func end_intro() -> void:
+	if not in_intro:
+		return
+	in_intro = false
+	intro_done = true
+	_intro_end_frame = Engine.get_process_frames()
+	_cam_pos = player.global_position
+	cam.global_position = _cam_pos + CAM_OFFSET
+	cam.look_at(_cam_pos)
+	hud.visible = true
+	hud.show_controls()
+	_release_lock = true # o soldado é solto no _process, quando as ações estiverem soltas
+
+func _actions_held() -> bool:
+	for a in ["shoot", "grenade", "slide", "reload"]:
+		if Input.is_action_pressed(a):
+			return true
+	return false
 
 # ---------------- loop ----------------
 
 func _process(delta: float) -> void:
-	if Input.is_action_just_pressed("pause") and not player.dead:
+	if _release_lock and not in_intro and not _actions_held():
+		player.controls_locked = false
+		_release_lock = false
+	# Esc que pulou a abertura neste mesmo quadro não pausa
+	if Input.is_action_just_pressed("pause") and not player.dead and not in_intro and Engine.get_process_frames() != _intro_end_frame:
 		get_tree().paused = not get_tree().paused
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if get_tree().paused else Input.MOUSE_MODE_HIDDEN
 	if player.dead and Input.is_action_just_pressed("restart"):
@@ -95,6 +143,8 @@ func _process(delta: float) -> void:
 		return
 	if get_tree().paused:
 		return
+	if in_intro:
+		return # a abertura cuida da câmera; nada nasce e a mira fica parada
 
 	# mira: projeta o mouse num plano na altura da arma
 	if auto_aim != null:

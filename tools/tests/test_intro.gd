@@ -1,0 +1,144 @@
+extends "res://tools/tests/test_base.gd"
+## Testa a abertura da história do fungo: trava do jogo, pulo com qualquer tecla,
+## fim natural, e que ela só roda uma vez.
+
+const MAIN_SCRIPT := "res://scripts/main.gd"
+
+func _key(code: int, pressed: bool) -> void:
+	var e := InputEventKey.new()
+	e.physical_keycode = code
+	e.keycode = code
+	e.pressed = pressed
+	Input.parse_input_event(e)
+
+func _click(pressed: bool) -> void:
+	var e := InputEventMouseButton.new()
+	e.button_index = MOUSE_BUTTON_LEFT
+	e.pressed = pressed
+	e.position = Vector2(100, 100)
+	e.global_position = e.position
+	Input.parse_input_event(e)
+
+func _frames(n: int) -> void:
+	for i in n:
+		await process_frame
+
+func _phys(n: int) -> void:
+	for i in n:
+		await physics_frame
+
+func _new_main() -> Node:
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	get_root().add_child(main)
+	await _frames(10)
+	return main
+
+func _initialize() -> void:
+	await process_frame
+	var ms: GDScript = load(MAIN_SCRIPT)
+	ms.intro_done = false
+
+	# --- carregar como os testes fazem: sem abertura ---
+	var main: Node = await _new_main()
+	var p = main.player
+	check(main.in_intro == false, "carregar main.tscn sem ser a cena atual não toca a abertura")
+	check(main.hud.visible == true, "HUD visível quando não há abertura")
+	check(main.should_play_intro() == false, "should_play_intro é falso fora da cena atual")
+
+	# --- durante a abertura ---
+	main.start_intro()
+	check(main.in_intro == true, "start_intro liga in_intro")
+	check(main.hud.visible == false, "HUD escondido durante a abertura")
+	check(p.controls_locked == true, "soldado travado durante a abertura")
+	await create_timer(1.0).timeout
+	check(main.alive_count() == 0, "nenhum zumbi nasce durante a abertura")
+	check(main.pending == 1, "a fila de zumbis não anda durante a abertura (pending=%d)" % main.pending)
+
+	var start_pos: Vector3 = p.global_position
+	Input.action_press("move_right")
+	await _phys(20)
+	Input.action_release("move_right")
+	check(p.global_position.distance_to(start_pos) < 0.05, "soldado não anda durante a abertura")
+
+	var ammo_before: int = p.ammo[p.weapon]
+	Input.action_press("shoot")
+	await _phys(10)
+	Input.action_release("shoot")
+	check(p.ammo[p.weapon] == ammo_before, "soldado não atira durante a abertura")
+
+	Input.action_press("pause")
+	await _frames(3)
+	Input.action_release("pause")
+	await _frames(2)
+	check(get_root().get_tree().paused == false, "Esc/pausa não pausa durante a abertura")
+	check(main.in_intro == true, "a abertura continua depois de simular a pausa")
+
+	# --- pular com uma tecla qualquer ---
+	_key(KEY_K, true)
+	await _frames(4)
+	_key(KEY_K, false)
+	check(main.in_intro == false, "tecla qualquer pula a abertura")
+	check(ms.intro_done == true, "intro_done fica verdadeiro depois do pulo")
+	check(main.hud.visible == true, "HUD volta depois do pulo")
+	var want: Vector3 = p.global_position + main.CAM_OFFSET
+	check(main.cam.global_position.distance_to(want) < 1.0, "câmera volta para a posição normal (dist %.2f)" % main.cam.global_position.distance_to(want))
+	check(main.should_play_intro() == false, "com intro_done, não toca de novo")
+	await _frames(4)
+	check(p.controls_locked == false, "soldado solto depois do pulo com tecla")
+
+	main.queue_free()
+	await process_frame
+
+	# --- Esc pula e não pausa ---
+	ms.intro_done = false
+	main = await _new_main()
+	main.start_intro()
+	await _frames(3)
+	_key(KEY_ESCAPE, true)
+	await _frames(4)
+	_key(KEY_ESCAPE, false)
+	await _frames(2)
+	check(main.in_intro == false, "Esc pula a abertura")
+	check(get_root().get_tree().paused == false, "Esc que pula a abertura não pausa o jogo")
+	main.queue_free()
+	await process_frame
+
+	# --- fim natural ---
+	ms.intro_done = false
+	main = await _new_main()
+	main.start_intro()
+	Engine.time_scale = 10.0
+	var t0 := Time.get_ticks_msec()
+	while main.in_intro and Time.get_ticks_msec() - t0 < 5000:
+		await process_frame
+	Engine.time_scale = 1.0
+	check(main.in_intro == false, "abertura termina sozinha")
+	check(ms.intro_done == true, "intro_done verdadeiro no fim natural")
+	check(main.hud.visible == true, "HUD volta no fim natural")
+	await create_timer(2.0).timeout
+	check(main.alive_count() >= 1, "primeiro zumbi nasce depois da abertura (vivos: %d)" % main.alive_count())
+	main.queue_free()
+	await process_frame
+
+	# --- pular com clique segurado não vira tiro ---
+	ms.intro_done = false
+	main = await _new_main()
+	p = main.player
+	main.start_intro()
+	await _frames(3)
+	_click(true)
+	await _frames(4)
+	check(main.in_intro == false, "clique pula a abertura")
+	var ammo_held: int = p.ammo[p.weapon]
+	await _phys(20)
+	check(p.ammo[p.weapon] == ammo_held, "clique que pulou, ainda segurado, não atira")
+	check(p.controls_locked == true, "soldado continua travado enquanto o botão está apertado")
+	_click(false)
+	await _frames(4)
+	check(p.controls_locked == false, "soldado solto quando o botão é solto")
+	main.queue_free()
+	await process_frame
+
+	ms.intro_done = false
+	Engine.time_scale = 1.0
+	finish()

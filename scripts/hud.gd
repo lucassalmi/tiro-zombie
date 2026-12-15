@@ -23,6 +23,10 @@ func flash_hit() -> void:
 func flash_hurt() -> void:
 	_hurt_t = 0.45
 
+## Mostra de novo a lista de controles (usado quando a abertura termina).
+func show_controls() -> void:
+	_intro_t = 7.0
+
 func notify(t: String) -> void:
 	_msg = t
 	_msg_t = 1.8
