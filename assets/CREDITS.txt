@@ -1,6 +1,5 @@
 Modelos 3D - todos CC0 (dominio publico), autor: Quaternius (quaternius.com)
 Baixados via poly.pizza:
-- soldier.glb : "SWAT" (com animacoes)   https://poly.pizza/m/Btfn3G5Xv4
 - pistol.glb  : "Pistol"                 https://poly.pizza/m/J3i9KDQ3kt
 - rifle.glb   : "Assault Rifle" (usado como M4) https://poly.pizza/m/Bgvuu4CUMV
 - grenade.glb : "Grenade"                https://poly.pizza/m/xnuUzBTsUg
@@ -99,3 +98,8 @@ Obs.: os .png e .bin ao lado dos modelos em assets/models/arena fazem parte dos 
 ZUMBI (NÃO é CC0; uso liberado em jogo pelas licenças abaixo, aceito pelo Lucas em 15/12/2026):
 - assets/models/zombie2/zombie.fbx e assets/models/zombie2/tex/* (peles body, body2, body3 e roupas cloth, cloth2, cloth3; texturas reduzidas para 1024x1024) : "Zombies kit" - autor: tonnynevel - https://www.cgtrader.com/free-3d-models/character/fantasy-character/zombies-kit - Royalty Free License (no AI) do CGTrader (pode usar em jogo, sem pagar; proibido usar para treinar IA)
 - assets/models/zombie2/anims/{walk,run,idle,punch,hit,death,crawl}.fbx : Mixamo (Adobe) - https://www.mixamo.com - animações "Zombie Walk", "Zombie Running", "Zombie Idle", "Zombie Attack", "Zombie Reaction Hit", "Zombie Death" e "Zombie Crawl"; uso livre em jogos pelos termos do Mixamo
+
+SOLDADO NOVO (NÃO é CC0; uso liberado em jogo pelos termos do Mixamo, aceito pelo Lucas em 15/12/2026):
+- assets/models/soldier2/soldado.glb (+ png ao lado) : personagem "Ch15" do Mixamo (Adobe) - https://www.mixamo.com ; texturas reduzidas de 4096 para 1024 e salvas como .glb com tools/model_shrink.gd
+- assets/models/soldier2/anims/{idle,run,run_back,run_left,run_right,death}.fbx : Mixamo (Adobe) - "Rifle Aiming Idle", "Rifle Run", "Run Backwards", "Strafe Left", "Strafe Right", "Death From The Front"
+

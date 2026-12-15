@@ -27,7 +27,7 @@ Começa com 1 zumbi e **cada zumbi morto faz nascer +2**.
 - `scripts/main.gd` → câmera, horda (+2 por morte), granadas
 - `scripts/arena/` → a arena, um arquivo por assunto: `arena_layout.gd` (tabela com a posição de tudo), `arena.gd` (monta muros, obstáculos e decoração), `arena_ground.gd` (chão de asfalto e chão de fora), `arena_lighting.gd` (luzes, postes, névoa e partículas), `arena_navigation.gd` (por onde os zumbis contornam os obstáculos), `arena_vegetation.gd` (mato e árvores)
 - `scripts/player.gd` → jogador, armas, stamina, deslizar
-- `scripts/soldier_rig.gd` → animações do soldado + arma nas mãos (IK) + poses
+- `scripts/soldier_rig.gd` → soldado do Mixamo: animações + arma nas mãos (IK) + poses (perfil de ossos no topo do arquivo)
 - `scripts/pose_overlay.gd` → pose de deslizar feita por código
 - `scripts/zombie.gd` → zumbi (nasce do chão, persegue, ataca, morre; morto por granada vira metade e rasteja)
 - `scripts/zombie_look.gd` → visual do zumbi: pele, roupa e animações do Mixamo

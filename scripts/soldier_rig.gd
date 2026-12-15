@@ -4,22 +4,12 @@ extends Node3D
 ## Frente do rig = -Z. Estados: "aim" (mirando), "sprint" (arma pra cima),
 ## "slide" (deslizando), "reload", "throw" e "dead".
 
-## Qual soldado o jogo usa: "mixamo" (o novo) ou "quaternius" (o SWAT antigo, continua funcionando).
+## Qual soldado o jogo usa. Para ter outro soldado: acrescentar um perfil em PROFILES e em SLIDE_POSES e trocar esta constante.
 const SOLDIER_PROFILE := "mixamo"
 ## Nomes de osso e de animação de cada soldado. O resto do código só usa as chaves (hips, chest, upper_arm_r...).
 const PROFILES := {
-	"quaternius": {
-		"model": "res://assets/models/soldier.glb", "anim_prefix": "CharacterArmature|", "library": false, "recolor": true,
-		"drop_bone": "Body", "tint": Color.WHITE,
-		"bones": {"hips": "Hips", "spine0": "Abdomen", "spine1": "Torso", "chest": "Chest", "head": "Head",
-			"upper_arm_r": "UpperArm.R", "lower_arm_r": "LowerArm.R", "hand_r": "Wrist.R",
-			"upper_arm_l": "UpperArm.L", "lower_arm_l": "LowerArm.L", "hand_l": "Wrist.L",
-			"upper_leg_r": "UpperLeg.R", "lower_leg_r": "LowerLeg.R", "foot_r": "Foot.R",
-			"upper_leg_l": "UpperLeg.L", "lower_leg_l": "LowerLeg.L", "foot_l": "Foot.L"},
-		"feet": [["foot_l", "lower_leg_l"], ["foot_r", "lower_leg_r"]], # pés presos à canela (rig com IK nos pés)
-	},
 	"mixamo": {
-		"model": "res://assets/models/soldier2/soldado.glb", "anim_prefix": "m/", "library": true, "recolor": false,
+		"model": "res://assets/models/soldier2/soldado.glb", "anim_prefix": "m/", "library": true,
 		"drop_bone": "mixamorig_Hips", "tint": Color(2.0, 2.0, 2.0), # o uniforme é escuro: clareia para achar o soldado de cima
 		"bones": {"hips": "mixamorig_Hips", "spine0": "mixamorig_Spine", "spine1": "mixamorig_Spine1", "chest": "mixamorig_Spine2", "head": "mixamorig_Head",
 			"upper_arm_r": "mixamorig_RightArm", "lower_arm_r": "mixamorig_RightForeArm", "hand_r": "mixamorig_RightHand",
@@ -63,17 +53,6 @@ const POSES := {
 ## Pose de deslizar (graus em eixos do personagem). X positivo = gira pra trás (cabeça pra trás / perna pra frente usa negativo).
 ## Chaves de osso do perfil (ver PROFILES). Cada soldado pode ter a sua lista (os ângulos dependem do corpo).
 const SLIDE_POSES := {
-	"quaternius": [
-		["hips", Vector3(14, 0, 0)],
-		["spine0", Vector3(10, 0, 0)],
-		["spine1", Vector3(8, 0, 0)],
-		["chest", Vector3(4, 0, 0)],
-		["head", Vector3(-24, 0, 0)],
-		["upper_leg_r", Vector3(76, 0, 0)],
-		["lower_leg_r", Vector3(-6, 0, 0)],
-		["upper_leg_l", Vector3(38, 0, -18)],
-		["lower_leg_l", Vector3(-118, 0, 0)],
-	],
 	"mixamo": [
 		["hips", Vector3(14, 0, 0)],
 		["spine0", Vector3(10, 0, 0)],
@@ -138,8 +117,6 @@ func _ready() -> void:
 		if anim.has_animation(_an(n)):
 			anim.get_animation(_an(n)).loop_mode = Animation.LOOP_LINEAR
 	_chest = skel.find_bone(_bone("chest"))
-	if model_override == null and prof["recolor"]:
-		_recolor() # os nomes de material são do soldado padrão
 	if model_override == null and prof["tint"] != Color.WHITE:
 		_tint(prof["tint"])
 
@@ -211,20 +188,6 @@ func _ready() -> void:
 	var p: Dictionary = POSES[weapon]["aim"]
 	_pose_pos = p["pos"]
 	_pose_rot = p["rot"]
-
-## Uniforme claro (como o time branco do vídeo) para destacar no chão escuro.
-const UNIFORM_COLORS := {"Swat": Color(0.80, 0.81, 0.82), "Swat_Black": Color(0.13, 0.14, 0.15), "Visor": Color(0.05, 0.06, 0.07)}
-
-func _recolor() -> void:
-	for mi in model.find_children("*", "MeshInstance3D", true, false):
-		var m := mi as MeshInstance3D
-		for i in m.mesh.get_surface_count():
-			var mat := m.mesh.surface_get_material(i)
-			if mat is StandardMaterial3D and UNIFORM_COLORS.has(mat.resource_name):
-				var nm: StandardMaterial3D = mat.duplicate()
-				nm.albedo_color = UNIFORM_COLORS[mat.resource_name]
-				nm.roughness = 0.8
-				m.set_surface_override_material(i, nm)
 
 ## Clareia o material do modelo (multiplica a cor da textura e dá um brilho próprio pequeno).
 func _tint(c: Color) -> void:

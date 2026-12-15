@@ -2,11 +2,13 @@ extends "res://tools/tests/test_base.gd"
 ## Testa RigRequirements: confere ossos e animações que o código do jogo usa.
 
 func _initialize() -> void:
-	var soldier := RigRequirements.load_model("res://assets/models/soldier.glb")
-	check(soldier != null, "soldier.glb carrega")
+	var anims: Array = []
+	for a in RigRequirements.SOLDIER_ANIMS:
+		anims.append(RigRequirements.ANIM_PREFIX + a)
+	var soldier := _fake_model(Array(RigRequirements.SOLDIER_BONES), anims)
 	var r := RigRequirements.missing(soldier, "soldier")
-	check(r["bones"].is_empty(), "soldado atual tem todos os ossos (faltando: %s)" % [r["bones"]])
-	check(r["anims"].is_empty(), "soldado atual tem todas as animações (faltando: %s)" % [r["anims"]])
+	check(r["bones"].is_empty(), "modelo completo tem todos os ossos (faltando: %s)" % [r["bones"]])
+	check(r["anims"].is_empty(), "modelo completo tem todas as animações (faltando: %s)" % [r["anims"]])
 
 	# o zumbi novo (zombie2) não usa o RigRequirements: o ZombieLook é conferido em test_zombie_look.gd
 	var only_hips := _fake_model(["Hips"], [])

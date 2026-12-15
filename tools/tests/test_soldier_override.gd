@@ -1,22 +1,22 @@
 extends "res://tools/tests/test_base.gd"
 ## Testa SoldierRig.model_override (trocar o modelo do soldado só para teste).
 
+const MODEL_PATH := "res://assets/models/soldier2/soldado.glb"
+
 func _initialize() -> void:
 	await process_frame # sem isso o _ready dos nós não chega a rodar
-	var override := RigRequirements.load_model("res://assets/models/soldier.glb")
+	var override := RigRequirements.load_model(MODEL_PATH)
 	var with_override := SoldierRig.new()
-	with_override.profile = "quaternius"
 	with_override.model_override = override
 	get_root().add_child(with_override)
 	check(with_override.model == override, "rig usa o modelo passado em model_override")
-	check(_override_materials(with_override.model) == 0, "modelo alternativo não é recolorido")
+	check(_override_materials(with_override.model) == 0, "modelo alternativo não é clareado")
 
 	var default_rig := SoldierRig.new()
-	default_rig.profile = "quaternius"
 	get_root().add_child(default_rig)
 	check(default_rig.model != null, "rig sem override cria um modelo")
-	check(default_rig.model.scene_file_path == "res://assets/models/soldier.glb", "rig sem override continua usando soldier.glb")
-	check(_override_materials(default_rig.model) > 0, "soldado padrão continua recolorido")
+	check(default_rig.model.scene_file_path == MODEL_PATH, "rig sem override usa o soldado do perfil")
+	check(_override_materials(default_rig.model) > 0, "soldado padrão continua clareado")
 
 	with_override.free()
 	default_rig.free()
