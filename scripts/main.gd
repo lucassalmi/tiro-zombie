@@ -2,7 +2,6 @@ extends Node3D
 ## Cena principal: monta o mapa teste, câmera, jogador, HUD e a horda.
 ## Regra da horda: começa com 1 zumbi; cada zumbi morto faz nascer +2.
 
-const ARENA := 28.0 # metade do lado do mapa quadrado (56 x 56 m)
 const MAX_ALIVE := 90 # limite de zumbis vivos ao mesmo tempo (o resto espera na fila)
 const CAM_OFFSET := Vector3(0, 14.5, 8.0)
 const BEST_PATH := "user://recorde.txt"
@@ -14,6 +13,7 @@ var player: Player
 var cam: Camera3D
 var listener: AudioListener3D
 var world: Node3D
+var arena: Arena
 var zombies_node: Node3D
 
 var kills := 0
@@ -34,8 +34,10 @@ func _ready() -> void:
 	world.name = "World"
 	world.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(world)
-	_build_environment()
-	_build_map()
+	arena = Arena.new()
+	arena.name = "Arena"
+	world.add_child(arena)
+	arena.build()
 
 	fx = Fx.new()
 	fx.name = "Fx"
@@ -80,129 +82,6 @@ func _ready() -> void:
 	layer.add_child(hud)
 
 	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
-
-# ---------------- mapa ----------------
-
-func _build_environment() -> void:
-	var we := WorldEnvironment.new()
-	var env := Environment.new()
-	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.02, 0.025, 0.035)
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.38, 0.44, 0.58)
-	env.ambient_light_energy = 0.32
-	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = 1.0
-	env.glow_enabled = true
-	env.glow_intensity = 0.45
-	env.glow_bloom = 0.0
-	env.glow_hdr_threshold = 1.2
-	env.ssao_enabled = true
-	env.ssao_radius = 1.2
-	env.ssao_intensity = 1.5
-	we.environment = env
-	world.add_child(we)
-
-	var moon := DirectionalLight3D.new()
-	moon.light_color = Color(0.62, 0.72, 0.95)
-	moon.light_energy = 0.35
-	moon.rotation_degrees = Vector3(-58, -35, 0)
-	moon.shadow_enabled = true
-	moon.directional_shadow_max_distance = 45.0
-	world.add_child(moon)
-
-	# postes de luz laranja (como no vídeo)
-	for p in [Vector3(-14, 0, -14), Vector3(14, 0, -14), Vector3(-14, 0, 14), Vector3(14, 0, 14), Vector3(0, 0, 0)]:
-		var l := OmniLight3D.new()
-		l.light_color = Color(1.0, 0.62, 0.3)
-		l.light_energy = 1.6
-		l.omni_range = 11.0
-		l.omni_attenuation = 1.2
-		l.shadow_enabled = false
-		l.position = p + Vector3(0, 5.5, 0)
-		world.add_child(l)
-
-func _build_map() -> void:
-	# chão
-	var floor_body := StaticBody3D.new()
-	floor_body.collision_layer = 1
-	world.add_child(floor_body)
-	var fshape := CollisionShape3D.new()
-	var fbox := BoxShape3D.new()
-	fbox.size = Vector3(ARENA * 2 + 4, 1, ARENA * 2 + 4)
-	fshape.shape = fbox
-	fshape.position.y = -0.5
-	floor_body.add_child(fshape)
-	var fmesh := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = fbox.size
-	fmesh.mesh = bm
-	fmesh.position.y = -0.5
-	var sh := Shader.new()
-	sh.code = FLOOR_SHADER
-	var smat := ShaderMaterial.new()
-	smat.shader = sh
-	fmesh.material_override = smat
-	floor_body.add_child(fmesh)
-
-	# muros em volta
-	var wall_mat := StandardMaterial3D.new()
-	wall_mat.albedo_color = Color(0.22, 0.24, 0.28)
-	wall_mat.roughness = 0.9
-	var stripe_mat := StandardMaterial3D.new()
-	stripe_mat.albedo_color = Color(0.85, 0.6, 0.12)
-	var h := 1.4
-	var t := 0.8
-	var L := ARENA * 2 + t * 2
-	var walls := [
-		[Vector3(0, h / 2, -ARENA - t / 2), Vector3(L, h, t)],
-		[Vector3(0, h / 2, ARENA + t / 2), Vector3(L, h, t)],
-		[Vector3(-ARENA - t / 2, h / 2, 0), Vector3(t, h, L)],
-		[Vector3(ARENA + t / 2, h / 2, 0), Vector3(t, h, L)],
-	]
-	for w in walls:
-		var body := StaticBody3D.new()
-		body.collision_layer = 1
-		body.position = w[0]
-		world.add_child(body)
-		var cs := CollisionShape3D.new()
-		var bs := BoxShape3D.new()
-		bs.size = w[1] + Vector3(0, 2, 0)
-		cs.shape = bs
-		cs.position.y = 1.0
-		body.add_child(cs)
-		var mi := MeshInstance3D.new()
-		var wm := BoxMesh.new()
-		wm.size = w[1]
-		mi.mesh = wm
-		mi.material_override = wall_mat
-		body.add_child(mi)
-		var st := MeshInstance3D.new()
-		var sm := BoxMesh.new()
-		sm.size = Vector3(w[1].x + 0.02, 0.12, w[1].z + 0.02)
-		st.mesh = sm
-		st.material_override = stripe_mat
-		st.position.y = h / 2 - 0.06
-		body.add_child(st)
-
-const FLOOR_SHADER := """
-shader_type spatial;
-render_mode diffuse_burley;
-varying vec3 wpos;
-float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-void vertex() { wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
-void fragment() {
-	vec2 p = wpos.xz / 4.0;
-	vec2 cell = floor(p);
-	vec2 f = fract(p);
-	float edge = min(min(f.x, 1.0 - f.x), min(f.y, 1.0 - f.y));
-	float line = 1.0 - smoothstep(0.0, 0.012, edge);
-	vec3 col = vec3(0.075, 0.085, 0.105) + (hash(cell) * 0.03 - 0.015);
-	col = mix(col, col * 0.6, line);
-	ALBEDO = col;
-	ROUGHNESS = 0.88;
-}
-"""
 
 # ---------------- loop ----------------
 
@@ -267,7 +146,7 @@ func alive_count() -> int:
 func _spawn_zombie() -> void:
 	var pos := Vector3.ZERO
 	for i in 30:
-		pos = Vector3(randf_range(-ARENA + 2.5, ARENA - 2.5), 0, randf_range(-ARENA + 2.5, ARENA - 2.5))
+		pos = Vector3(randf_range(-ArenaLayout.HALF_SIZE + ArenaLayout.SPAWN_WALL_MARGIN, ArenaLayout.HALF_SIZE - ArenaLayout.SPAWN_WALL_MARGIN), 0, randf_range(-ArenaLayout.HALF_SIZE + ArenaLayout.SPAWN_WALL_MARGIN, ArenaLayout.HALF_SIZE - ArenaLayout.SPAWN_WALL_MARGIN))
 		if pos.distance_to(player.global_position) > 13.0:
 			break
 	var z := Zombie.new()
