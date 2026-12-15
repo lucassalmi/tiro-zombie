@@ -4,6 +4,11 @@ extends CharacterBody3D
 
 signal killed(z: Zombie)
 
+const MAX_CRAWLERS := 6 # no máximo tantas metades rastejando ao mesmo tempo
+const CRAWL_TIME := 3.0 # quanto tempo a metade rasteja
+const CRAWL_SPEED := 0.6 # m/s
+const CRAWL_SINK_TIME := 1.5 # depois de parar, afunda no chão e some
+const CRAWL_BLOOD_HEIGHT := 0.9 # altura do jato de sangue na cintura
 const RISE_DEPTH := 1.9 # começa tanto abaixo do chão e sobe
 const RUN_ANIM_SPEED := 3.0 # velocidade (m/s) em que a animação de correr não escorrega os pés
 const WALK_ANIM_SPEED := 1.1 # idem para a de andar
@@ -100,6 +105,9 @@ func _physics_process(delta: float) -> void:
 				state = "chase"
 				collision_layer = 4
 			_face_target(delta, 4.0)
+			return
+		"crawl":
+			_crawl(delta)
 			return
 		"dead":
 			if _t > 6.0:
@@ -218,7 +226,7 @@ func _face_target(delta: float, rate: float, look_dir := Vector3.ZERO) -> void:
 	rotation.y = lerp_angle(rotation.y, yaw, 1.0 - exp(-delta * rate))
 
 func take_damage(amount: float, dir: Vector3, at: Vector3) -> void:
-	if state == "dead":
+	if state == "dead" or state == "crawl":
 		return
 	hp -= amount
 	main.fx.blood_hit(at, dir, 10)
@@ -227,30 +235,53 @@ func take_damage(amount: float, dir: Vector3, at: Vector3) -> void:
 	if randf() < 0.45:
 		_stagger = 0.22
 	if hp <= 0.0:
-		_die(dir)
+		_die(dir, false)
 	elif _hurt_cd <= 0.0 and randf() < 0.3:
 		_hurt_cd = 0.5
 		main.sfx.play_at("zombie_hurt", global_position, -8.0)
 
 func explode_damage(amount: float, push: Vector3) -> void:
-	if state == "dead":
+	if state == "dead" or state == "crawl":
 		return
 	hp -= amount
 	_knock += push
 	main.fx.blood_hit(global_position + Vector3(0, 1.0, 0), push.normalized(), 16)
 	if hp <= 0.0:
-		_die(push.normalized())
+		_die(push.normalized(), true)
 	else:
 		_stagger = 0.6
 
-func _die(dir: Vector3) -> void:
+func _die(dir: Vector3, by_grenade: bool) -> void:
 	state = "dead"
 	_t = 0.0
 	collision_layer = 0
 	collision_mask = 0
 	remove_from_group("zombies")
-	_play("Death", 0.1)
-	anim.speed_scale = 1.0
 	main.fx.blood_decal(global_position + dir * 0.6, randf_range(1.4, 2.2))
 	main.sfx.play_at("zombie_death", global_position, -4.0)
+	if by_grenade and get_tree().get_nodes_in_group("crawlers").size() < MAX_CRAWLERS:
+		# a explosão leva as pernas: a metade de cima rasteja uns segundos e some
+		state = "crawl"
+		add_to_group("crawlers")
+		_play("CrawlHalf", 0.1)
+		anim.speed_scale = 1.0
+		main.fx.blood_hit(global_position + Vector3(0, CRAWL_BLOOD_HEIGHT, 0), dir, 20)
+	else:
+		_play("Death", 0.1)
+		anim.speed_scale = 1.0
 	killed.emit(self)
+
+## Metade rastejando: anda reto para o soldado, sem navegação nem colisão; depois afunda e some.
+func _crawl(delta: float) -> void:
+	if _t < CRAWL_TIME:
+		if target != null and is_instance_valid(target):
+			var to := target.global_position - global_position
+			to.y = 0.0
+			if to.length() > 0.05:
+				global_position += to.normalized() * CRAWL_SPEED * delta
+				_face_target(delta, 6.0)
+		global_position.y = 0.0
+	elif _t < CRAWL_TIME + CRAWL_SINK_TIME:
+		model.position.y -= delta * (RISE_DEPTH / CRAWL_SINK_TIME)
+	else:
+		queue_free()
