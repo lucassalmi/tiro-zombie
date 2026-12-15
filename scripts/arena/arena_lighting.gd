@@ -23,9 +23,9 @@ const LAMP_ATTENUATION := 1.2
 
 # postes de luz (na linha do muro; o braço aponta para dentro)
 const POST_LIGHT_COLOR := Color(1.0, 0.74, 0.42)
-const POST_LIGHT_ENERGY := 1.3
-const POST_LIGHT_RANGE := 13.0
-const POST_LIGHT_ATTENUATION := 1.3
+const POST_LIGHT_ENERGY := 4.5
+const POST_LIGHT_RANGE := 16.0
+const POST_LIGHT_ATTENUATION := 1.0
 const POST_LIGHT_UP := 6.2 # altura da lâmpada no braço do poste
 const POST_LIGHT_ARM := 2.5 # quanto a lâmpada fica à frente do poste (para dentro)
 # luz que falha: fica normal por um tempo, então tem uma falha curta, de intensidade irregular

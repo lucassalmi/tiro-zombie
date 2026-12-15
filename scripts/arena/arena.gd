@@ -6,6 +6,7 @@ const WALL_COLOR := Color(0.22, 0.24, 0.28)
 const WALL_ROUGHNESS := 0.9
 const STRIPE_COLOR := Color(0.85, 0.6, 0.12)
 const STRIPE_HEIGHT := 0.12
+const STRIPE_SINK := 0.015 # a faixa fica 1,5 cm abaixo do topo do muro (evita piscar)
 const WALL_COLLISION_LAYER := 1
 const WALL_COLLISION_EXTRA_HEIGHT := 2.0 # a colisão é mais alta que o muro (segura granada e soldado)
 
@@ -71,7 +72,7 @@ func _build_walls() -> void:
 		sm.size = Vector3(w[1].x + 0.02, STRIPE_HEIGHT, w[1].z + 0.02)
 		st.mesh = sm
 		st.material_override = stripe_mat
-		st.position.y = h / 2 - STRIPE_HEIGHT / 2
+		st.position.y = h / 2 - STRIPE_HEIGHT / 2 - STRIPE_SINK # abaixo do topo: senão a faixa amarela e o topo do muro brigam e piscam
 		body.add_child(st)
 
 const OBSTACLE_COLLISION_LAYER := 1
