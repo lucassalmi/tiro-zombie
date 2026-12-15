@@ -144,7 +144,7 @@ func _particle_material(color: Color) -> StandardMaterial3D:
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	return m
 
-func _emitter(label: String, amount: int, lifetime: float, box: Vector3, size: float, color: Color) -> CPUParticles3D:
+func _emitter(label: String, amount: int, lifetime: float, box: Vector3, size: float, color: Color, pos: Vector3) -> CPUParticles3D:
 	var p := CPUParticles3D.new()
 	p.name = label
 	p.amount = amount
@@ -161,6 +161,7 @@ func _emitter(label: String, amount: int, lifetime: float, box: Vector3, size: f
 	p.direction = Vector3.UP
 	p.spread = 180.0
 	p.gravity = Vector3.ZERO
+	p.position = pos # antes de entrar na cena: senão as partículas nascem no centro do mapa
 	add_child(p)
 	return p
 
@@ -168,18 +169,15 @@ func _build_particles() -> void:
 	# vaga-lumes em volta de cada luz do meio
 	for i in ArenaLayout.CENTER_LIGHTS.size():
 		var c: Vector3 = ArenaLayout.CENTER_LIGHTS[i]
-		var f := _emitter("Fireflies%d" % i, FIREFLY_PER_LIGHT, 7.0, FIREFLY_AREA, FIREFLY_SIZE, FIREFLY_COLOR)
-		f.position = c + Vector3(0, FIREFLY_HEIGHT, 0)
+		var f := _emitter("Fireflies%d" % i, FIREFLY_PER_LIGHT, 7.0, FIREFLY_AREA, FIREFLY_SIZE, FIREFLY_COLOR, c + Vector3(0, FIREFLY_HEIGHT, 0))
 		f.initial_velocity_min = 0.1
 		f.initial_velocity_max = 0.35
 	# poeira no ar, subindo devagar
-	var d := _emitter("Dust", DUST_AMOUNT, 10.0, DUST_AREA, DUST_SIZE, DUST_COLOR)
-	d.position = Vector3(0, DUST_AREA.y, 0)
+	var d := _emitter("Dust", DUST_AMOUNT, 10.0, DUST_AREA, DUST_SIZE, DUST_COLOR, Vector3(0, DUST_AREA.y, 0))
 	d.initial_velocity_min = 0.02
 	d.initial_velocity_max = 0.12
 	# folhas levadas pelo vento, atravessando a arena devagar
-	var lf := _emitter("Leaves", LEAF_AMOUNT, 22.0, Vector3(1.0, 0.6, ArenaLayout.HALF_SIZE), LEAF_SIZE, LEAF_COLOR)
-	lf.position = Vector3(-ArenaLayout.HALF_SIZE - 2.0, 1.2, 0)
+	var lf := _emitter("Leaves", LEAF_AMOUNT, 22.0, Vector3(1.0, 0.6, ArenaLayout.HALF_SIZE), LEAF_SIZE, LEAF_COLOR, Vector3(-ArenaLayout.HALF_SIZE - 2.0, 1.2, 0))
 	lf.direction = LEAF_WIND.normalized()
 	lf.spread = 20.0
 	lf.initial_velocity_min = LEAF_WIND.length()

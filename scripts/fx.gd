@@ -150,8 +150,8 @@ func impact_sparks(pos: Vector3, normal: Vector3) -> void:
 	sp.gravity = Vector3(0, -9, 0)
 	sp.particle_flag_align_y = true
 	sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	sp.position = pos # a posição vai ANTES de entrar na cena: senão as partículas nascem no centro do mapa
 	add_child(sp)
-	sp.global_position = pos
 	sp.emitting = true
 	_auto_free(sp, 0.7)
 	# ponto quente no impacto (brilho redondo que apaga rápido)
@@ -215,8 +215,8 @@ func blood_hit(pos: Vector3, dir: Vector3, amount := 14) -> void:
 	p.scale_amount_min = 0.6
 	p.scale_amount_max = 1.4
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	p.position = pos # a posição vai ANTES de entrar na cena: senão as partículas nascem no centro do mapa
 	add_child(p)
-	p.global_position = pos
 	p.emitting = true
 	_auto_free(p, 1.0)
 	if randf() < 0.55:
@@ -273,8 +273,8 @@ func dirt_burst(pos: Vector3) -> void:
 	p.gravity = Vector3(0, -12, 0)
 	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
 	p.emission_sphere_radius = 0.4
+	p.position = pos # a posição vai ANTES de entrar na cena: senão as partículas nascem no centro do mapa
 	add_child(p)
-	p.global_position = pos
 	p.emitting = true
 	_auto_free(p, 1.3)
 
@@ -330,8 +330,8 @@ func explosion(pos: Vector3) -> void:
 	grad.set_color(1, Color(0.15, 0.15, 0.17, 0.0))
 	smoke.color_ramp = grad
 	smoke.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	smoke.position = pos + Vector3(0, 0.6, 0) # a posição vai ANTES de entrar na cena: senão as partículas nascem no centro do mapa
 	add_child(smoke)
-	smoke.global_position = pos + Vector3(0, 0.6, 0)
 	smoke.emitting = true
 	_auto_free(smoke, 2.6)
 
@@ -351,8 +351,8 @@ func explosion(pos: Vector3) -> void:
 	sp.gravity = Vector3(0, -16, 0)
 	sp.particle_flag_align_y = true
 	sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	sp.position = pos + Vector3(0, 0.3, 0) # a posição vai ANTES de entrar na cena: senão as partículas nascem no centro do mapa
 	add_child(sp)
-	sp.global_position = pos + Vector3(0, 0.3, 0)
 	sp.emitting = true
 	_auto_free(sp, 1.0)
 	scorch(pos)
