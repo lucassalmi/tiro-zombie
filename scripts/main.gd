@@ -12,6 +12,7 @@ var sfx: Sfx
 var hud: Hud
 var player: Player
 var cam: Camera3D
+var listener: AudioListener3D
 var world: Node3D
 var zombies_node: Node3D
 
@@ -63,6 +64,13 @@ func _ready() -> void:
 	cam.global_position = _cam_pos + CAM_OFFSET
 	cam.look_at(_cam_pos)
 	cam.current = true
+
+	# Ouvinte do som 3D: na cabeça do soldado, mas virado como a câmera (esquerda da tela = esquerda do som)
+	listener = AudioListener3D.new()
+	listener.name = "Listener"
+	world.add_child(listener)
+	listener.make_current()
+	_update_listener()
 
 	var layer := CanvasLayer.new()
 	add_child(layer)
@@ -232,6 +240,7 @@ func _process(delta: float) -> void:
 	var off := Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * s * 0.6
 	cam.global_position = _cam_pos + CAM_OFFSET + off
 	cam.look_at(_cam_pos + off * 0.5)
+	_update_listener()
 
 	# horda
 	_spawn_cd -= delta
@@ -239,6 +248,10 @@ func _process(delta: float) -> void:
 		_spawn_zombie()
 		pending -= 1
 		_spawn_cd = 0.12 if pending > 6 else 0.35
+
+func _update_listener() -> void:
+	listener.global_position = player.global_position + Vector3(0, 1.6, 0)
+	listener.global_basis = cam.global_basis
 
 func shake(amount: float) -> void:
 	_trauma = min(1.0, _trauma + amount)
@@ -264,8 +277,7 @@ func _spawn_zombie() -> void:
 	z.killed.connect(_on_zombie_killed)
 	zombies_node.add_child(z)
 	fx.dirt_burst(pos)
-	if pos.distance_to(player.global_position) < 20.0:
-		sfx.play("groan", -16.0, 0.3)
+	sfx.play_at("zombie_rise", pos, -6.0)
 
 func _on_zombie_killed(z: Zombie) -> void:
 	kills += 1
