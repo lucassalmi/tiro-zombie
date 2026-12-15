@@ -8,4 +8,52 @@ Baixados via poly.pizza:
 
 Animacoes extras feitas por codigo (scripts/soldier_rig.gd e scripts/pose_overlay.gd):
 arma pra cima ao correr, deslizar, segurar arma com as duas maos (IK), recarregar e arremessar granada.
-Sons gerados por codigo (scripts/sfx.gd).
+
+Sons - todos CC0 (dominio publico). Recortados, em mono e normalizados (ffmpeg) para o jogo.
+Packs de origem:
+- Free Firearm Sound Library - autor: Ben Jaszczak, Brian Nelson, Kevin Heras, Matthew Nanney - https://opengameart.org/content/the-free-firearm-sound-library - CC0
+- Kenney Impact Sounds - autor: Kenney (kenney.nl) - https://kenney.nl/assets/impact-sounds - CC0
+- Kenney Interface Sounds - autor: Kenney (kenney.nl) - https://kenney.nl/assets/interface-sounds - CC0
+- Kenney Sci-fi Sounds - autor: Kenney (kenney.nl) - https://kenney.nl/assets/sci-fi-sounds - CC0
+- Zombies Sound Pack - autor: artisticdude - https://opengameart.org/content/zombies-sound-pack - CC0
+- Zombie noises and moans - autor: ianzazz - https://opengameart.org/content/zombie-noises-and-moans - CC0
+- Monster Sound Effects Pack - autor: Ogrebane - https://opengameart.org/content/monster-sound-effects-pack - CC0
+- Swishes Sound Pack - autor: artisticdude - https://opengameart.org/content/swishes-sound-pack - CC0
+- Gun reload sounds - autor: SpringySpringo - https://opengameart.org/content/gun-reload-sounds - CC0
+- Handgun Reload Sound Effect - autor: zer0_sol - https://opengameart.org/content/handgun-reload-sound-effect - CC0
+- Hurt Sound Effects - autor: EZduzziteh - https://opengameart.org/content/hurt-sound-effects - CC0
+Arquivos (nome no jogo : origem):
+- click_1.ogg : Kenney Impact Sounds: impactMetal_light_002
+- explosion_1.ogg : Free Firearm Sound Library: Model 12/K_17P.wav (desacelerado) + Kenney Sci-fi lowFrequency_explosion_000
+- explosion_2.ogg : Free Firearm Sound Library: Mossberg/N_30P.wav (desacelerado) + Kenney Sci-fi lowFrequency_explosion_001
+- groan_1.ogg : OpenGameArt Zombies Sound Pack (artisticdude): zombie-16.wav
+- groan_2.ogg : OpenGameArt Zombies Sound Pack (artisticdude): zombie-17.wav
+- groan_3.ogg : OpenGameArt Zombies Sound Pack (artisticdude): zombie-18.wav
+- groan_4.ogg : OpenGameArt Zombies Sound Pack (artisticdude): zombie-21.wav
+- hit_1.ogg : Kenney Impact Sounds: impactSoft_heavy_000 + impactWood_light_000 (montado)
+- hit_2.ogg : Kenney Impact Sounds: impactSoft_heavy_001 + impactWood_light_001 (montado)
+- hit_3.ogg : Kenney Impact Sounds: impactSoft_heavy_002 + impactWood_light_002 (montado)
+- hurt_1.ogg : OpenGameArt Hurt Sound Effects (CC0): hurt_05.mp3
+- hurt_2.ogg : OpenGameArt Hurt Sound Effects (CC0): hurt_05.mp3, mais grave (variação)
+- pickup_1.ogg : Kenney Interface Sounds: confirmation_002
+- pistol_1.ogg : Free Firearm Sound Library: Walther PPQ/X_31P.wav, tiro em 1.08s
+- pistol_2.ogg : Free Firearm Sound Library: Walther PPQ/X_31P.wav, tiro em 5.24s
+- pistol_3.ogg : Free Firearm Sound Library: Walther PPQ/X_39P.wav, tiro em 1.4s
+- reload_1.ogg : OpenGameArt Gun reload sounds (SpringySpringo, airsoft): assaultriflereload1.wav
+- reload_2.ogg : OpenGameArt Handgun Reload Sound Effect (zer0_sol): reload.wav
+- rifle_1.ogg : Free Firearm Sound Library: AR-15/D_24P.wav, tiro em 0.55s
+- rifle_2.ogg : Free Firearm Sound Library: AR-15/D_24P.wav, tiro em 3.91s
+- rifle_3.ogg : Free Firearm Sound Library: AR-15/D_32P.wav, tiro em 0.7s
+- rifle_4.ogg : Free Firearm Sound Library: AR-15/D_32P.wav, tiro em 5.65s
+- whoosh_1.ogg : OpenGameArt Swishes Sound Pack (artisticdude): swish-7.wav
+- whoosh_2.ogg : OpenGameArt Swishes Sound Pack (artisticdude): swish-9.wav
+- zombie_attack_1.ogg : OpenGameArt Zombies Sound Pack (artisticdude): zombie-3.wav
+- zombie_attack_2.ogg : OpenGameArt Zombies Sound Pack (artisticdude): zombie-7.wav
+- zombie_death_1.ogg : OpenGameArt Monster Sound Effects Pack (Ogrebane): monster-6.wav
+- zombie_death_2.ogg : OpenGameArt Monster Sound Effects Pack (Ogrebane): monster-10.wav
+- zombie_death_3.ogg : OpenGameArt Monster Sound Effects Pack (Ogrebane): monster-1.wav
+- zombie_hurt_1.ogg : OpenGameArt Zombies Sound Pack (artisticdude): zombie-24.wav
+- zombie_hurt_2.ogg : OpenGameArt Zombies Sound Pack (artisticdude): zombie-5.wav
+- zombie_hurt_3.ogg : OpenGameArt Zombies Sound Pack (artisticdude): zombie-6.wav
+- zombie_rise_1.ogg : OpenGameArt Zombie noises and moans (ianzazz): zombienoise1.ogg
+- zombie_rise_2.ogg : OpenGameArt Zombie noises and moans (ianzazz): zombienoise2.ogg
