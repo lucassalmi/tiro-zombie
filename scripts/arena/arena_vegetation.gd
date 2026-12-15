@@ -86,6 +86,8 @@ func _build_trees() -> void:
 		inst.rotation_degrees.y = rng.randf_range(0.0, 360.0)
 		inst.scale = Vector3.ONE * rng.randf_range(TREE_SCALE_MIN, TREE_SCALE_MAX)
 		add_child(inst)
+		for g in inst.find_children("*", "GeometryInstance3D", true, false):
+			(g as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 ## Primeiro MeshInstance3D do modelo e a transformação dele dentro do modelo.
 func _first_mesh(path: String) -> Dictionary:

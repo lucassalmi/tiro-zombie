@@ -7,6 +7,7 @@ const EXTRA := 4.0 # quanto o chão passa de cada lado dos muros (somado ao tama
 const THICKNESS := 1.0
 
 const OUTSIDE_SIZE := 220.0 # lado do chão visual de fora (sem colisão)
+const OUTSIDE_OVERLAP := 0.2 # as faixas de fora entram um pouco por baixo do chão de dentro (sem fresta)
 const OUTSIDE_Y := -0.02 # um pouco abaixo do chão de dentro (evita brilho duplo na emenda)
 
 ## Asfalto escuro e rachado, faixas de rua apagadas e manchas de grama nas rachaduras.
@@ -113,18 +114,32 @@ func build() -> void:
 	_build_outside()
 
 ## Chão de fora: só visual, sem colisão (assim o mapa de navegação não vaza para fora da arena).
+## São 4 faixas em volta do chão de dentro (e não um plano grande por baixo dele): menos pixels desenhados à toa.
 func _build_outside() -> void:
 	var holder := Node3D.new()
 	holder.name = "OutsideGround"
 	add_child(holder)
-	var mi := MeshInstance3D.new()
-	var pm := PlaneMesh.new()
-	pm.size = Vector2(OUTSIDE_SIZE, OUTSIDE_SIZE)
-	mi.mesh = pm
 	var sh := Shader.new()
 	sh.code = OUTSIDE_SHADER
 	var mat := ShaderMaterial.new()
 	mat.shader = sh
-	mi.material_override = mat
-	mi.position.y = OUTSIDE_Y
-	holder.add_child(mi)
+	var inner := ArenaLayout.HALF_SIZE + EXTRA / 2.0 - OUTSIDE_OVERLAP # onde o chão de dentro termina (com uma sobra)
+	var outer := OUTSIDE_SIZE / 2.0
+	var band := outer - inner
+	var full := OUTSIDE_SIZE
+	# centro e tamanho de cada faixa: norte, sul, leste, oeste
+	var strips := [
+		[Vector3(0, 0, -(inner + band / 2.0)), Vector2(full, band)],
+		[Vector3(0, 0, inner + band / 2.0), Vector2(full, band)],
+		[Vector3(inner + band / 2.0, 0, 0), Vector2(band, inner * 2.0)],
+		[Vector3(-(inner + band / 2.0), 0, 0), Vector2(band, inner * 2.0)],
+	]
+	for st in strips:
+		var mi := MeshInstance3D.new()
+		var pm := PlaneMesh.new()
+		pm.size = st[1]
+		mi.mesh = pm
+		mi.material_override = mat
+		mi.position = (st[0] as Vector3) + Vector3(0, OUTSIDE_Y, 0)
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		holder.add_child(mi)

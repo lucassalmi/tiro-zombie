@@ -64,6 +64,33 @@ func _initialize() -> void:
 		worst = maxf(worst, ArenaLayout.HALF_SIZE - most_inside)
 	check(worst <= 0.5, "nenhuma peça de barricada avança mais de 0,5 m para dentro (pior: %.2f m)" % worst)
 
+	# desempenho: props pequenos, árvores e o lado de fora não projetam sombra (só obstáculos, barricada e postes projetam)
+	var heavy := 0
+	var n_fora := 0
+	var n_dentro := 0
+	for piece in arena.decor.get_children():
+		n_fora += 1 if piece.get_meta("camada", "") == "fora" else 0
+		n_dentro += 1 if piece.get_meta("camada", "") == "dentro" else 0
+		if piece.get_meta("camada", "") in ["fora", "dentro"]:
+			for g in piece.find_children("*", "GeometryInstance3D", true, false):
+				if (g as GeometryInstance3D).cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+					heavy += 1
+	check(n_fora == ArenaLayout.OUTSIDE.size() and n_dentro == ArenaLayout.INSIDE_DECOR.size(), "peças de fora e props soltos marcados (%d e %d)" % [n_fora, n_dentro])
+	check(heavy == 0, "decoração de fora e props soltos sem sombra (%d malhas projetando)" % heavy)
+	var tree_heavy := 0
+	for piece in arena.vegetation.get_children():
+		if piece is Node3D and not (piece is MultiMeshInstance3D):
+			for g in piece.find_children("*", "GeometryInstance3D", true, false):
+				if (g as GeometryInstance3D).cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+					tree_heavy += 1
+	check(tree_heavy == 0, "árvores extras sem sombra (%d malhas projetando)" % tree_heavy)
+	var obst_shadow := 0
+	for body in arena.find_children("*", "StaticBody3D", true, false):
+		for g in body.find_children("*", "GeometryInstance3D", true, false):
+			if (g as GeometryInstance3D).cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+				obst_shadow += 1
+	check(obst_shadow > 0, "obstáculos continuam projetando sombra")
+
 	main.queue_free()
 	await process_frame
 	finish()

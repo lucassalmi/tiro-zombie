@@ -135,9 +135,11 @@ func _build_decor() -> void:
 		var m := _add_model(decor, row["model"], row["pos"], row["rot_y"], 1.0)
 		m.basis = Basis(Vector3.UP, deg_to_rad(row["rot_y"])) * Basis(Vector3.RIGHT, deg_to_rad(row["tilt_deg"]))
 	for row in ArenaLayout.OUTSIDE:
-		_add_model(decor, row["model"], row["pos"], row["rot_y"], row["scale"])
+		var far := _add_model(decor, row["model"], row["pos"], row["rot_y"], row["scale"])
+		_no_shadows(far, "fora")
 	for row in ArenaLayout.INSIDE_DECOR:
-		_add_model(decor, row["model"], row["pos"], row["rot_y"], row["scale"])
+		var small := _add_model(decor, row["model"], row["pos"], row["rot_y"], row["scale"])
+		_no_shadows(small, "dentro")
 
 func _add_model(parent: Node, path: String, pos: Vector3, rot_y: float, scale: float) -> Node3D:
 	var inst := (load(path) as PackedScene).instantiate() as Node3D
@@ -151,3 +153,9 @@ func _build_vegetation() -> void:
 	vegetation = ArenaVegetation.new()
 	add_child(vegetation)
 	vegetation.build()
+
+## Peças que não precisam de sombra (props pequenos, lado de fora): menos trabalho para a placa de vídeo.
+func _no_shadows(node: Node3D, layer: String) -> void:
+	node.set_meta("camada", layer)
+	for g in node.find_children("*", "GeometryInstance3D", true, false):
+		(g as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
