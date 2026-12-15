@@ -1,10 +1,10 @@
 class_name Hud
 extends Control
-## HUD desenhado por código: placar, vida, stamina, arma/munição, mira.
+## HUD "quarentena", desenhado por código. Este arquivo guarda só o estado e a ordem do desenho;
+## cada pedaço da tela fica em scripts/hud/ (fita, mira, cantos, telas) e a lógica em hud_logic.gd.
 
 var main: Node
 var player: Player
-var font: Font
 
 var _hit_t := 0.0
 var _hurt_t := 0.0
@@ -13,7 +13,6 @@ var logic := HudLogic.new()
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	font = ThemeDB.fallback_font
 	logic.start_match()
 
 func flash_hit() -> void:
@@ -45,16 +44,10 @@ func _process(delta: float) -> void:
 	logic.update_stamina(player.stamina, delta)
 	queue_redraw()
 
-func _text(pos: Vector2, t: String, size: int, col: Color, align := HORIZONTAL_ALIGNMENT_LEFT, width := -1.0) -> void:
-	draw_string(font, pos + Vector2(2, 2), t, align, width, size, Color(0, 0, 0, col.a * 0.6))
-	draw_string(font, pos, t, align, width, size, col)
-
 func _draw() -> void:
 	if player == null:
 		return
 	var vs := get_viewport_rect().size
-	var white := Color(0.92, 0.94, 0.96)
-	var dim := Color(0.7, 0.75, 0.8, 0.8)
 
 	# dano: vinheta vermelha
 	var low: float = clamp(1.0 - player.health / 40.0, 0.0, 1.0) * 0.25
@@ -75,24 +68,9 @@ func _draw() -> void:
 	# topo: fita de quarentena, +N e faixa de mensagens
 	HudTape.draw(self)
 
-	# controles
-	if logic.controls_t > 0.0:
-		var a: float = clamp(logic.controls_t, 0.0, 1.0)
-		var lines := ["WASD  mover", "MOUSE  mirar", "BOTÃO ESQ  atirar", "SHIFT  correr (arma pra cima, não atira)", "C / CTRL / ESPAÇO  deslizar (correndo)", "R  recarregar     1 / 2  pistola / M4", "G ou BOTÃO DIR  granada     ESC  pausa"]
-		for i in lines.size():
-			_text(Vector2(24, 110 + i * 22), lines[i], 16, Color(white.r, white.g, white.b, a * 0.9))
-
 	# mira com anel de munição e arco de fôlego; vida e arma nos cantos
 	HudAim.draw(self)
 	HudCorners.draw(self)
 
-	# telas
-	if player.dead:
-		draw_rect(Rect2(Vector2.ZERO, vs), Color(0, 0, 0, 0.55))
-		_text(Vector2(0, vs.y * 0.5 - 40), "VOCÊ MORREU", 54, Color(0.9, 0.2, 0.2), HORIZONTAL_ALIGNMENT_CENTER, vs.x)
-		_text(Vector2(0, vs.y * 0.5 + 10), "Zumbis mortos: %d     Recorde: %d" % [main.kills, main.best], 22, white, HORIZONTAL_ALIGNMENT_CENTER, vs.x)
-		_text(Vector2(0, vs.y * 0.5 + 50), "ENTER para recomeçar", 18, dim, HORIZONTAL_ALIGNMENT_CENTER, vs.x)
-	elif get_tree().paused:
-		draw_rect(Rect2(Vector2.ZERO, vs), Color(0, 0, 0, 0.5))
-		_text(Vector2(0, vs.y * 0.5), "PAUSADO", 44, white, HORIZONTAL_ALIGNMENT_CENTER, vs.x)
-		_text(Vector2(0, vs.y * 0.5 + 40), "ESC para voltar", 18, dim, HORIZONTAL_ALIGNMENT_CENTER, vs.x)
+	# telas: lista de teclas, pausa e morte
+	HudScreens.draw(self)

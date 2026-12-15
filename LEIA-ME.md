@@ -32,7 +32,8 @@ Começa com 1 zumbi e **cada zumbi morto faz nascer +2**.
 - `scripts/pose_overlay.gd` → pose de deslizar feita por código
 - `scripts/zombie.gd` → zumbi (nasce do chão, persegue, ataca, morre; morto por granada vira metade e rasteja)
 - `scripts/zombie_look.gd` → visual do zumbi: pele, roupa e animações do Mixamo
-- `scripts/hud.gd`, `scripts/fx.gd`, `scripts/sfx.gd` → interface, efeitos e sons (os arquivos de som ficam em `assets/sounds`)
+- `scripts/hud.gd` + `scripts/hud/` → HUD "quarentena": `hud_style.gd` (cores e letra), `hud_logic.gd` (tempos e estados), `hud_tape.gd` (fita do topo), `hud_aim.gd` (mira e fôlego), `hud_corners.gd` (vida e arma), `hud_screens.gd` (teclas, pausa, morte)
+- `scripts/fx.gd`, `scripts/sfx.gd` → efeitos e sons (os arquivos de som ficam em `assets/sounds`)
 - `tools/` → testes automáticos (bot que joga sozinho e tira prints)
 - `assets/models/arena/` → modelos da arena (caminhão, barris, árvores...)
 - `assets/CREDITS.txt` → origem dos modelos e dos sons (todos CC0)

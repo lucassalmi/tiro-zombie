@@ -91,5 +91,21 @@ func _initialize() -> void:
 	player._switch("pistol")
 	await _shot("troca_arma", 6)
 
+	# ---- telas ----
+	player.health = 100.0
+	player.stamina = 100.0
+	hud.show_controls()
+	await _shot("teclas", 10)
+	hud.logic.controls_t = 0.0
+	paused = true
+	await _shot("pausa", 6)
+	paused = false
+	await process_frame
+	main.max_infected = 87
+	main.kills = 41
+	main.best = 112
+	player.take_damage(999.0)
+	await _shot("morte", 60)
+
 	print("prints salvos em ", out_dir)
 	quit()
