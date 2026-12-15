@@ -4,7 +4,38 @@ extends Node3D
 ## Frente do rig = -Z. Estados: "aim" (mirando), "sprint" (arma pra cima),
 ## "slide" (deslizando), "reload", "throw" e "dead".
 
-const MODEL := preload("res://assets/models/soldier.glb")
+## Qual soldado o jogo usa: "mixamo" (o novo) ou "quaternius" (o SWAT antigo, continua funcionando).
+const SOLDIER_PROFILE := "mixamo"
+## Nomes de osso e de animação de cada soldado. O resto do código só usa as chaves (hips, chest, upper_arm_r...).
+const PROFILES := {
+	"quaternius": {
+		"model": "res://assets/models/soldier.glb", "anim_prefix": "CharacterArmature|", "library": false, "recolor": true,
+		"drop_bone": "Body",
+		"bones": {"hips": "Hips", "spine0": "Abdomen", "spine1": "Torso", "chest": "Chest", "head": "Head",
+			"upper_arm_r": "UpperArm.R", "lower_arm_r": "LowerArm.R", "hand_r": "Wrist.R",
+			"upper_arm_l": "UpperArm.L", "lower_arm_l": "LowerArm.L", "hand_l": "Wrist.L",
+			"upper_leg_r": "UpperLeg.R", "lower_leg_r": "LowerLeg.R", "foot_r": "Foot.R",
+			"upper_leg_l": "UpperLeg.L", "lower_leg_l": "LowerLeg.L", "foot_l": "Foot.L"},
+		"feet": [["foot_l", "lower_leg_l"], ["foot_r", "lower_leg_r"]], # pés presos à canela (rig com IK nos pés)
+	},
+	"mixamo": {
+		"model": "res://assets/models/soldier2/soldado.glb", "anim_prefix": "m/", "library": true, "recolor": false,
+		"drop_bone": "mixamorig_Hips",
+		"bones": {"hips": "mixamorig_Hips", "spine0": "mixamorig_Spine", "spine1": "mixamorig_Spine1", "chest": "mixamorig_Spine2", "head": "mixamorig_Head",
+			"upper_arm_r": "mixamorig_RightArm", "lower_arm_r": "mixamorig_RightForeArm", "hand_r": "mixamorig_RightHand",
+			"upper_arm_l": "mixamorig_LeftArm", "lower_arm_l": "mixamorig_LeftForeArm", "hand_l": "mixamorig_LeftHand",
+			"upper_leg_r": "mixamorig_RightUpLeg", "lower_leg_r": "mixamorig_RightLeg", "foot_r": "mixamorig_RightFoot",
+			"upper_leg_l": "mixamorig_LeftUpLeg", "lower_leg_l": "mixamorig_LeftLeg", "foot_l": "mixamorig_LeftFoot"},
+		"feet": [], # no esqueleto do Mixamo o pé já é filho da perna: gira junto
+	},
+}
+## Animações do Mixamo (arquivo em ANIM_DIR) com o nome que o jogo usa.
+const MIXAMO_ANIMS := {"Idle_Gun": "idle", "Run": "run", "Run_Back": "run_back", "Run_Left": "run_left", "Run_Right": "run_right", "Death": "death"}
+const MIXAMO_ANIM_DIR := "res://assets/models/soldier2/anims/"
+const MIXAMO_LIB := "m"
+const MIXAMO_CLIP := "mixamo_com" # nome que o Mixamo dá à animação dentro de cada arquivo
+const LOOPED_ANIMS := ["Idle", "Idle_Gun", "Idle_Gun_Pointing", "Run", "Run_Back", "Run_Left", "Run_Right", "Run_Shoot", "Walk", "Roll"]
+static var _mixamo_library: AnimationLibrary
 const GUNS := {
 	"pistol": {"path": "res://assets/models/pistol.glb", "length": 0.30},
 	"rifle": {"path": "res://assets/models/rifle.glb", "length": 1.0},
@@ -29,22 +60,38 @@ const POSES := {
 }
 
 ## Pose de deslizar (graus em eixos do personagem). X positivo = gira pra trás (cabeça pra trás / perna pra frente usa negativo).
-const SLIDE_POSE := [
-	["Hips", Vector3(14, 0, 0)],
-	["Abdomen", Vector3(10, 0, 0)],
-	["Torso", Vector3(8, 0, 0)],
-	["Chest", Vector3(4, 0, 0)],
-	["Head", Vector3(-24, 0, 0)],
-	["UpperLeg.R", Vector3(76, 0, 0)],
-	["LowerLeg.R", Vector3(-6, 0, 0)],
-	["UpperLeg.L", Vector3(38, 0, -18)],
-	["LowerLeg.L", Vector3(-118, 0, 0)],
-]
+## Chaves de osso do perfil (ver PROFILES). Cada soldado pode ter a sua lista (os ângulos dependem do corpo).
+const SLIDE_POSES := {
+	"quaternius": [
+		["hips", Vector3(14, 0, 0)],
+		["spine0", Vector3(10, 0, 0)],
+		["spine1", Vector3(8, 0, 0)],
+		["chest", Vector3(4, 0, 0)],
+		["head", Vector3(-24, 0, 0)],
+		["upper_leg_r", Vector3(76, 0, 0)],
+		["lower_leg_r", Vector3(-6, 0, 0)],
+		["upper_leg_l", Vector3(38, 0, -18)],
+		["lower_leg_l", Vector3(-118, 0, 0)],
+	],
+	"mixamo": [
+		["hips", Vector3(14, 0, 0)],
+		["spine0", Vector3(10, 0, 0)],
+		["spine1", Vector3(8, 0, 0)],
+		["chest", Vector3(4, 0, 0)],
+		["head", Vector3(-24, 0, 0)],
+		["upper_leg_r", Vector3(76, 0, 0)],
+		["lower_leg_r", Vector3(-6, 0, 0)],
+		["upper_leg_l", Vector3(38, 0, -18)],
+		["lower_leg_l", Vector3(-118, 0, 0)],
+	],
+}
 ## Deslocamento do peito na pose de deslizar (o corpo desce e inclina pra trás)
 const SLIDE_CHEST_OFFSET := Vector3(0, -0.72, 0.28)
 
 ## Só para testes de ferramenta: se definido antes de entrar na árvore, é usado no lugar do soldado padrão.
 var model_override: Node3D = null
+## Perfil do soldado (osso/animação). Normalmente SOLDIER_PROFILE; os testes podem trocar antes de entrar na árvore.
+var profile := SOLDIER_PROFILE
 var model: Node3D
 var skel: Skeleton3D
 var anim: AnimationPlayer
@@ -76,17 +123,21 @@ var _chest := -1
 var _reload_t := 0.0
 
 func _ready() -> void:
-	model = model_override if model_override != null else MODEL.instantiate()
+	var prof: Dictionary = PROFILES[profile]
+	model = model_override if model_override != null else (load(prof["model"]) as PackedScene).instantiate()
 	add_child(model)
 	model.rotation_degrees.y = 180.0 # o modelo olha para +Z; o rig olha para -Z
 	skel = model.find_children("*", "Skeleton3D", true, false)[0]
 	anim = model.find_children("*", "AnimationPlayer", true, false)[0]
-	for n in ["Idle", "Idle_Gun", "Idle_Gun_Pointing", "Run", "Run_Back", "Run_Left", "Run_Right", "Run_Shoot", "Walk", "Roll"]:
-		var a := anim.get_animation(_an(n))
-		if a:
-			a.loop_mode = Animation.LOOP_LINEAR
-	_chest = skel.find_bone("Chest")
-	if model_override == null:
+	if prof["library"]:
+		if anim.has_animation_library(MIXAMO_LIB):
+			anim.remove_animation_library(MIXAMO_LIB)
+		anim.add_animation_library(MIXAMO_LIB, _get_mixamo_library())
+	for n in LOOPED_ANIMS:
+		if anim.has_animation(_an(n)):
+			anim.get_animation(_an(n)).loop_mode = Animation.LOOP_LINEAR
+	_chest = skel.find_bone(_bone("chest"))
+	if model_override == null and prof["recolor"]:
 		_recolor() # os nomes de material são do soldado padrão
 
 	# Arma (pivot = ponto da empunhadura, -Z = cano)
@@ -132,20 +183,24 @@ func _ready() -> void:
 	# Modificadores: primeiro a pose extra (deslizar), depois o IK dos braços.
 	overlay = PoseOverlay.new()
 	overlay.rig = self
-	overlay.entries = SLIDE_POSE
+	overlay.entries = _slide_entries()
 	overlay.drop = 0.62
+	overlay.drop_bone = prof["drop_bone"]
+	overlay.feet = []
+	for f in prof["feet"]:
+		overlay.feet.append([_bone(f[0]), _bone(f[1])])
 	skel.add_child(overlay)
 	ik = TwoBoneIK3D.new()
 	skel.add_child(ik)
 	ik.setting_count = 2
-	ik.set_root_bone_name(0, "UpperArm.R")
-	ik.set_middle_bone_name(0, "LowerArm.R")
-	ik.set_end_bone_name(0, "Wrist.R")
+	ik.set_root_bone_name(0, _bone("upper_arm_r"))
+	ik.set_middle_bone_name(0, _bone("lower_arm_r"))
+	ik.set_end_bone_name(0, _bone("hand_r"))
 	ik.set_target_node(0, ik.get_path_to(r_target))
 	ik.set_pole_node(0, ik.get_path_to(r_pole))
-	ik.set_root_bone_name(1, "UpperArm.L")
-	ik.set_middle_bone_name(1, "LowerArm.L")
-	ik.set_end_bone_name(1, "Wrist.L")
+	ik.set_root_bone_name(1, _bone("upper_arm_l"))
+	ik.set_middle_bone_name(1, _bone("lower_arm_l"))
+	ik.set_end_bone_name(1, _bone("hand_l"))
 	ik.set_target_node(1, ik.get_path_to(l_target))
 	ik.set_pole_node(1, ik.get_path_to(l_pole))
 
@@ -169,7 +224,31 @@ func _recolor() -> void:
 				m.set_surface_override_material(i, nm)
 
 func _an(n: String) -> String:
-	return "CharacterArmature|" + n
+	return PROFILES[profile]["anim_prefix"] + n
+
+## Nome do osso (do perfil) para uma chave como "chest" ou "hand_r".
+func _bone(key: String) -> String:
+	return PROFILES[profile]["bones"][key]
+
+## Lista de pose de deslizar com os nomes de osso do perfil.
+func _slide_entries() -> Array:
+	var out: Array = []
+	for e in SLIDE_POSES[profile]:
+		out.append([_bone(e[0]), e[1]])
+	return out
+
+## Biblioteca de animações do soldado do Mixamo: carregada uma vez e compartilhada.
+static func _get_mixamo_library() -> AnimationLibrary:
+	if _mixamo_library != null:
+		return _mixamo_library
+	_mixamo_library = AnimationLibrary.new()
+	for game_name in MIXAMO_ANIMS:
+		var sc := (load(MIXAMO_ANIM_DIR + MIXAMO_ANIMS[game_name] + ".fbx") as PackedScene).instantiate()
+		var src := sc.find_children("*", "AnimationPlayer", true, false)[0] as AnimationPlayer
+		var a := src.get_animation(MIXAMO_CLIP).duplicate() as Animation
+		sc.free()
+		_mixamo_library.add_animation(game_name, a)
+	return _mixamo_library
 
 func set_weapon(w: String) -> void:
 	weapon = w
