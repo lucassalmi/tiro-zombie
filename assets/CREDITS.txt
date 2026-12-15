@@ -57,3 +57,41 @@ Arquivos (nome no jogo : origem):
 - zombie_hurt_3.ogg : OpenGameArt Zombies Sound Pack (artisticdude): zombie-6.wav
 - zombie_rise_1.ogg : OpenGameArt Zombie noises and moans (ianzazz): zombienoise1.ogg
 - zombie_rise_2.ogg : OpenGameArt Zombie noises and moans (ianzazz): zombienoise2.ogg
+
+Modelos da arena - todos CC0 (dominio publico), autor: Quaternius.
+Packs: Zombie Apocalypse Kit - https://quaternius.com (arquivos originais em glTF) / Stylized Nature MegaKit - https://quaternius.com/packs/stylizednaturemegakit.html
+Arquivos em assets/models/arena (nome : pack):
+- Barrel.gltf : Zombie Apocalypse Kit
+- CinderBlock.gltf : Zombie Apocalypse Kit
+- CommonTree_1.gltf : Stylized Nature MegaKit
+- CommonTree_3.gltf : Stylized Nature MegaKit
+- Container_Green.gltf : Zombie Apocalypse Kit
+- Container_Red.gltf : Zombie Apocalypse Kit
+- Couch.gltf : Zombie Apocalypse Kit
+- DeadTree_1.gltf : Stylized Nature MegaKit
+- DeadTree_3.gltf : Stylized Nature MegaKit
+- Pallet_Broken.gltf : Zombie Apocalypse Kit
+- Pebble_Round_2.gltf : Stylized Nature MegaKit
+- Pebble_Square_1.gltf : Stylized Nature MegaKit
+- Pebble_Square_3.gltf : Stylized Nature MegaKit
+- Pine_1.gltf : Stylized Nature MegaKit
+- Pine_3.gltf : Stylized Nature MegaKit
+- PlasticBarrier.gltf : Zombie Apocalypse Kit
+- RockPath_Square_Wide.gltf : Stylized Nature MegaKit
+- Rock_Medium_1.gltf : Stylized Nature MegaKit
+- Rock_Medium_2.gltf : Stylized Nature MegaKit
+- StreetLights.gltf : Zombie Apocalypse Kit
+- TownSign.gltf : Zombie Apocalypse Kit
+- TrafficBarrier_2.gltf : Zombie Apocalypse Kit
+- TrashBag_2.gltf : Zombie Apocalypse Kit
+- Vehicle_Pickup.gltf : Zombie Apocalypse Kit
+- Vehicle_Sports.gltf : Zombie Apocalypse Kit
+- Vehicle_Truck.gltf : Zombie Apocalypse Kit
+- WaterTower.gltf : Zombie Apocalypse Kit
+- Wheels_Stack.gltf : Zombie Apocalypse Kit
+- Grass_Common_Short.gltf : Stylized Nature MegaKit
+- Grass_Wispy_Short.gltf : Stylized Nature MegaKit
+- Bush_Common.gltf : Stylized Nature MegaKit
+- Fern_1.gltf : Stylized Nature MegaKit
+- Clover_1.gltf : Stylized Nature MegaKit
+Obs.: os .png e .bin ao lado dos modelos em assets/models/arena fazem parte dos mesmos packs (texturas e geometria), tambem CC0.

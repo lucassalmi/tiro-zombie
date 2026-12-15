@@ -18,12 +18,131 @@ const LIGHT_CLEARANCE := 3.0 # folga mínima entre obstáculo e o chão de cada 
 const SPAWN_OBSTACLE_MARGIN := 1.0 # zumbi não nasce a menos disso de um obstáculo
 
 ## Um obstáculo por linha. "size" é a pegada no chão: x/z para caixa; size.x é o diâmetro para cilindro.
-## "model" vazio = caixa cinza provisória do tamanho da colisão.
+## "extras" são cópias do modelo (deslocamentos) para formar um grupo (barris, pneus); a colisão cobre o grupo todo.
+## Obstáculos fixos (com colisão).
 const OBSTACLES: Array[Dictionary] = [
-	{"id": "carro", "model": "", "pos": Vector3(5, 0, -18), "rot_y": 20.0, "scale": 1.0, "height": "tall", "shape": "box", "size": Vector3(4.4, 0, 2.0)},
-	{"id": "barris", "model": "", "pos": Vector3(18, 0, 5), "rot_y": 0.0, "scale": 1.0, "height": "low", "shape": "cylinder", "size": Vector3(1.8, 0, 0)},
-	{"id": "concreto", "model": "", "pos": Vector3(-5, 0, 18), "rot_y": 0.0, "scale": 1.0, "height": "tall", "shape": "box", "size": Vector3(3.0, 0, 1.0)},
-	{"id": "pneus", "model": "", "pos": Vector3(-18, 0, -5), "rot_y": 0.0, "scale": 1.0, "height": "low", "shape": "cylinder", "size": Vector3(1.6, 0, 0)},
+	{"id": "carro", "model": "res://assets/models/arena/Vehicle_Pickup.gltf", "pos": Vector3(5, 0, -18), "rot_y": 20.0, "scale": 1.0, "height": "tall", "shape": "box", "size": Vector3(2.3, 0, 5.2), "extras": []},
+	{"id": "barris", "model": "res://assets/models/arena/Barrel.gltf", "pos": Vector3(18, 0, 5), "rot_y": 0.0, "scale": 1.0, "height": "low", "shape": "cylinder", "size": Vector3(1.8, 0, 0), "extras": [Vector3(-0.5, 0, 0.2), Vector3(0.5, 0, 0.2), Vector3(0, 0, -0.5)]},
+	{"id": "container", "model": "res://assets/models/arena/Container_Green.gltf", "pos": Vector3(-5, 0, 18), "rot_y": 0.0, "scale": 1.0, "height": "tall", "shape": "box", "size": Vector3(5.7, 0, 2.56), "extras": []},
+	{"id": "pneus", "model": "res://assets/models/arena/Wheels_Stack.gltf", "pos": Vector3(-18, 0, -5), "rot_y": 0.0, "scale": 1.0, "height": "low", "shape": "cylinder", "size": Vector3(1.6, 0, 0), "extras": [Vector3(-0.45, 0, 0), Vector3(0.45, 0, 0.1), Vector3(0, 0, -0.5)]},
+]
+
+## Barricada: peças em cima do muro (só visuais; a colisão é a dos muros).
+const BARRICADE: Array[Dictionary] = [
+	{"model": "res://assets/models/arena/TrafficBarrier_2.gltf", "pos": Vector3(-20.8, 1.4, -28.4), "rot_y": 180, "scale": 1.0},
+	{"model": "res://assets/models/arena/PlasticBarrier.gltf", "pos": Vector3(-5.1, 1.4, -28.4), "rot_y": 180, "scale": 1.0},
+	{"model": "res://assets/models/arena/TrafficBarrier_2.gltf", "pos": Vector3(8.7, 1.4, -28.4), "rot_y": 0, "scale": 1.0},
+	{"model": "res://assets/models/arena/PlasticBarrier.gltf", "pos": Vector3(22.8, 1.4, -28.4), "rot_y": 180, "scale": 1.0},
+	{"model": "res://assets/models/arena/TrafficBarrier_2.gltf", "pos": Vector3(-19.8, 1.4, 28.4), "rot_y": 0, "scale": 1.0},
+	{"model": "res://assets/models/arena/PlasticBarrier.gltf", "pos": Vector3(-5.4, 1.4, 28.4), "rot_y": 180, "scale": 1.0},
+	{"model": "res://assets/models/arena/TrafficBarrier_2.gltf", "pos": Vector3(8.7, 1.4, 28.4), "rot_y": 0, "scale": 1.0},
+	{"model": "res://assets/models/arena/PlasticBarrier.gltf", "pos": Vector3(22.5, 1.4, 28.4), "rot_y": 180, "scale": 1.0},
+	{"model": "res://assets/models/arena/TrafficBarrier_2.gltf", "pos": Vector3(-28.4, 1.4, -20.1), "rot_y": 90, "scale": 1.0},
+	{"model": "res://assets/models/arena/PlasticBarrier.gltf", "pos": Vector3(-28.4, 1.4, -5.8), "rot_y": 90, "scale": 1.0},
+	{"model": "res://assets/models/arena/TrafficBarrier_2.gltf", "pos": Vector3(-28.4, 1.4, 7.6), "rot_y": 90, "scale": 1.0},
+	{"model": "res://assets/models/arena/PlasticBarrier.gltf", "pos": Vector3(-28.4, 1.4, 21.9), "rot_y": 270, "scale": 1.0},
+	{"model": "res://assets/models/arena/TrafficBarrier_2.gltf", "pos": Vector3(28.4, 1.4, -20), "rot_y": 90, "scale": 1.0},
+	{"model": "res://assets/models/arena/PlasticBarrier.gltf", "pos": Vector3(28.4, 1.4, -6.6), "rot_y": 90, "scale": 1.0},
+	{"model": "res://assets/models/arena/TrafficBarrier_2.gltf", "pos": Vector3(28.4, 1.4, 7.7), "rot_y": 90, "scale": 1.0},
+	{"model": "res://assets/models/arena/PlasticBarrier.gltf", "pos": Vector3(28.4, 1.4, 22.6), "rot_y": 270, "scale": 1.0},
+]
+
+## Postes de luz na linha do muro. O braço aponta para dentro; "tilt_deg" inclina um pouco; "flicker" = luz que falha.
+const POSTS: Array[Dictionary] = [
+	{"model": "res://assets/models/arena/StreetLights.gltf", "pos": Vector3(-14, 0, -28.4), "rot_y": 0, "tilt_deg": 0, "flicker": true},
+	{"model": "res://assets/models/arena/StreetLights.gltf", "pos": Vector3(14, 0, -28.4), "rot_y": 0, "tilt_deg": 5, "flicker": false},
+	{"model": "res://assets/models/arena/StreetLights.gltf", "pos": Vector3(-14, 0, 28.4), "rot_y": 180, "tilt_deg": 0, "flicker": false},
+	{"model": "res://assets/models/arena/StreetLights.gltf", "pos": Vector3(14, 0, 28.4), "rot_y": 180, "tilt_deg": -4, "flicker": false},
+	{"model": "res://assets/models/arena/StreetLights.gltf", "pos": Vector3(28.4, 0, 0), "rot_y": -90, "tilt_deg": 0, "flicker": false},
+	{"model": "res://assets/models/arena/StreetLights.gltf", "pos": Vector3(-28.4, 0, 0), "rot_y": 90, "tilt_deg": 6, "flicker": false},
+]
+
+## Decoração do lado de fora do muro (sem colisão).
+const OUTSIDE: Array[Dictionary] = [
+	{"model": "res://assets/models/arena/Vehicle_Truck.gltf", "pos": Vector3(-38, 0, 12), "rot_y": 70, "scale": 1.0},
+	{"model": "res://assets/models/arena/Container_Red.gltf", "pos": Vector3(37, 0, -14), "rot_y": 10, "scale": 1.0},
+	{"model": "res://assets/models/arena/WaterTower.gltf", "pos": Vector3(-42, 0, -38), "rot_y": 0, "scale": 1.0},
+	{"model": "res://assets/models/arena/Vehicle_Sports.gltf", "pos": Vector3(14, 0, 38), "rot_y": 160, "scale": 1.0},
+	{"model": "res://assets/models/arena/Couch.gltf", "pos": Vector3(-34, 0, -20), "rot_y": 30, "scale": 1.0},
+	{"model": "res://assets/models/arena/TownSign.gltf", "pos": Vector3(0, 0, -36), "rot_y": 0, "scale": 1.0},
+	{"model": "res://assets/models/arena/DeadTree_1.gltf", "pos": Vector3(1.4, 0, -44.1), "rot_y": 104, "scale": 1.07},
+	{"model": "res://assets/models/arena/CommonTree_3.gltf", "pos": Vector3(40.7, 0, 5.7), "rot_y": 270, "scale": 1.05},
+	{"model": "res://assets/models/arena/CommonTree_3.gltf", "pos": Vector3(43.3, 0, -25.1), "rot_y": 290, "scale": 1.06},
+	{"model": "res://assets/models/arena/DeadTree_3.gltf", "pos": Vector3(33.1, 0, 48.1), "rot_y": 224, "scale": 0.89},
+	{"model": "res://assets/models/arena/CommonTree_3.gltf", "pos": Vector3(-28.2, 0, 40.1), "rot_y": 257, "scale": 1.12},
+	{"model": "res://assets/models/arena/CommonTree_3.gltf", "pos": Vector3(47.8, 0, 49.8), "rot_y": 111, "scale": 1.12},
+	{"model": "res://assets/models/arena/CommonTree_1.gltf", "pos": Vector3(-2.2, 0, 40), "rot_y": 3, "scale": 1.18},
+	{"model": "res://assets/models/arena/DeadTree_1.gltf", "pos": Vector3(-36.4, 0, 39.7), "rot_y": 130, "scale": 1.22},
+	{"model": "res://assets/models/arena/CommonTree_3.gltf", "pos": Vector3(17, 0, -48.5), "rot_y": 35, "scale": 1.22},
+	{"model": "res://assets/models/arena/Rock_Medium_2.gltf", "pos": Vector3(35.6, 0, -2.2), "rot_y": 133, "scale": 1.52},
+	{"model": "res://assets/models/arena/Pine_1.gltf", "pos": Vector3(-42.4, 0, -5.1), "rot_y": 72, "scale": 1.09},
+	{"model": "res://assets/models/arena/CommonTree_1.gltf", "pos": Vector3(-39.4, 0, -47.4), "rot_y": 229, "scale": 1.12},
+	{"model": "res://assets/models/arena/Pine_3.gltf", "pos": Vector3(46.8, 0, -0.8), "rot_y": 170, "scale": 1.07},
+	{"model": "res://assets/models/arena/Rock_Medium_2.gltf", "pos": Vector3(-8.6, 0, -35.3), "rot_y": 141, "scale": 1.21},
+	{"model": "res://assets/models/arena/Pine_1.gltf", "pos": Vector3(-36.6, 0, 31.9), "rot_y": 26, "scale": 1.01},
+	{"model": "res://assets/models/arena/Pine_1.gltf", "pos": Vector3(34.7, 0, 15.2), "rot_y": 171, "scale": 0.86},
+	{"model": "res://assets/models/arena/Rock_Medium_1.gltf", "pos": Vector3(-48.4, 0, 15.3), "rot_y": 272, "scale": 1.16},
+	{"model": "res://assets/models/arena/Pine_3.gltf", "pos": Vector3(-32.4, 0, 21.9), "rot_y": 79, "scale": 1.11},
+	{"model": "res://assets/models/arena/Rock_Medium_1.gltf", "pos": Vector3(39.8, 0, 41), "rot_y": 153, "scale": 1.11},
+	{"model": "res://assets/models/arena/CommonTree_1.gltf", "pos": Vector3(-8.9, 0, -43.8), "rot_y": 167, "scale": 0.92},
+	{"model": "res://assets/models/arena/Pine_3.gltf", "pos": Vector3(51.9, 0, 32.8), "rot_y": 174, "scale": 0.98},
+	{"model": "res://assets/models/arena/Pine_3.gltf", "pos": Vector3(30.9, 0, 32.9), "rot_y": 34, "scale": 0.85},
+	{"model": "res://assets/models/arena/Pine_3.gltf", "pos": Vector3(4.7, 0, 34.7), "rot_y": 127, "scale": 1.23},
+	{"model": "res://assets/models/arena/DeadTree_1.gltf", "pos": Vector3(-35.7, 0, 6.4), "rot_y": 223, "scale": 0.94},
+	{"model": "res://assets/models/arena/DeadTree_1.gltf", "pos": Vector3(15.2, 0, -40.9), "rot_y": 105, "scale": 1.18},
+	{"model": "res://assets/models/arena/Pine_1.gltf", "pos": Vector3(41.4, 0, 28.8), "rot_y": 85, "scale": 0.87},
+	{"model": "res://assets/models/arena/CommonTree_1.gltf", "pos": Vector3(-19.8, 0, -42.2), "rot_y": 164, "scale": 0.98},
+	{"model": "res://assets/models/arena/DeadTree_1.gltf", "pos": Vector3(-48, 0, -10), "rot_y": 352, "scale": 1.04},
+	{"model": "res://assets/models/arena/DeadTree_3.gltf", "pos": Vector3(39.4, 0, 19.4), "rot_y": 91, "scale": 1.24},
+	{"model": "res://assets/models/arena/Rock_Medium_2.gltf", "pos": Vector3(-21.6, 0, 32.9), "rot_y": 101, "scale": 1.50},
+	{"model": "res://assets/models/arena/CommonTree_3.gltf", "pos": Vector3(28, 0, 43.2), "rot_y": 325, "scale": 0.98},
+	{"model": "res://assets/models/arena/CommonTree_3.gltf", "pos": Vector3(16.8, 0, 45.2), "rot_y": 283, "scale": 1.21},
+	{"model": "res://assets/models/arena/CommonTree_3.gltf", "pos": Vector3(-28.3, 0, -50.3), "rot_y": 113, "scale": 0.96},
+	{"model": "res://assets/models/arena/DeadTree_1.gltf", "pos": Vector3(46.2, 0, 9.7), "rot_y": 312, "scale": 0.87},
+]
+
+## Props soltos baixos dentro da arena (sem colisão, no máximo 0,3 m).
+const INSIDE_DECOR: Array[Dictionary] = [
+	{"model": "res://assets/models/arena/Pebble_Round_2.gltf", "pos": Vector3(16.2, 0, 16), "rot_y": 228, "scale": 1.00},
+	{"model": "res://assets/models/arena/Pallet_Broken.gltf", "pos": Vector3(12.7, 0, -9.1), "rot_y": 237, "scale": 1.00},
+	{"model": "res://assets/models/arena/CinderBlock.gltf", "pos": Vector3(-24.4, 0, 23.9), "rot_y": 169, "scale": 1.00},
+	{"model": "res://assets/models/arena/TrashBag_2.gltf", "pos": Vector3(23.5, 0, 9), "rot_y": 310, "scale": 0.50},
+	{"model": "res://assets/models/arena/RockPath_Square_Wide.gltf", "pos": Vector3(21.4, 0, 20.3), "rot_y": 144, "scale": 1.00},
+	{"model": "res://assets/models/arena/Pebble_Square_1.gltf", "pos": Vector3(23.8, 0, 22.5), "rot_y": 202, "scale": 1.00},
+	{"model": "res://assets/models/arena/Pallet_Broken.gltf", "pos": Vector3(-11.2, 0, 18.1), "rot_y": 135, "scale": 1.00},
+	{"model": "res://assets/models/arena/CinderBlock.gltf", "pos": Vector3(-2, 0, -2.1), "rot_y": 292, "scale": 1.00},
+	{"model": "res://assets/models/arena/TrashBag_2.gltf", "pos": Vector3(19.9, 0, 8.7), "rot_y": 112, "scale": 0.50},
+	{"model": "res://assets/models/arena/RockPath_Square_Wide.gltf", "pos": Vector3(-0.8, 0, -24.7), "rot_y": 128, "scale": 1.00},
+	{"model": "res://assets/models/arena/Pebble_Round_2.gltf", "pos": Vector3(22.8, 0, 1.2), "rot_y": 286, "scale": 1.00},
+	{"model": "res://assets/models/arena/Pallet_Broken.gltf", "pos": Vector3(-6.4, 0, 11.6), "rot_y": 50, "scale": 1.00},
+	{"model": "res://assets/models/arena/CinderBlock.gltf", "pos": Vector3(12, 0, 24.9), "rot_y": 7, "scale": 1.00},
+	{"model": "res://assets/models/arena/TrashBag_2.gltf", "pos": Vector3(-14.1, 0, 17.4), "rot_y": 210, "scale": 0.50},
+	{"model": "res://assets/models/arena/RockPath_Square_Wide.gltf", "pos": Vector3(3.6, 0, 22.8), "rot_y": 137, "scale": 1.00},
+	{"model": "res://assets/models/arena/Pebble_Square_3.gltf", "pos": Vector3(23.2, 0, 0.8), "rot_y": 238, "scale": 1.00},
+	{"model": "res://assets/models/arena/Pallet_Broken.gltf", "pos": Vector3(23.3, 0, -19.8), "rot_y": 51, "scale": 1.00},
+	{"model": "res://assets/models/arena/CinderBlock.gltf", "pos": Vector3(-5.5, 0, 2.4), "rot_y": 112, "scale": 1.00},
+	{"model": "res://assets/models/arena/TrashBag_2.gltf", "pos": Vector3(11.9, 0, 8.1), "rot_y": 68, "scale": 0.50},
+	{"model": "res://assets/models/arena/RockPath_Square_Wide.gltf", "pos": Vector3(19.9, 0, -10.2), "rot_y": 103, "scale": 1.00},
+	{"model": "res://assets/models/arena/Pebble_Square_3.gltf", "pos": Vector3(23.8, 0, 6.5), "rot_y": 233, "scale": 1.00},
+	{"model": "res://assets/models/arena/Pallet_Broken.gltf", "pos": Vector3(22, 0, -7.2), "rot_y": 278, "scale": 1.00},
+	{"model": "res://assets/models/arena/CinderBlock.gltf", "pos": Vector3(13.8, 0, 18.8), "rot_y": 193, "scale": 1.00},
+	{"model": "res://assets/models/arena/TrashBag_2.gltf", "pos": Vector3(11.1, 0, -23.5), "rot_y": 113, "scale": 0.50},
+	{"model": "res://assets/models/arena/RockPath_Square_Wide.gltf", "pos": Vector3(-17.8, 0, -23.6), "rot_y": 42, "scale": 1.00},
+	{"model": "res://assets/models/arena/Pebble_Square_1.gltf", "pos": Vector3(8.4, 0, 10.2), "rot_y": 303, "scale": 1.00},
+	{"model": "res://assets/models/arena/Pallet_Broken.gltf", "pos": Vector3(-21.8, 0, -9.9), "rot_y": 192, "scale": 1.00},
+	{"model": "res://assets/models/arena/CinderBlock.gltf", "pos": Vector3(5, 0, -12.6), "rot_y": 38, "scale": 1.00},
+	{"model": "res://assets/models/arena/TrashBag_2.gltf", "pos": Vector3(-8.7, 0, -19.6), "rot_y": 301, "scale": 0.50},
+	{"model": "res://assets/models/arena/RockPath_Square_Wide.gltf", "pos": Vector3(-21.3, 0, -11.9), "rot_y": 109, "scale": 1.00},
+	{"model": "res://assets/models/arena/Pebble_Round_2.gltf", "pos": Vector3(-19.1, 0, -1.3), "rot_y": 44, "scale": 1.00},
+	{"model": "res://assets/models/arena/Pallet_Broken.gltf", "pos": Vector3(0.9, 0, 16.4), "rot_y": 246, "scale": 1.00},
+	{"model": "res://assets/models/arena/CinderBlock.gltf", "pos": Vector3(-2.2, 0, 4.3), "rot_y": 30, "scale": 1.00},
+	{"model": "res://assets/models/arena/TrashBag_2.gltf", "pos": Vector3(14, 0, -20.6), "rot_y": 178, "scale": 0.50},
+	{"model": "res://assets/models/arena/RockPath_Square_Wide.gltf", "pos": Vector3(-9.4, 0, 12.7), "rot_y": 81, "scale": 1.00},
+	{"model": "res://assets/models/arena/Pebble_Round_2.gltf", "pos": Vector3(-8.7, 0, 0.3), "rot_y": 116, "scale": 1.00},
+	{"model": "res://assets/models/arena/Pallet_Broken.gltf", "pos": Vector3(19.9, 0, 7.9), "rot_y": 178, "scale": 1.00},
+	{"model": "res://assets/models/arena/CinderBlock.gltf", "pos": Vector3(-9.3, 0, -15.2), "rot_y": 167, "scale": 1.00},
+	{"model": "res://assets/models/arena/TrashBag_2.gltf", "pos": Vector3(18.3, 0, 21), "rot_y": 273, "scale": 0.50},
+	{"model": "res://assets/models/arena/RockPath_Square_Wide.gltf", "pos": Vector3(-2.9, 0, 3.3), "rot_y": 265, "scale": 1.00},
 ]
 
 static func collision_height(o: Dictionary) -> float:

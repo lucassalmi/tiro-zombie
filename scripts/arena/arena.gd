@@ -12,6 +12,7 @@ const WALL_COLLISION_EXTRA_HEIGHT := 2.0 # a colisão é mais alta que o muro (s
 var ground: ArenaGround
 var lighting: ArenaLighting
 var navigation: ArenaNavigation
+var decor: Node3D
 
 func build() -> void:
 	ground = ArenaGround.new()
@@ -20,6 +21,7 @@ func build() -> void:
 	ground.build()
 	_build_walls()
 	_build_obstacles()
+	_build_decor()
 	navigation = ArenaNavigation.new()
 	navigation.name = "Navigation"
 	add_child(navigation)
@@ -106,7 +108,39 @@ func _build_obstacles() -> void:
 			bm.size = box.size
 			mesh.mesh = bm
 		cs.position.y = h / 2.0
-		mesh.position.y = h / 2.0
-		mesh.material_override = mat
 		body.add_child(cs)
-		body.add_child(mesh)
+		if o["model"] == "":
+			mesh.position.y = h / 2.0
+			mesh.material_override = mat
+			body.add_child(mesh)
+		else:
+			mesh.free()
+			var scale: float = o["scale"]
+			_add_model(body, o["model"], Vector3.ZERO, 0.0, scale)
+			for off in o["extras"]:
+				_add_model(body, o["model"], off, 0.0, scale)
+
+const POST_LIGHT_COLOR := Color(1.0, 0.7, 0.35)
+
+## Decoração sem colisão: barricada, postes, lado de fora e props soltos.
+func _build_decor() -> void:
+	decor = Node3D.new()
+	decor.name = "Decor"
+	add_child(decor)
+	for row in ArenaLayout.BARRICADE:
+		_add_model(decor, row["model"], row["pos"], row["rot_y"], row["scale"])
+	for row in ArenaLayout.POSTS:
+		var m := _add_model(decor, row["model"], row["pos"], row["rot_y"], 1.0)
+		m.basis = Basis(Vector3.UP, deg_to_rad(row["rot_y"])) * Basis(Vector3.RIGHT, deg_to_rad(row["tilt_deg"]))
+	for row in ArenaLayout.OUTSIDE:
+		_add_model(decor, row["model"], row["pos"], row["rot_y"], row["scale"])
+	for row in ArenaLayout.INSIDE_DECOR:
+		_add_model(decor, row["model"], row["pos"], row["rot_y"], row["scale"])
+
+func _add_model(parent: Node, path: String, pos: Vector3, rot_y: float, scale: float) -> Node3D:
+	var inst := (load(path) as PackedScene).instantiate() as Node3D
+	inst.position = pos
+	inst.rotation_degrees.y = rot_y
+	inst.scale = Vector3.ONE * scale
+	parent.add_child(inst)
+	return inst
