@@ -3,7 +3,7 @@ extends Node3D
 ## Traço de fogo de um tiro: cabeça brilhante que viaja, rastro que some e uma luz que acompanha.
 ## É só visual: o acerto do tiro continua instantâneo (ver Player._shoot).
 
-## Estilo copiado do vídeo de cinema: risco fino e comprido, levemente ondulado, creme com ponta pêssego.
+## Estilo copiado do vídeo de cinema: risco reto, fino e comprido, creme com ponta pêssego (sem ondulação, escolha do usuário).
 const STYLES := {
 	"rifle": {"speed": 220.0, "bolt_len": 3.5, "bolt_width": 0.035, "trail_width": 0.015, "glow": 1.0},
 	"pistol": {"speed": 200.0, "bolt_len": 3.0, "bolt_width": 0.05, "trail_width": 0.022, "glow": 1.2},
@@ -14,10 +14,7 @@ const HEAD_CORE := Color(5.5, 5.3, 4.6) # creme
 const HEAD_EDGE := Color(3.2, 2.2, 1.0) # pêssego
 const TRAIL_COLOR := Color(1.3, 0.75, 0.38) # laranja apagado
 const LIGHT_COLOR := Color(1.0, 0.78, 0.55)
-const WAVE_AMPLITUDE := 0.06 # quanto o traço ondula de lado, no máximo (m)
-const WAVE_FREQ := 2.7 # rad por metro: cerca de 1 a 2 curvas no comprimento do traço
-const WAVE_RAMP := 1.0 # a ondulação cresce em tantos metros atrás da ponta da frente (a ponta fica presa na linha do tiro)
-const RIBBON_SEGMENTS := 24 # divisões ao longo da fita (a curva precisa de vértices)
+const RIBBON_SEGMENTS := 24 # divisões ao longo da fita (o afinamento das pontas precisa de vértices)
 const TIP_WIDTH := 0.3 # largura relativa da ponta da frente (afina)
 
 const SHADER := """
@@ -27,25 +24,12 @@ uniform vec3 core_color = vec3(5.5, 5.3, 4.6);
 uniform vec3 edge_color = vec3(3.2, 2.2, 1.0);
 uniform float alpha = 1.0;
 uniform float taper = 1.0; // 1 = cabeça (afina nas duas pontas), 0 = rastro
-uniform float wave_seed = 0.0;
-uniform float wave_amp = 0.06;
-uniform float wave_freq = 2.7;
-uniform float wave_ramp = 1.0;
 uniform float tip_width = 0.3;
-uniform float d0 = 0.0;       // distância do começo da fita até o cano
-uniform float seg_len = 1.0;  // comprimento da fita
-uniform float head_d = 1.0;   // distância da ponta da frente até o cano
-uniform float width_m = 0.03; // largura da fita em metros
 void vertex() {
-	float along_v = 1.0 - UV.y;
-	float d = d0 + along_v * seg_len;
-	float weight = smoothstep(0.0, 1.0, clamp((head_d - d) / wave_ramp, 0.0, 1.0));
-	float off = sin(d * wave_freq + wave_seed) * wave_amp * weight;
-	float w = 1.0;
 	if (taper > 0.5) {
-		w = smoothstep(0.0, 0.5, along_v) * mix(1.0, tip_width, smoothstep(0.8, 1.0, along_v));
+		float along_v = 1.0 - UV.y;
+		VERTEX.x *= smoothstep(0.0, 0.5, along_v) * mix(1.0, tip_width, smoothstep(0.8, 1.0, along_v));
 	}
-	VERTEX.x = VERTEX.x * w + off / max(width_m, 0.0001);
 }
 void fragment() {
 	float across = abs(UV.x - 0.5) * 2.0;
@@ -58,7 +42,6 @@ void fragment() {
 """
 
 var style := "rifle"
-var wave_seed := 0.0 # muda a cada tiro: cada traço tem a sua curva
 
 var _from := Vector3.ZERO
 var _dir := Vector3.FORWARD
@@ -85,11 +68,7 @@ func _ready() -> void:
 	_trail_mat.set_shader_parameter("core_color", Vector3(TRAIL_COLOR.r, TRAIL_COLOR.g, TRAIL_COLOR.b))
 	_trail_mat.set_shader_parameter("edge_color", Vector3(TRAIL_COLOR.r, TRAIL_COLOR.g, TRAIL_COLOR.b) * 0.6)
 	_trail_mat.set_shader_parameter("taper", 0.0)
-	for m in [_head_mat, _trail_mat]:
-		m.set_shader_parameter("wave_amp", WAVE_AMPLITUDE)
-		m.set_shader_parameter("wave_freq", WAVE_FREQ)
-		m.set_shader_parameter("wave_ramp", WAVE_RAMP)
-		m.set_shader_parameter("tip_width", TIP_WIDTH)
+	_head_mat.set_shader_parameter("tip_width", TIP_WIDTH)
 	_head_mi = _make_ribbon(_head_mat)
 	_trail_mi = _make_ribbon(_trail_mat)
 	_light = OmniLight3D.new()
@@ -133,9 +112,6 @@ func launch(from: Vector3, to: Vector3, p_style: String, use_light: bool, on_arr
 	_head_mat.set_shader_parameter("core_color", Vector3(HEAD_CORE.r, HEAD_CORE.g, HEAD_CORE.b) * glow)
 	_head_mat.set_shader_parameter("edge_color", Vector3(HEAD_EDGE.r, HEAD_EDGE.g, HEAD_EDGE.b) * glow)
 	_trail_mat.set_shader_parameter("alpha", 0.8)
-	wave_seed = randf() * TAU
-	_head_mat.set_shader_parameter("wave_seed", wave_seed)
-	_trail_mat.set_shader_parameter("wave_seed", wave_seed)
 	_update_visual()
 
 func _process(delta: float) -> void:
@@ -167,16 +143,12 @@ func _update_visual() -> void:
 	var up := Vector3.UP if absf(_dir.y) < 0.99 else Vector3.RIGHT
 	var basis := Basis.looking_at(_dir, up)
 	var tail := tail_distance()
-	_place(_head_mi, _head_mat, basis, tail, _head, st["bolt_width"])
-	_place(_trail_mi, _trail_mat, basis, 0.0, _head, st["trail_width"])
+	_place(_head_mi, basis, tail, _head, st["bolt_width"])
+	_place(_trail_mi, basis, 0.0, _head, st["trail_width"])
 	_light.global_position = _from + _dir * _head
 
-func _place(mi: MeshInstance3D, mat: ShaderMaterial, basis: Basis, d0: float, d1: float, width: float) -> void:
+func _place(mi: MeshInstance3D, basis: Basis, d0: float, d1: float, width: float) -> void:
 	var length := maxf(d1 - d0, 0.001)
-	mat.set_shader_parameter("d0", d0)
-	mat.set_shader_parameter("seg_len", length)
-	mat.set_shader_parameter("head_d", _head)
-	mat.set_shader_parameter("width_m", width)
 	mi.global_transform = Transform3D(basis.scaled_local(Vector3(width, 1.0, length)), _from + _dir * (d0 + length * 0.5))
 
 func is_active() -> bool:

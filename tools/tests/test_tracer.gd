@@ -55,23 +55,13 @@ func _initialize() -> void:
 	t.launch(Vector3.ZERO, Vector3(0, 0, -10), "rifle", true)
 	check(t.has_light(), "use_light verdadeiro: com luz")
 
-	# estilo do vídeo: risco fino, comprido, ondulado, creme-pêssego
+	# estilo do vídeo: risco reto, fino, comprido, creme-pêssego
 	var rs: Dictionary = Tracer.STYLES["rifle"]
 	var ps: Dictionary = Tracer.STYLES["pistol"]
 	check(float(rs["bolt_len"]) / float(rs["bolt_width"]) >= 60.0, "M4: traço bem mais comprido que largo")
 	check(float(ps["bolt_len"]) / float(ps["bolt_width"]) >= 40.0, "pistola: traço bem mais comprido que largo")
 	check(float(ps["bolt_width"]) > float(rs["bolt_width"]), "pistola mais grossa que a M4")
-	check(Tracer.WAVE_AMPLITUDE <= 0.1, "ondulação pequena (%.3f m)" % Tracer.WAVE_AMPLITUDE)
 	check(Tracer.HEAD_EDGE.g >= 0.6 * Tracer.HEAD_EDGE.r, "borda pêssego, não vermelho fogo")
-	t.launch(Vector3.ZERO, Vector3(0, 0, -10), "rifle", false)
-	var seed_a := t.wave_seed
-	t.launch(Vector3.ZERO, Vector3(0, 0, -10), "rifle", false)
-	check(t.wave_seed != seed_a, "cada tiro sorteia uma curva diferente")
-	var seeds := {}
-	for i in 20:
-		t.launch(Vector3.ZERO, Vector3(0, 0, -10), "rifle", false)
-		seeds[t.wave_seed] = true
-	check(seeds.size() >= 15, "rajada de 20 tiros dá curvas variadas (%d)" % seeds.size())
 
 	t.queue_free()
 	other.queue_free()
