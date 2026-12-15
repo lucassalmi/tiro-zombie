@@ -124,17 +124,60 @@ func _initialize() -> void:
 	# --- fim natural ---
 	ms.intro_done = false
 	main = await _new_main()
+	var counts := {}
+	main.sfx.played.connect(func(n: String, _pos: bool): counts[n] = int(counts.get(n, 0)) + 1)
 	main.start_intro()
+	var nat_intro: Intro = main._intro
 	Engine.time_scale = 10.0
 	var t0 := Time.get_ticks_msec()
 	while main.in_intro and Time.get_ticks_msec() - t0 < 5000:
 		await process_frame
 	Engine.time_scale = 1.0
 	check(main.in_intro == false, "abertura termina sozinha")
+	check(counts.get("radio_click", 0) == 3, "3 cliques de rádio, um por bloco (tocou %d)" % counts.get("radio_click", 0))
+	check(counts.get("radio_squelch", 0) == 3, "3 squelch, um por bloco (tocou %d)" % counts.get("radio_squelch", 0))
+	check(counts.get("radio_crackle", 0) >= 3, "pelo menos 3 estalos (tocou %d)" % counts.get("radio_crackle", 0))
+	check(not is_instance_valid(nat_intro) or not nat_intro._hiss.playing, "chiado parado no fim da abertura")
 	check(ms.intro_done == true, "intro_done verdadeiro no fim natural")
 	check(main.hud.visible == true, "HUD volta no fim natural")
 	await create_timer(2.0).timeout
 	check(main.alive_count() >= 1, "primeiro zumbi nasce depois da abertura (vivos: %d)" % main.alive_count())
+	main.queue_free()
+	await process_frame
+
+	# --- transmissão: dentro do bloco e no silêncio entre blocos ---
+	ms.intro_done = false
+	main = await _new_main()
+	var rc := {}
+	main.sfx.played.connect(func(n: String, _pos: bool): rc[n] = int(rc.get(n, 0)) + 1)
+	main.start_intro()
+	var ri: Intro = main._intro
+	ri.t = 3.0
+	check(ri.is_transmitting() == true, "t=3,0 está transmitindo")
+	ri.t = 6.8
+	check(ri.is_transmitting() == false, "t=6,8 é silêncio depois do kssh do bloco 1")
+	ri.t = 3.0
+	await _frames(4)
+	var sq0: int = rc.get("radio_squelch", 0)
+	check(ri._hiss.playing == true, "chiado tocando durante a transmissão")
+	ri.skip()
+	check(rc.get("radio_squelch", 0) == sq0 + 1, "pular no meio da transmissão toca 1 squelch")
+	check(ri._hiss.playing == false, "pular para o chiado")
+	main.queue_free()
+	await process_frame
+
+	ms.intro_done = false
+	main = await _new_main()
+	var rc2 := {}
+	main.sfx.played.connect(func(n: String, _pos: bool): rc2[n] = int(rc2.get(n, 0)) + 1)
+	main.start_intro()
+	var ri2: Intro = main._intro
+	ri2.t = 6.8
+	await _frames(4)
+	var sq1: int = rc2.get("radio_squelch", 0)
+	ri2.skip()
+	check(rc2.get("radio_squelch", 0) == sq1, "pular no silêncio entre blocos não toca squelch")
+	check(ri2._hiss.playing == false, "chiado parado no silêncio")
 	main.queue_free()
 	await process_frame
 

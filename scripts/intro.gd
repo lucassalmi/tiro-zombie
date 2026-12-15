@@ -33,6 +33,20 @@ const SKIP_BAR_OUT := 0.3 # faixas saem em 0,3 s no pulo
 const TEXT_FADE := 0.6
 const HINT_AT := 1.5
 
+# Rádio: a fala é uma transmissão (clique, chiado, estalos, squelch) e tem selo na tela
+const SEAL_TEXT := "TRANSMISSÃO — CANAL 7" # a bolinha vermelha na frente é desenhada
+const SEAL_SIZE := 14
+const SEAL_RED := Color("#D33A2F")
+const CLICK_DB := -6.0
+const HISS_DB := -18.0
+const CRACKLE_DB := -10.0
+const SQUELCH_DB := -8.0
+const HISS_DELAY := 0.1 # o chiado começa um pouco depois do clique
+const HISS_FADE := 0.15
+const CRACKLE_MIN := 0.6
+const CRACKLE_MAX := 1.6
+const GLITCH_TIME := 0.08
+
 # Caminho da câmera (a arena tem 56 x 56 m)
 const CAM_A := Vector3(-22, 26, 24)
 const CAM_B := Vector3(4, 24, 24)
@@ -55,6 +69,11 @@ var _bars_at_skip := 1.0
 var _overlay: Overlay
 var _font: Font
 var _paras: Dictionary = {} # "bloco:linha:largura" -> TextParagraph
+var _hiss: AudioStreamPlayer
+var _hiss_k := 0.0 # volume do chiado (0 a 1, sobe em HISS_FADE)
+var _glitch := 0.0 # tempo que ainda falta do tremido do texto
+var _prev_t := 0.0
+var _next_crackle := 0.0
 
 func _ready() -> void:
 	_font = ThemeDB.fallback_font
@@ -70,6 +89,15 @@ func _ready() -> void:
 	_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(_overlay)
+	_hiss = AudioStreamPlayer.new()
+	_hiss.bus = "Master"
+	var hs: AudioStream = main.sfx.pick("radio_hiss") if main and main.sfx else null
+	if hs:
+		hs = hs.duplicate()
+		if hs is AudioStreamOggVorbis:
+			hs.loop = true
+		_hiss.stream = hs
+	add_child(_hiss)
 	_apply_cam()
 
 func _process(delta: float) -> void:
@@ -81,11 +109,65 @@ func _process(delta: float) -> void:
 			_overlay.queue_redraw()
 		return
 	t += delta
+	_glitch = maxf(0.0, _glitch - delta)
+	_radio_events(_prev_t, minf(t, DURATION))
+	_prev_t = minf(t, DURATION)
+	_update_hiss(delta)
 	if t >= DURATION:
 		_finish()
 		return
 	_apply_cam()
 	_overlay.queue_redraw()
+
+# ---------------- rádio ----------------
+
+## Verdadeiro entre o clique e o squelch de um bloco.
+func is_transmitting() -> bool:
+	if _done:
+		return false
+	for blk in BLOCKS:
+		if t >= float(blk["start"]) and t < float(blk["end"]) - TEXT_FADE:
+			return true
+	return false
+
+func _radio_events(from: float, to: float) -> void:
+	if not main or not main.sfx or to <= from:
+		return
+	for blk in BLOCKS:
+		var s: float = blk["start"]
+		var e: float = float(blk["end"]) - TEXT_FADE
+		if from < s and to >= s:
+			main.sfx.play("radio_click", CLICK_DB, 0.04)
+			_next_crackle = s + randf_range(CRACKLE_MIN, CRACKLE_MAX)
+		if from < e and to >= e:
+			main.sfx.play("radio_squelch", SQUELCH_DB, 0.04)
+			_hiss_k = 0.0 # o chiado corta seco
+	# estalos enquanto transmite
+	if is_transmitting() and to >= _next_crackle:
+		main.sfx.play("radio_crackle", CRACKLE_DB, 0.1)
+		_glitch = GLITCH_TIME
+		_next_crackle = to + randf_range(CRACKLE_MIN, CRACKLE_MAX)
+
+func _hiss_wanted() -> bool:
+	for blk in BLOCKS:
+		if t >= float(blk["start"]) + HISS_DELAY and t < float(blk["end"]) - TEXT_FADE:
+			return not _done
+	return false
+
+func _update_hiss(delta: float) -> void:
+	if _hiss.stream == null:
+		return
+	if _hiss_wanted():
+		_hiss_k = minf(1.0, _hiss_k + delta / HISS_FADE)
+	else:
+		_hiss_k = 0.0
+	if _hiss_k <= 0.0:
+		if _hiss.playing:
+			_hiss.stop()
+		return
+	_hiss.volume_db = HISS_DB + linear_to_db(_hiss_k)
+	if not _hiss.playing:
+		_hiss.play()
 
 func _input(event: InputEvent) -> void:
 	if _done:
@@ -105,10 +187,15 @@ func skip() -> void:
 		return
 	_skipped = true
 	_bars_at_skip = _bars_k()
+	if is_transmitting() and main and main.sfx:
+		main.sfx.play("radio_squelch", SQUELCH_DB, 0.04)
 	_finish()
 
 func _finish() -> void:
 	_done = true
+	_hiss_k = 0.0
+	if _hiss.playing:
+		_hiss.stop()
 	finished.emit() # o main põe a câmera na posição normal
 	if not _skipped:
 		queue_free() # fim natural: as faixas já saíram
@@ -198,6 +285,11 @@ func _paint_text(c: Control, vs: Vector2) -> void:
 		var gap := 10.0
 		total_h += gap * (lines.size() - 1)
 		var y := vs.y - vs.y * BAR_FRAC - 30.0 - total_h
+		var gx := randf_range(-2.0, 2.0) if _glitch > 0.0 else 0.0
+		if _glitch > 0.0:
+			alpha *= 0.6
+		if is_transmitting():
+			_paint_seal(c, vs, blk, y - SEAL_SIZE - 8.0)
 		var line_t := local # tempo de digitação da linha atual
 		for li in lines.size():
 			var p: TextParagraph = paras[li]
@@ -213,7 +305,26 @@ func _paint_text(c: Control, vs: Vector2) -> void:
 					var s := String(lines[li]).substr(rng.x, mini(shown, rng.y) - rng.x)
 					if s != "":
 						# a posição vem da linha inteira, então o texto não anda enquanto aparece
-						var x := (vs.x - ls.x) * 0.5
+						var x := (vs.x - ls.x) * 0.5 + gx
 						_shadowed(c, Vector2(x, base), s, TEXT_SIZE, col)
 				ly += ls.y
 			y += p.get_size().y + gap
+
+## Selo "● TRANSMISSÃO — CANAL 7" e as barrinhas de sinal, acima do texto.
+func _paint_seal(c: Control, vs: Vector2, blk: Dictionary, y: float) -> void:
+	var s: float = blk["start"]
+	var e: float = float(blk["end"]) - TEXT_FADE
+	var a := clampf(minf((t - s) / 0.15, (e - t) / 0.15), 0.0, 1.0)
+	if a <= 0.0:
+		return
+	var x0 := vs.x * 0.1
+	var x1 := vs.x * 0.9
+	if int(t * 4.0) % 2 == 0: # 2 piscadas por segundo
+		c.draw_circle(Vector2(x0 + 5.0, y - SEAL_SIZE * 0.3), 5.0, Color(SEAL_RED.r, SEAL_RED.g, SEAL_RED.b, a))
+	_shadowed(c, Vector2(x0 + 18.0, y), SEAL_TEXT, SEAL_SIZE, Color(CREAM.r, CREAM.g, CREAM.b, a))
+	# 5 barrinhas de sinal, alturas novas a cada ~0,12 s
+	var step := int(t / 0.12)
+	for i in 5:
+		var h := 3.0 + 11.0 * fposmod(absf(sin(float(step * 5 + i) * 12.9898) * 43758.5453), 1.0)
+		var bx := x1 - (5 - i) * 7.0
+		c.draw_rect(Rect2(bx, y - h, 4.0, h), Color(CREAM.r, CREAM.g, CREAM.b, a * 0.9))
