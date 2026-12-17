@@ -924,8 +924,8 @@ Medidas exatas, cores de "passar o mouse", nomes das funções internas e se os 
 - **mais decisões dele (17/12, quando mandou os arquivos):**
   - **o atirador desce do helicóptero** quando ele pousa e fica de pé ao lado, com a porta livre, atirando nos infectados da tela. Na cena final, o soldado sobe enquanto o atirador ainda atira; o soldado se senta, o atirador sobe e os dois vão embora
   - **a fumaça do pouso é azul**
-  - **o helicóptero fica azul-noturno onde era branco, com as hélices pretas**
-  - **a subida e a decolagem são feitas pelo código** ("siga a premissa procedural"). A animação de subir do Mixamo veio sem "In Place", e o código acerta ela no helicóptero; o atirador sobe do mesmo jeito. Não existe animação do helicóptero subindo: o voo é todo do código
+  - **o helicóptero fica azul-noturno onde era branco, com as hélices pretas** (depois, ainda em 17/12, mudou para camuflado preto: `uh1y_preto.glb`)
+  - **a subida e a decolagem são feitas pelo código** ("siga a premissa procedural"). A animação de subir do Mixamo veio sem "In Place", e o código acerta ela no helicóptero; o atirador sobe do mesmo jeito. *(Mudou em 17/12: a "Climbing" não serviu, e a subida e o sentar foram montados no Blender; o Lucas aprovou a prévia. Veja "O atirador", em "Como fica por dentro".)* Não existe animação do helicóptero subindo: o voo é todo do código
   - **no resgate, a corrida do Shift fica mais lenta**, "pra evitar dele ficar chegando rápido"
   - o som novo da granada HE (o do robinhood76) entra no plano 3, não aqui
   - **menu principal:** vai ter, mas "lá pra frente"; primeiro termina a campanha
@@ -997,9 +997,9 @@ Medidas exatas, cores de "passar o mouse", nomes das funções internas e se os 
 - **as tomadas** *(tempos aproximados, decisão do Opus)*:
   1. **Subir** (uns 5 s): a câmera desce perto do helicóptero, de lado. O soldado vai até a porta e sobe "como uma pessoa faz", enquanto o atirador, de pé ao lado, continua atirando na horda que vem (pedido do Lucas).
      - antes de pôr as mãos no helicóptero, ele pendura a arma principal nas costas, pela alça *(decisão do Opus: é o que um soldado de verdade faz, e a subida usa as duas mãos)*
-  2. **Sentar e o atirador subir** (uns 4 s): lá dentro, o soldado se senta no banco. O atirador dá a última rajada, pendura a M4 pela alça, sobe do mesmo jeito e se senta na porta, com as pernas para fora *(decisão do Opus: é assim que o atirador de porta voa de verdade)*.
-  3. **A decolagem** (uns 5 s): o helicóptero sobe inclinando para a frente, com o atirador, sentado na porta, ainda atirando para baixo. A câmera acompanha de baixo.
-  4. **Voando reto** (uns 3 s): ele se afasta voando reto, o atirador para e o som some aos poucos.
+  2. **Sentar e o atirador subir** (uns 4 s): lá dentro, o soldado se senta no banco. O atirador dá a última rajada, pendura a M4 pela alça, sobe do mesmo jeito e se senta na porta, com as pernas para fora *(decisão do Opus: é assim que o atirador de porta voa de verdade)*. **Sentado na porta, ele tira a M4 das costas e volta a atirar enquanto o helicóptero ainda está no chão** (pedido do Lucas, 17/12).
+  3. **A decolagem** (uns 5 s): o helicóptero sobe inclinando para a frente. **Quando ele começa a subir, o atirador para de atirar e só segura a M4**, com o cano para baixo (pedido do Lucas, 17/12: "se caso helicóptero no chão, deixa ele atirando, aí quando ir subindo, segura a M4"). A câmera acompanha de baixo.
+  4. **Voando reto** (uns 3 s): ele se afasta voando reto, com o atirador segurando a M4, e o som some aos poucos.
   5. **O bombardeio** (uns 10 s): corta para a arena vista bem de cima, inteira, cheia de infectados e de cópias dos dois bosses andando.
      - os caças passam por cima em 3 passadas, 2 caças em cada, e cada passada solta uma fileira de bombas que explodem pela arena
      - as explosões matam todo mundo, com as mortes de sempre (a metade rastejando e os bosses caindo)
@@ -1035,9 +1035,10 @@ Medidas exatas, cores de "passar o mouse", nomes das funções internas e se os 
    - o voo de chegada e o de saída são feitos pelo código, numa curva: não tem animação (o Lucas pediu procedural). Na decolagem ele sobe devagar uns 3 m, abaixa o nariz, ganha velocidade para a frente e sobe em curva, balançando de leve
    - poeira e empurrão no pouso
    - vira obstáculo quando pousa
-5. **O atirador:** o soldado com a M4. Na chegada e na decolagem fica preso à porta; pousado, fica de pé no chão ao lado dela. Ele mira só no que a câmera mostra.
-   - **subir:** a animação "Climbing" que o Lucas baixou é uma subida de escada (em 3 s sobe 1 m em dois passos, com as mãos no alto) e veio sem "In Place". O Opus usa só o começo: um pé no esqui, as mãos no batente da porta e o outro pé no piso da cabine, a 0,9 m. O código acerta a altura dos passos com o helicóptero medido e usa o próprio deslocamento da animação (sobe 1 m e anda uns 0,45 m para a frente) para mover o soldado, então os pés não escorregam
-   - **sentar:** não tem animação. O Opus faz no Blender, do mesmo jeito das animações do Rei, e emenda depois da subida. Lá dentro o teto fica a 2,5 m, e o soldado de 1,8 m não cabe em pé: ele entra abaixado e senta
+   - **o piloto** (pedido do Lucas, 17/12: "pode ser só uma foto mesmo estática do player"): o mesmo modelo do soldado, parado numa pose de sentado no banco do piloto, com as mãos nos comandos. É só uma pose, sem animação, feita no Blender como as outras. Ele senta no banco da direita, do lado da porta, porque é ali que o piloto senta de verdade *(decisão do Opus)*. Fica no helicóptero o tempo todo: na chegada, no pouso, na decolagem e na prévia da cena final
+5. **O atirador:** o soldado com a M4. Na chegada e na decolagem fica preso à porta; pousado, fica de pé no chão ao lado dela. Ele mira só no que a câmera mostra. Atira enquanto o helicóptero está no chão (de pé ao lado ou já sentado na porta); quando o helicóptero sobe, para e só segura a M4.
+   - **subir:** a animação "Climbing" que o Lucas baixou é uma subida de escada e não serviu: a porta é larga e o piso fica na altura do quadril. O Opus montou a subida osso por osso no Blender, nas medidas do helicóptero, e o jogo toca como animação (.res), igual às do Rei. Pé esquerdo no esqui, mão direita no batente da frente, mão esquerda no piso; o joelho direito sobe pela frente, um pouco aberto (reto para a frente ele bateria na borda do piso), com o pé logo embaixo dele; o pé passa por cima da borda e pisa lá dentro; o corpo sobe por cima desse pé, e só então a perna esquerda sai do esqui e entra. Ajuste do Lucas (17/12): o joelho tem que se mexer como o de uma pessoa normal
+   - **sentar:** também montado no Blender, emendado depois da subida. Lá dentro a altura livre é de 1,49 m (o teto fica a 2,39 m do chão), e o soldado de 1,8 m não cabe em pé. Ele anda curvado, com os joelhos meio dobrados e a mão direita apoiada no teto, em passos curtos; vira de costas para o banco, apoia a mão esquerda no assento e senta. Ajuste do Lucas (17/12): nada de ir agachado, tem que parecer alguém entrando num helicóptero militar de verdade
    - **descer (o atirador):** a subida ao contrário
    - o atirador sobe e desce do mesmo jeito do soldado
    - **antes do plano 9, o Opus mostra a prévia da subida e do sentar** para o Lucas aprovar, como foi com o Rei
@@ -1053,7 +1054,7 @@ Os originais ficam em `C:\Zombie\downloads\resgate-helicoptero\`. O que o Opus j
 |---|---|---|
 | **helicóptero** | UH-1Y Venom (Sketchfab, 42manako) | pintado de azul-noturno onde era branco e com as hélices pretas (pedido do Lucas), com as hélices separadas do corpo: `saidas\resgate\helicoptero\uh1y_azul.glb`, com os nós `Corpo`, `HeliceGrande` (gira no eixo Y) e `HelicePequena` (gira no eixo X). Em metros, com o chão no zero e a origem embaixo do mastro da hélice |
 | **som do helicóptero** | lorenzosu, "helicopterraw 30sec" | o Opus trata quando escrever o plano 9 (para repetir sem emenda) |
-| **animação de subir** | `Climbing.fbx` do Mixamo, no esqueleto do soldado (confere com o `idle.fbx`) | veio sem "In Place": o código acerta (veja "O atirador", em "Como fica por dentro") |
+| **animação de subir** | `Climbing.fbx` do Mixamo, no esqueleto do soldado (confere com o `idle.fbx`) | não serviu (é subida de escada). A subida e o sentar foram montados no Blender e aprovados pelo Lucas em 17/12: `saidas\resgate\subida\` (`soldado.json`, `atirador.json`, vídeos em `fotos\`) |
 | **caça** | F-35A Lightning II (Sketchfab, shangus930) | pesado demais (190 mil triângulos e uns 100 MB de textura): o Opus diminui, porque ele passa rápido e é visto de cima |
 | **som do caça** | tetenoise, "flying military jets" (55 s) | o Opus corta 2 ou 3 passadas |
 | **som das bombas** | samsterbirdies, "astronomical explosion" (12 s) | pronto em `saidas\sons\bombas\`: `bomba_1` e `bomba_2` (3 s, uma mais grave) para as fileiras e `bomba_final` (quase o som inteiro, mais grave) para a última bomba, a da câmera lenta |
@@ -1066,7 +1067,8 @@ Os originais ficam em `C:\Zombie\downloads\resgate-helicoptero\`. O que o Opus j
 - *(decisão do Opus)* fica no tamanho de verdade, mesmo sendo maior que os 11 m pedidos antes: menor, a porta ficaria baixa demais para o soldado. Para caber, o centro dele fica perto de 20 m do meio da arena em cada eixo, com a porta virada para o meio; os pontos exatos são medidos no plano 9
 
 ### Paradas para o Lucas
-- **Antes do plano 9:** os arquivos chegaram em 17/12, e o Opus já conferiu tudo e mediu o helicóptero. As bombas já estão tratadas. Falta a prévia da subida e do sentar, para o Lucas aprovar, e tratar os sons do helicóptero e do caça. Só então o Opus escreve o plano.
+- **Antes do plano 9:** os arquivos chegaram em 17/12, e o Opus já conferiu tudo e mediu o helicóptero. As bombas já estão tratadas. A prévia da subida e do sentar foi aprovada em 17/12. Falta tratar os sons do helicóptero e do caça.
+- **A prévia da cena final** (pedido do Lucas, 17/12): um vídeo da cena inteira, com o piloto, para ele aprovar as tomadas e o ritmo antes de virar jogo. **Espera as etapas** (resposta dele: "Espera as etapas serem feitas"): é feita depois que os planos 5 a 8 estiverem no jogo, dentro do Godot, com a arena, a luz, os infectados, os bosses e os túneis de verdade. Só então o Opus escreve o plano 9.
 - **No meio do plano:** fotos tiradas no jogo:
   - o helicóptero chegando
   - o pouso, com a fumaça e a seta
