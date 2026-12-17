@@ -1,5 +1,6 @@
 extends "res://tools/tests/test_base.gd"
 ## Pegada de verdade nas 7 armas, em todos os estados e nas trocas entre eles: a mão chega na arma,
+## Rodar com: --fixed-fps 60 (sem isso o resultado muda de uma rodada para outra).
 ## vira a palma para ela e fecha os dedos; punho e cotovelo dobram como os de uma pessoa; o indicador
 ## vai no gatilho e a coronha no ombro; e a arma não atravessa o corpo (a pele, não só os ossos).
 
@@ -27,6 +28,8 @@ const TIP_PAST := -0.028 # até onde a ponta do indicador passa para o outro lad
 const THUMB_GAP := 0.022 # o polegar da mão de apoio encosta na arma
 const HEAD_CHEEK := 0.07 # mirando, o rosto encosta na coronha mas não entra na arma
 const STOCK_NEAR := 0.07 # a ponta da coronha fica no encaixe do ombro
+## A bullpup grande é comprida atrás do cabo: mais perto do ombro que isso ela entra na cabeça e no colete.
+const STOCK_NEAR_GUN := {"bullpup_big": 0.075}
 const POCKET := Vector3(-0.02, 0.04, -0.07) # encaixe do ombro, a partir da junta do ombro direito
 const CONTACT := 0.035 # só a soleira (os últimos cm da coronha) pode encostar no corpo
 const ARM_CLEAR := 0.04 # do meio do osso até a arma: menos que isso, a arma está dentro do braço
@@ -39,33 +42,6 @@ const ARM_BONES := ["RightArm", "RightForeArm", "LeftArm", "LeftForeArm"]
 const FIRE_WALKS := [Vector2(0, 1), Vector2(-1, 0), Vector2(1, 0)] # para a frente e de lado
 const PHASES := [0.0, 0.25, 0.5, 0.75] # momentos da respiração: com o braço quase reto, 1 cm muda o cotovelo
 
-## Imperfeições pequenas que ficaram (17/12): encostos de poucos cm, quase todos escondidos no colete.
-## O valor é o pior aceito (com uma folga de medição): se algum piorar, o teste volta a falhar.
-const KNOWN := {
-	"ak ak andando (-1.0, 0.0) e atirando: arma atravessa o tronco (linhas dentro)": 6,
-	"ak ak andando (1.0, 0.0) e atirando: arma atravessa o tronco (linhas dentro)": 6,
-	"ak slide: arma atravessa o tronco (linhas dentro)": 6,
-	"ak slide: cotovelo esquerdo abaixo do ombro (m acima)": 0.035,
-	"ak sprint: arma atravessa o antebraço direito (linhas dentro)": 7,
-	"ak throw: arma atravessa o antebraço direito (linhas dentro)": 4,
-	"bullpup de aim para sprint: mão esquerda não solta a arma (m)": 0.051,
-	"bullpup: coronha no encaixe do ombro (m)": 0.085,
-	"bullpup_big aim: arma atravessa o tronco (linhas dentro)": 6,
-	"bullpup_big bullpup_big andando (-1.0, 0.0) e atirando: arma atravessa o braço direito (linhas dentro)": 11,
-	"bullpup_big bullpup_big andando (-1.0, 0.0) e atirando: arma atravessa o tronco (linhas dentro)": 9,
-	"bullpup_big bullpup_big andando (0.0, 1.0) e atirando: arma atravessa o braço direito (linhas dentro)": 8,
-	"bullpup_big bullpup_big andando (0.0, 1.0) e atirando: arma atravessa o tronco (linhas dentro)": 11,
-	"bullpup_big bullpup_big andando (1.0, 0.0) e atirando: arma atravessa o braço direito (linhas dentro)": 9,
-	"bullpup_big bullpup_big andando (1.0, 0.0) e atirando: arma atravessa o tronco (linhas dentro)": 9,
-	"bullpup_big throw: arma atravessa o antebraço direito (linhas dentro)": 7,
-	"bullpup_big throw: arma atravessa o braço direito (linhas dentro)": 4,
-	"bullpup_big throw: arma fora do braço direito (m do osso)": 0.034,
-	"rifle slide: cotovelo esquerdo abaixo do ombro (m acima)": 0.026,
-	"rifle sprint: arma atravessa o antebraço direito (linhas dentro)": 4,
-	"shotgun_combat shotgun_combat andando (0.0, 1.0) e atirando: arma atravessa o tronco (linhas dentro)": 18,
-}
-
-var _known := 0 # quantas conferências passaram só por causa da lista KNOWN
 var rig: SoldierRig
 var body: Body
 var pose := {} # osso -> Transform3D no mundo, depois de todos os ajustes do esqueleto
@@ -79,14 +55,10 @@ var _edges := {} # arma -> arestas no espaço da arma
 
 ## Regras com número: o ajuste fino (ferramenta) troca estas duas para medir quanto falta.
 func _le(value: float, limit: float, _scale: float, msg: String) -> void:
-	var ok := value <= maxf(limit, KNOWN.get(msg, limit))
-	_known += int(ok and value > limit)
-	check(ok, "%s (%.3f, até %.3f)" % [msg, value, limit])
+	check(value <= limit, "%s (%.3f, até %.3f)" % [msg, value, limit])
 
 func _ge(value: float, limit: float, _scale: float, msg: String) -> void:
-	var ok := value >= minf(limit, KNOWN.get(msg, limit))
-	_known += int(ok and value < limit)
-	check(ok, "%s (%.3f, mínimo %.3f)" % [msg, value, limit])
+	check(value >= limit, "%s (%.3f, mínimo %.3f)" % [msg, value, limit])
 
 func _capture() -> void:
 	_head = _bone_pos("Head")
@@ -115,7 +87,6 @@ func _initialize() -> void:
 		await _run_gun(k, STATES)
 		await _check_walking_fire(k)
 		await _check_transitions(k)
-	print("imperfeições conhecidas aceitas: %d" % _known)
 	finish()
 
 func _step(n := 1) -> void:
@@ -439,7 +410,7 @@ func _check_body(k: String, state: String, tris: PackedVector3Array) -> void:
 		_ge(_distance(_head + Vector3(0, 0.09, 0), tris), HEAD_CHEEK, 0.008, "%s: rosto encostado, não dentro da arma (m do centro da cabeça)" % k)
 		if Weapons.TABLE[k]["stock"]:
 			var pocket: Vector3 = (pose["RightArm"] as Transform3D).origin + POCKET
-			_le(_butt(tris).distance_to(pocket), STOCK_NEAR, 0.015, "%s: coronha no encaixe do ombro (m)" % k)
+			_le(_butt(tris).distance_to(pocket), STOCK_NEAR_GUN.get(k, STOCK_NEAR), 0.015, "%s: coronha no encaixe do ombro (m)" % k)
 		if k.begins_with("shotgun") and Weapons.TABLE[k]["stock"]:
 			var top := -INF
 			for v in tris:
