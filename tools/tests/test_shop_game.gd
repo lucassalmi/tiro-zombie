@@ -105,10 +105,10 @@ func _test_phase_done_and_wait() -> void:
 	await _frames(3)
 	check(sounds.has("ammo_pickup") and p.grenades == mini(grenades + 1, 6), "na espera as caixas ainda são pegas (%d granadas)" % p.grenades)
 	check(main.hud.logic.message == "FASE 1 CONCLUÍDA  +$1.000", "pegar caixa não apaga o aviso do dinheiro (%s)" % main.hud.logic.message)
-	await _frames(81)
-	check(not main.shop_open, "com 1,4 s a loja ainda não abriu")
+	await _frames(201)
+	check(not main.shop_open, "com 3,4 s a loja ainda não abriu")
 	await _frames(12)
-	check(main.shop_open and paused and opened == 1, "com 1,6 s a loja abriu uma vez e o jogo parou (%d)" % opened)
+	check(main.shop_open and paused and opened == 1, "com 3,6 s a loja abriu uma vez e o jogo parou (%d)" % opened)
 	await _tap("pause")
 	check(paused and main.shop_open, "Esc com a loja aberta não faz nada")
 
@@ -171,7 +171,7 @@ func _test_crawlers() -> void:
 	p.ammo["rifle"] = 4 # gastou durante a espera
 	p.reserve["rifle"] = 10
 	p.health = 40.0
-	for i in 120:
+	for i in 240:
 		await process_frame
 	check(not main.shop_open, "com metade rastejando a loja espera")
 	p.health = 40.0
@@ -203,7 +203,7 @@ func _test_escape_while_waiting() -> void:
 	var t := 0.0
 	if not paused:
 		t = await _until_open()
-	check(t >= 1.3 and t <= 1.7, "despausado, abre em cerca de 1,5 s (%.2f)" % t)
+	check(t >= 3.3 and t <= 3.7, "despausado, abre em cerca de 3,5 s (%.2f)" % t)
 	main.close_shop()
 
 func _test_last_phase() -> void:

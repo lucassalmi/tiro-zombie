@@ -98,8 +98,8 @@ func _test_pistol() -> void:
 
 func _test_wait() -> void:
 	check(Shop.MAX_WAIT == 5.0, "espera máxima de 5 s (%.1f)" % Shop.MAX_WAIT)
-	check(not Shop.ready_to_open(1.4, 0) and Shop.ready_to_open(1.5, 0), "espera pelo menos 1,5 s")
-	check(not Shop.ready_to_open(1.5, 1) and not Shop.ready_to_open(4.9, 2), "com metade rastejando, espera")
+	check(not Shop.ready_to_open(3.4, 0) and Shop.ready_to_open(3.5, 0), "espera pelo menos 3,5 s")
+	check(not Shop.ready_to_open(3.5, 1) and not Shop.ready_to_open(4.9, 2), "com metade rastejando, espera")
 	check(Shop.ready_to_open(5.0, 1), "no máximo 5 s")
 
 func _say(got: String, want: String) -> void:

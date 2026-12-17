@@ -3,7 +3,7 @@ extends RefCounted
 ## Regras da loja entre as fases: dinheiro, o que está à venda, comprar, equipar e melhorar.
 ## Só lógica: não toca som, não mexe em nó e não lê tecla. Os preços ficam na Weapons.TABLE.
 
-const MIN_WAIT := 1.5 # depois do último infectado, antes de abrir
+const MIN_WAIT := 3.5 # depois do último infectado, antes de abrir (pedido do Lucas: dar tempo de ver o fim)
 const WAIT_MARGIN := 0.5
 const MAX_WAIT := Zombie.CRAWL_TIME + Zombie.CRAWL_SINK_TIME + WAIT_MARGIN # a metade rastejando some antes disso
 const START_OWNED: Array[String] = ["rifle"]
