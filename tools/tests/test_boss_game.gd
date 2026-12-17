@@ -133,7 +133,7 @@ func _test_arrival_and_win() -> void:
 	check(is_equal_approx(main.boss_fight.bar_alpha(), 1.0), "a barra aparece em 0,4 s")
 	check(main.alive_count() == 0, "ninguém mais nasce")
 	await _until(func() -> bool: return boss.state != "rise", 3.0)
-	boss.take_damage(600.0, Vector3.FORWARD, boss.global_position, 0.0)
+	boss.take_damage(Abominacao.MAX_HP * 0.1, Vector3.FORWARD, boss.global_position, 0.0)
 	check(absf(HudBossBar.fill(boss.hp, Abominacao.MAX_HP) - 0.9) <= 0.001, "a barra acompanha o dano")
 	await _frames(int(10.0 / DT))
 	check(main.alive_count() == 0 and main.pending == 0 and c.state == "boss", "10 s depois, ainda ninguém nasceu")

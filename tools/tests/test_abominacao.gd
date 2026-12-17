@@ -42,6 +42,7 @@ func _initialize() -> void:
 	await _test_dead_soldier()
 	await _test_wall_stops_claws()
 	await _test_rise_throws_soldier_off()
+	await _test_dies_on_the_310th_shot()
 	finish()
 
 # ---------------- apoio ----------------
@@ -358,3 +359,15 @@ func _test_rise_throws_soldier_off() -> void:
 	p.global_position = at + Vector3(0, 0, 0.3) # tenta voltar para cima
 	await _frames(20)
 	check(_flat(p.global_position - b.global_position) >= gap - 0.05, "e não volta enquanto ele sobe (%.2f m)" % _flat(p.global_position - b.global_position))
+
+## Pedido do Lucas: morre no 310º tiro (a AK leva 330). A pistola bate igual à AK e tem munição sem fim.
+func _test_dies_on_the_310th_shot() -> void:
+	for gun in ["ak", "pistol"]:
+		var b := await _spawn(Vector3(8, 0, 0))
+		b.charge_cd = 100.0
+		var dmg: float = Weapons.TABLE[gun]["dmg"]
+		for i in 309:
+			b.take_damage(dmg, Vector3.RIGHT, b.global_position, 0.0)
+		check(b.state != "dead" and b.hp > 0.0, "%s: com 309 tiros ele ainda está de pé (vida %.0f)" % [gun, b.hp])
+		b.take_damage(dmg, Vector3.RIGHT, b.global_position, 0.0)
+		check(b.state == "dead", "%s: o 310º derruba" % gun)

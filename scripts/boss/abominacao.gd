@@ -10,7 +10,7 @@ const BAR_NAME := "ABOMINAÇÃO" # barra de vida
 const ARRIVAL_TEXT := "O ABOMINAÇÃO CHEGOU" # faixa de mensagens
 const HEIGHT := AbominacaoLook.TARGET_HEIGHT # a terra que se abre é desse tamanho
 
-const MAX_HP := 6000.0
+const MAX_HP := 10540.0 # 310 tiros de 34 (AK e pistola); a AK leva 330, então quem erra muito usa granada ou pistola
 const GRENADE_FACTOR := 4.0
 const DAZED_FACTOR := 2.0
 
