@@ -350,9 +350,7 @@ func _fire_pellets(w: Dictionary, muzzle: Vector3) -> void:
 		var dir := aim
 		if pellets > 1:
 			var fan: float = w["pellet_spread"]
-			var side := lerpf(-1.0, 1.0, float(i) / (pellets - 1))
-			# mais bagos no meio e as pontas abertas: derruba um de mais longe e ainda pega a fila
-			var deg := fan * side * absf(side) + randf_range(-PELLET_JITTER, PELLET_JITTER)
+			var deg := lerpf(-fan, fan, float(i) / (pellets - 1)) + randf_range(-PELLET_JITTER, PELLET_JITTER)
 			dir = aim.rotated(Vector3.UP, deg_to_rad(deg))
 		_cast(w, origin, dir, muzzle, pellets == 1 or i in TRACED_PELLETS, hits)
 	for body in hits:
