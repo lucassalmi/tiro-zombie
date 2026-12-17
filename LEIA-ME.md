@@ -7,6 +7,7 @@ Começa com 1 zumbi e **cada zumbi morto faz nascer +2**.
 - Precisa do **Godot 4.7** instalado (use a mesma versão em todos os PCs pra não bagunçar os arquivos do projeto):
   `winget install --id GodotEngine.GodotEngine --exact --version 4.7.2`
 - Clique duas vezes em `Jogar.bat` (ou abra o projeto no Godot com `Abrir no Godot.bat` e aperte F5).
+  Na primeira execução, o Godot precisa importar os modelos, sons e texturas. O `Jogar.bat` espera essa preparação terminar antes de abrir o jogo.
 - Os `.bat` acham o Godot sozinhos (`tools/achar-godot.bat`): procuram a instalação do winget, a pasta Downloads e o PATH.
   Se o seu Godot estiver em outro lugar, crie a variável de ambiente `GODOT_EXE` com o caminho do `.exe`.
 
