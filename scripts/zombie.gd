@@ -40,15 +40,25 @@ var _hurt_cd := 0.0
 var _agent: NavigationAgent3D
 var _repath_t := 0.0
 
+## Dificuldade em número (testes e ferramentas); o jogo usa setup_phase com a linha da fase.
 func setup(p_main: Node, p_target: Player, difficulty: float) -> void:
+	setup_phase(p_main, p_target, {
+		"runner": clampf(0.35 + difficulty * 0.02, 0.35, 0.8),
+		"run_bonus": minf(difficulty * 0.02, 0.6),
+		"walk_bonus": minf(difficulty * 0.015, 0.5),
+		"hp": 100.0 + minf(difficulty * 1.5, 60.0),
+	})
+
+## Nasce com a força da fase (chaves de Phases.TABLE). A ordem dos sorteios não muda.
+func setup_phase(p_main: Node, p_target: Player, stats: Dictionary) -> void:
 	main = p_main
 	target = p_target
-	runner = randf() < clamp(0.35 + difficulty * 0.02, 0.35, 0.8)
+	runner = randf() < stats["runner"]
 	if runner:
-		speed = randf_range(3.3, 4.3) + min(difficulty * 0.02, 0.6)
+		speed = randf_range(3.3, 4.3) + stats["run_bonus"]
 	else:
-		speed = randf_range(1.5, 2.2) + min(difficulty * 0.015, 0.5)
-	hp = 100.0 + min(difficulty * 1.5, 60.0)
+		speed = randf_range(1.5, 2.2) + stats["walk_bonus"]
+	hp = stats["hp"]
 	_pick_look()
 
 ## Pele e roupa vêm de um sorteador próprio, para não mexer no sorteio de runner/speed/hp.
