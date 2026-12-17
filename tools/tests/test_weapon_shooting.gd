@@ -69,6 +69,7 @@ func _initialize() -> void:
 	await _check_hits()
 	await _check_two()
 	await _check_distance()
+	await _check_pistol_level()
 	await _check_pump()
 	main.queue_free()
 	await process_frame
@@ -113,6 +114,20 @@ func _check_distance() -> void:
 	p.ammo["shotgun"] = 6
 	var lost: Array = await _fire(at + Vector3(0, 1.35, 0), zombies, [at])
 	check(lost[0] > 0.0 and lost[0] <= 176.0 * 0.7, "a 18 m tira menos (%.1f)" % lost[0])
+	await _clear(zombies)
+
+## A pistola melhorada na loja tira mais.
+func _check_pistol_level() -> void:
+	var at := Vector3(0, 0, -3)
+	var zombies := await _spawn([at])
+	p._switch("pistol")
+	await _frames(40)
+	for c in [[2, 42.0], [0, 34.0]]:
+		p.pistol_level = c[0]
+		p.ammo["pistol"] = 12
+		var lost: Array = await _fire(at + Vector3(0, 1.35, 0), zombies, [at])
+		check(is_equal_approx(lost[0], c[1]), "pistola nível %d tira %.0f (%.1f)" % [c[0], c[1], lost[0]])
+	p._switch(p.primary)
 	await _clear(zombies)
 
 ## Bombeada: só a escopeta comum, 0,42 s depois do tiro, e não no tiro que esvazia.

@@ -28,6 +28,8 @@ func _test_table() -> void:
 	check(_totals("walk_bonus") == [0.0, 0.1, 0.15, 0.25, 0.3, 0.4, 0.5], "bônus do andador")
 	check(_totals("hp") == [100.0, 110.0, 120.0, 130.0, 140.0, 150.0, 160.0], "vida")
 	check(_totals("alive") == [40, 50, 60, 70, 80, 90, 90], "vivos ao mesmo tempo")
+	check(_totals("reward") == [1000, 2000, 3000, 2000, 2500, 4000, 0], "dinheiro por fase (a 7 não tem loja)")
+	check(Phases.total_reward() == 14500, "a campanha paga $14.500 (%d)" % Phases.total_reward())
 	check(Phases.get_phase(0) == Phases.get_phase(1), "fase 0 vira fase 1")
 	check(Phases.get_phase(99) == Phases.get_phase(7), "fase 99 vira fase 7")
 

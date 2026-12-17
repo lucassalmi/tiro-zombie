@@ -36,6 +36,7 @@ var max_health := 100.0
 var health := 100.0
 var stamina := 100.0
 var primary := "rifle" # a arma principal; a pistola fica sempre
+var pistol_level := 0 # melhorias compradas na loja (Weapons.damage)
 var weapon := "rifle" # a que está na mão: "pistol" ou primary
 var ammo := {}
 var reserve := {} # -1 = infinita
@@ -384,7 +385,7 @@ func _cast(w: Dictionary, origin: Vector3, dir: Vector3, muzzle: Vector3, traced
 		if col and col.has_method("take_damage"):
 			if not hits.has(col):
 				hits[col] = {"dmg": 0.0, "dir": dir, "at": end}
-			hits[col]["dmg"] += w["dmg"] * Weapons.falloff(w, origin.distance_to(end))
+			hits[col]["dmg"] += Weapons.damage(weapon, pistol_level) * Weapons.falloff(w, origin.distance_to(end))
 		else:
 			wall_normal = hit["normal"]
 			if col and col.has_meta("surface"):
