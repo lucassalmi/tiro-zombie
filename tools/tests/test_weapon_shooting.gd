@@ -69,6 +69,7 @@ func _initialize() -> void:
 	await _check_hits()
 	await _check_two()
 	await _check_distance()
+	await _check_one_shot()
 	await _check_pump()
 	main.queue_free()
 	await process_frame
@@ -113,6 +114,21 @@ func _check_distance() -> void:
 	p.ammo["shotgun"] = 6
 	var lost: Array = await _fire(at + Vector3(0, 1.35, 0), zombies, [at])
 	check(lost[0] > 0.0 and lost[0] <= 176.0 * 0.7, "a 18 m tira menos (%.1f)" % lost[0])
+	await _clear(zombies)
+
+## Um infectado da fase 2 (110 de vida) cai com um tiro da escopeta comum a 9 m, quase sempre.
+func _check_one_shot() -> void:
+	var at := Vector3(0, 0, -9)
+	var zombies := await _spawn([at])
+	p.give_primary("shotgun")
+	await _frames(40)
+	seed(20261217)
+	var kills := 0
+	for i in 30:
+		p.ammo["shotgun"] = 6
+		var lost: Array = await _fire(at + Vector3(0, 1.35, 0), zombies, [at])
+		kills += int(lost[0] >= 110.0)
+	check(kills >= 27, "a 9 m a escopeta derruba com 1 tiro quase sempre (%d de 30)" % kills)
 	await _clear(zombies)
 
 ## Bombeada: só a escopeta comum, 0,42 s depois do tiro, e não no tiro que esvazia.
