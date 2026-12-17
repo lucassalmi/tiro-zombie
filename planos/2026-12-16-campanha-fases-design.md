@@ -65,15 +65,76 @@ Total: 960 infectados, mais a horda sem limite do resgate.
 - **Vitória provisória:** até existir o helicóptero, matar o último da fase 7 mostra "VOCÊ SOBREVIVEU". O plano do helicóptero coloca o resgate antes dessa tela.
 - **`Jogar fase.bat`** pergunta a fase e começa nela, sem abertura. Serve para testar sem precisar de 220 kills até o boss. Partidas começadas por ele **não mexem no recorde**.
 
+## Fim de fase na fita (revisão do Opus, 17/12; o Lucas escolheu a opção 1)
+**O problema que a revisão do plano 1 achou:** no último kill, a fase já virava na mesma hora. A fita ia de "049/050" direto para "FASE 2" e depois "000/070"; o "050/050" nunca aparecia. Além disso, esse último kill não fazia o número pular nem soltava esporos. Com a loja (plano 3), a fita mostraria "FASE 2 · 000/070" enquanto a faixa diz "FASE 1 CONCLUÍDA +$1.000".
+
+**Por que importa:** fechar a fase é o momento de "consegui". O jogador precisa ver o total completo.
+
+**Abordagens:**
+1. **A pausa continua com 6 s (escolhida pelo Lucas).** No último kill, o número pula para 050/050, com os esporos, e fica 2 s. Depois a fita mostra "FASE 2" nos 4 s restantes. O ritmo do jogo não muda.
+2. A pausa passa para 8 s: primeiro 2 s de 050/050, depois os 6 s de "FASE 2". Recusada: o jogo fica mais tempo parado.
+3. Não mexer no jogo e só tirar o 050/050 do teste do Lucas. Recusada: perde o momento de "fechei a fase".
+
+**Regra:** do último kill até a fase seguinte começar, a fita mostra a fase que acabou com o total completo ("FASE 1 // INFECTADOS 050/050"). A única exceção é quando a faixa "FASE N" está na tela.
+- No plano 1, a faixa "FASE 2" entra 2 s depois do último kill e fica até o fim da pausa.
+- No plano 3, a fita mostra a fase completa durante toda a espera antes da loja, junto com "FASE 1 CONCLUÍDA +$1.000". A faixa "FASE 2" entra quando a loja fecha, como o plano 3 já diz.
+- Na fase 7 nada muda: o número já fica em 250/250 atrás da tela de vitória, e agora ele também pula no último kill.
+- **Caso raro, aceito:** se o soldado morre nessa hora (só a própria granada mata, porque não há infectado vivo), a fita atrás da tela escura mostra "FASE 1 · 050/050", e a tela de morte diz "FASE 2 · FALTAVAM 70 INFECTADOS". As duas coisas são verdade: a fase 1 foi fechada e a fase 2 ainda não começou. *(chamada do Opus)*
+
+**Junto, a segunda correção da revisão:** numa partida aberta pelo `Jogar fase.bat`, a faixa não mostra mais o aviso "RECORDE FASE N · FALTAM X", porque essa partida não grava recorde. A tela de morte continua mostrando o recorde de verdade, só como informação. *(chamada do Opus)*
+
+**Fica com quem implementa:** o plano 1, Tarefa 7, diz os nomes e os testes.
+
 ## Bosses (planos futuros; regras combinadas agora)
 - **Como funciona uma fase com boss:** quando o último infectado do total morre, o boss chega com um aviso na faixa de mensagens. A fase só termina quando o boss morre.
-- **Grandão (fase 3):** o mesmo zumbi comum, já com a pele nova, só que bem maior e mais lento. Aguenta muito tiro (a granada é a melhor arma contra ele) e dá um soco que empurra o soldado. Tem uma barra de vida perto da fita.
-- **Hospedeiro (fase 6):** coberto de fungo, solta nuvens de esporos e dessas nuvens nascem infectados em volta dele. É a regra dos esporos virando boss. Com metade da vida, fica furioso e mais rápido. Os infectados das nuvens são extras: não entram no total da fase.
+- **Grandão (fase 3):** modelo próprio (decisão do Lucas, 17/12): o "Bloodthirsty Zombie Monster" do Sketchfab, um brutamontes curvado, com espinhos nos ombros e nos braços (ItsKrish7, CC BY 4.0). Bem maior e mais lento que os comuns. Aguenta muito tiro (a granada é a melhor arma contra ele) e dá um soco que empurra o soldado. Tem uma barra de vida perto da fita.
+- **Hospedeiro (fase 6, o boss final):** modelo próprio (decisão do Lucas, 17/12): a criatura "Necromorph Horror Creature" do Sketchfab (adhamasalah, CC BY 4.0; o Lucas cuida da parte de ser inspirada em Dead Space), **mudada pelo Opus**: os tentáculos das costas viraram brotos curtos nos ombros e a pele ficou verde de fungo. É o **rei dos esporos**: uma **névoa verde sai dele o tempo todo** e fica em volta dele (pedido do Lucas). Além disso, solta nuvens de esporos e dessas nuvens nascem infectados em volta dele. É a regra dos esporos virando boss. Com metade da vida, fica furioso e mais rápido. Os infectados das nuvens são extras: não entram no total da fase.
 - **Animações:** do Mixamo (o Lucas baixa).
+- **Granada nos bosses:** a morte por granada com a metade do corpo rastejando **não vale para os bosses** (decisão do Lucas, 17/12). A granada só tira vida deles.
+- **Modelos já preparados (17/12):** `C:\Zombie\saidas\zumbi\para-mixamo\boss_grandao.fbx` (30 mil triângulos; veio curvado, no meio de um passo e com os braços para baixo, então o Mixamo pode errar o esqueleto: se errar, o Opus arruma a pose no Blender) e `boss_hospedeiro.fbx` (24 mil triângulos, de braços abertos). Os originais pesavam 454 mil e 609 mil triângulos.
 
 ## Posto avançado, helipad e o dia passando (plano 4)
-- **Posto militar:** sacos de areia, barreiras, cercas e caixas militares. O "Toon Shooter Game Kit" da Quaternius (CC0, o mesmo autor das peças que a arena já usa) tem sacos de areia e barreiras. O Lucas pode trazer outros.
-- **Helipad no canto inferior esquerdo** (perto de x = −22, z = +22 na arena). A pintura do chão (círculo e "H") é feita por código. Ele precisa respeitar as folgas da `ArenaLayout`: a luz do meio em (−14, 0, 14) e as manchas de grama.
+- **Posto militar:** modelos do Sketchfab, com cara mais realista (17/12: o Lucas achou o "Toon Shooter Game Kit" da Quaternius com gráfico fraco). Ele baixou em glTF para `C:\Zombie\downloads\posto-sketchfab\`; fotos tiradas no Godot em `C:\Zombie\saidas\posto\modelos\`.
+
+  | Pasta | O que é | Autor e licença | Cuidado ao usar |
+  |---|---|---|---|
+  | `sacos-de-areia` | parede de sacos de areia pronta (4,6 × 1,0 m) | G4AGamingLabs, CC BY 4.0 | 20 mil triângulos: poucas cópias |
+  | `barreira-de-concreto` | barreiras de concreto, cercas de obra e placas | Myjato, CC BY 4.0 | o arquivo vem em centímetros (escala ×100); **sem o barril vermelho** (`pCylinder4`, material `lambert7`), pedido do Lucas |
+  | `cerca-arame` | cerca de tela modular (5 peças) | FrodoUndead, CC BY 4.0 | vem grande demais (6,9 m de altura): reduzir para uns 2,2 m |
+  | `caixas-barris-militar` | caixotes de madeira com lona, barris verdes e rede de camuflagem | Mateusz Woliński (jeandiz), CC BY 4.0 | — |
+  | `caixa-municao` | caixa de munição de metal (troca a caixinha verde de hoje) | Console Art Cybernetic, licença Standard do Sketchfab (uso comercial liberado dentro do jogo; não pode repassar o arquivo solto) | tamanho real (26 cm): aumentar para aparecer no chão |
+
+- **Fora do posto (17/12, pedido do Lucas):** sem torre de vigia (o soldado não sobe) e sem barraca. Pouca peça com colisão: "prop demais com colisão acaba atrapalhando".
+- **Helipad fica para mais à frente (17/12):** quando chegar a hora do helipad, o Lucas quer procurar um **posto pequeno já com o helipad dentro**, no estilo do jogo, para o Godot 4.7. O lugar planejado continua o canto inferior esquerdo (perto de x = −22, z = +22), respeitando as folgas da `ArenaLayout`: a luz do meio em (−14, 0, 14) e as manchas de grama.
+- **Como o posto fica (aprovado pelo Lucas em 17/12: "Pode trocar... pode seguir"):**
+  - **Trocar, não somar:** os 4 obstáculos de hoje viram peças militares, nos mesmos lugares. Continuam 2 altos (seguram o tiro) e 2 baixos (o tiro passa por cima):
+
+    | Hoje | Vira |
+    |---|---|
+    | caminhonete (alta) | barreiras de concreto com painel de obra, em fila |
+    | contêiner (alto) | caixotes empilhados com lona |
+    | barris (baixos) | barris verdes com a rede de camuflagem |
+    | pneus (baixos) | parede de sacos de areia |
+
+  - **Em cima do muro:** as barreiras de trânsito viram sacos de areia e barreiras de concreto, alternados, com a cerca de tela em alguns trechos. É só enfeite; quem segura os infectados continua sendo o muro.
+  - **No chão:** fica como está. A caixa de munição **não é enfeite de chão** (o Lucas, 17/12): ela só troca a caixa que cai dos infectados.
+  - **Munição que cai dos infectados:** a caixinha verde vira a caixa de munição nova, com uns 50 cm, e **mantém o brilho amarelo de hoje** (pedido do Lucas). Continua subindo, descendo e girando.
+  - **Fora do muro:** caminhão, carro, contêiner vermelho, sofá e árvores ficam como estão, por enquanto.
+  - **Chamadas do Opus** (o Lucas pode mudar nas prints):
+    - os pneus viram **uma parede reta** de sacos de areia, e não um "ninho" em L. A parede é uma peça só no caminho; o L seria duas.
+- **O dia passando, em detalhe (aprovado em 17/12):**
+  - a hora muda devagar durante a contagem de 6 s depois da loja
+  - os postes e as 5 luzes do meio acendem juntos, na pausa antes da fase 3
+  - a fase 4 é a noite de hoje, sem nenhuma mudança
+  - **chamadas do Opus:**
+    - os vaga-lumes só aparecem com as luzes acesas
+    - o poste que falha só falha aceso
+    - se a pedra do muro ficar escura demais de dia, a cor dela também segue a hora
+  - apagar as luzes no começo do resgate fica para o plano do helicóptero
+- **Lanterna do soldado:** continua sempre acesa. A sugestão de ela acompanhar o escuro segue sem resposta do Lucas e vira pergunta quando ele jogar.
+- **Abordagem (chamada do Opus; o Lucas deixou o "como" comigo):** cada pacote do Sketchfab traz várias peças num arquivo só. O jogo separa as peças na hora de montar a arena, com uma tabela que diz quais pedaços de cada arquivo formam cada peça.
+  - **Descartado: salvar uma cena nova por peça.** O Godot guarda mal as malhas de um glTF importado quando a cena é salva de novo.
+  - **Descartado: separar no Blender.** É trabalho manual, fora do projeto, e o Lucas não usa o Blender.
 - **O dia passando** (aprovado pelo Lucas). A troca acontece durante a pausa entre as fases:
 
   | Fase | Hora do dia | Postes |
@@ -292,8 +353,9 @@ Medidas exatas, cores de "passar o mouse", nomes das funções internas e se os 
 
 ## Zumbi realista (plano 5, independente)
 - **Exigências para o modelo:** esqueleto do Mixamo, ou um modelo que dê para subir no Mixamo e animar lá. A licença precisa permitir uso em jogo publicado (**Editorial não serve**). As animações atuais (`downloads/mixamo-zumbi`) podem continuar.
-- **Olho azul = corredor:** é a regra de hoje. Com a pele nova, é preciso escolher outro sinal ou manter o olho azul.
-- Vem **antes dos bosses**, porque o Grandão usa o modelo do zumbi comum.
+- **Corredor = o magro (decisão do Lucas, 17/12):** todo magro corre e os outros 3 andam. O magro ganha **olhos vermelhos brilhando** (o Lucas trocou o azul pelo vermelho; é o mesmo vermelho dos olhos de quem anda hoje). O Opus achou os olhos na textura dele e pintou as texturas prontas. Os outros 3 não brilham. Texturas em `C:\Zombie\saidas\zumbi\olhos-magro\` (com LEIA-ME). **Cuidado:** os olhos dele são fundos e, vistos de cima, a testa cobre. O jogo já tem o efeito de brilho (glow, limite 1,2 em `arena_lighting.gd`), então o plano sobe a força do brilho dos olhos até passar desse limite e fazer um halo vermelho, conferindo nas fotos do jogo de dia e de noite. O que mais identifica o corredor continua sendo o corpo magro.
+- Vem antes dos bosses na ordem, mas **não depende mais deles**: desde 17/12 os dois bosses têm modelos próprios.
+- **Modelos (17/12):** o Lucas baixou e o Opus preparou para o Mixamo, em `C:\Zombie\saidas\zumbi\para-mixamo\` (com LEIA-ME e créditos): magro, homem, mulher, roupa de proteção (hazmat) e simples. Ficou de fora o cachorro zumbi (o Mixamo só põe esqueleto em gente). **A horda tem 4 (escolha do Lucas, 17/12): magro, homem, mulher e roupa de proteção.** O simples ficou de fora.
 
 ## Ordem dos planos
 **Cada plano é uma parte.** O ciclo de cada parte é: o Sonnet termina → **o Opus revisa o ramo, procurando bugs** → o Lucas joga e aprova → começa a próxima parte. Todo plano termina com um passo em que o Sonnet lembra o Lucas de chamar o Opus para a revisão (pedido do Lucas, 17/12).
@@ -301,10 +363,10 @@ Medidas exatas, cores de "passar o mouse", nomes das funções internas e se os 
 1. **Fases** (aprovado em 16/12, sem download): `2026-12-16-fases-plano.md`
 2. **Armas na mão** (pegada, tiro, recarga real): `2026-12-17-armas-na-mao-plano.md` (aprovado em 17/12; modelos e sons prontos)
 3. **Loja e dinheiro:** `2026-12-17-loja-dinheiro-plano.md` (aprovado em 17/12; sem download; a seção "Loja na tela" acima é o desenho dele)
-4. **Posto avançado + helipad + o dia passando:** precisa do kit de peças militares
+4. **Posto avançado + o dia passando:** `2026-12-17-posto-dia-plano.md` (escrito e aprovado em 17/12; modelos do Sketchfab já baixados). O helipad saiu daqui: vai junto com o helicóptero, num posto pequeno com helipad que o Lucas vai procurar
 5. **Zumbi realista:** precisa do modelo novo
-6. **Boss fraco (Grandão):** precisa das animações do Mixamo
-7. **Boss forte (Hospedeiro):** precisa das animações do Mixamo
+6. **Boss fraco (Grandão):** modelo pronto ("Bloodthirsty"); precisa passar no Mixamo
+7. **Boss forte (Hospedeiro, rei dos esporos):** modelo pronto (criatura mudada, verde); precisa passar no Mixamo
 8. **Resgate de helicóptero + cinemática final:** vem por último, porque o bombardeio mostra os bosses
 
 Os planos 4 e 5 podem trocar de ordem conforme os downloads forem chegando.
