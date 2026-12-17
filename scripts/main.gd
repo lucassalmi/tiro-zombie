@@ -18,6 +18,7 @@ static var intro_done := false
 var fx: Fx
 var sfx: Sfx
 var hud: Hud
+var shop_view: ShopView
 var player: Player
 var cam: Camera3D
 var listener: AudioListener3D
@@ -110,6 +111,9 @@ func _ready() -> void:
 	hud.main = self
 	hud.player = player
 	layer.add_child(hud)
+	shop_view = ShopView.new() # depois do HUD: fica por cima
+	layer.add_child(shop_view)
+	shop_view.setup(self)
 
 	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
 	var first := parse_phase_arg(args)
