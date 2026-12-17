@@ -38,6 +38,66 @@ func _horizontal(v: Vector3) -> Vector3:
 	v.y = 0.0
 	return v.normalized()
 
+const MAX_DETOUR := 1.6 # o caminho não passa de 1,6 vez a linha reta
+const PATH_STEP := 0.25 # de quanto em quanto se olha o caminho
+
+## De 8 pontos de nascimento (cantos e meio de cada lado) até o centro: o caminho existe,
+## não passa por dentro de obstáculo e não dá volta grande.
+func _check_paths_from_spawns(map: RID) -> void:
+	var r := ArenaLayout.HALF_SIZE - ArenaLayout.SPAWN_WALL_MARGIN
+	for x in [-r, 0.0, r]:
+		for z in [-r, 0.0, r]:
+			if x == 0.0 and z == 0.0:
+				continue
+			var from := Vector3(x, 0, z)
+			var path: PackedVector3Array = NavigationServer3D.map_get_path(map, from, Vector3.ZERO, true)
+			var length := 0.0
+			var blocked := 0
+			for i in range(1, path.size()):
+				var seg := path[i - 1].distance_to(path[i])
+				length += seg
+				for k in int(seg / PATH_STEP) + 1:
+					if ArenaLayout.is_blocked(path[i - 1].lerp(path[i], k * PATH_STEP / maxf(seg, PATH_STEP)), 0.0):
+						blocked += 1
+			var arrives := path.size() >= 2 and Vector2(path[-1].x, path[-1].z).length() < 1.0
+			check(arrives, "do nascimento %s há caminho até o centro" % str(from))
+			check(blocked == 0, "do nascimento %s: caminho por fora dos obstáculos (%d pontos dentro)" % [str(from), blocked])
+			check(length < from.length() * MAX_DETOUR, "do nascimento %s: %.1f m de caminho contra %.1f m em reta" % [str(from), length, from.length()])
+
+## 30 infectados contornando uma peça: nenhum pode ficar parado encostado só nela (fila atrás de outro infectado pode).
+func _check_not_stuck(id: String) -> void:
+	var o: Dictionary = ArenaLayout.OBSTACLES.filter(func(row: Dictionary) -> bool: return row["id"] == id)[0]
+	var c: Vector3 = o["pos"]
+	var across := Vector3.RIGHT.rotated(Vector3.UP, deg_to_rad(o["rot_y"]))
+	main.player.global_position = c + across * 7.0
+	var side := across.cross(Vector3.UP)
+	var crowd: Array[Zombie] = []
+	for i in 30:
+		crowd.append(_make_zombie(c - across * randf_range(5.5, 9.5) + side * randf_range(-2.0, 2.0), randf_range(1.5, 2.2)))
+	var before := {}
+	for f in 900:
+		_keep_alive()
+		await physics_frame
+		if f == 600:
+			for z in crowd:
+				before[z] = z.global_position
+	var stuck := 0
+	for z in crowd:
+		var far: bool = z.global_position.distance_to(main.player.global_position) > 3.0
+		var still: bool = z.global_position.distance_to(before[z]) < 0.3
+		var on_piece := false
+		var on_zombie := false
+		for k in z.get_slide_collision_count():
+			if z.get_slide_collision(k).get_collider() is Zombie:
+				on_zombie = true
+			else:
+				on_piece = true
+		if far and still and on_piece and not on_zombie:
+			stuck += 1
+		z.queue_free()
+	await physics_frame
+	check(stuck == 0, "%s: nenhum infectado preso na peça (%d)" % [id, stuck])
+
 func _initialize() -> void:
 	await process_frame
 	current_scene = null
@@ -121,6 +181,10 @@ func _initialize() -> void:
 	var car_near := await _run_crowd(Vector3(car_pos.x, 0, car_pos.z + 7), Vector3(car_pos.x, 0, car_pos.z - 5.5))
 	var need := maxi(4, int(0.4 * open_near))
 	check(car_near >= need, "horda atrás do carro: %d chegam a 3 m do soldado em 15 s (campo aberto: %d; mínimo %d)" % [car_near, open_near, need])
+
+	_check_paths_from_spawns(map)
+	for id in ["barreira", "caixotes"]: # as peças do posto, compridas e finas ou pequenas
+		await _check_not_stuck(id)
 
 	# Foco 4: reiniciar a cena duas vezes
 	var record_before := FileAccess.get_file_as_string("user://recorde_fase.txt")

@@ -62,14 +62,14 @@ func _initialize() -> void:
 		check(ring.size() >= int(og["ring"]) and near == ring.size(), "%s: %d plantas em volta, todas a até 0,6 m da pegada" % [o["id"], ring.size()])
 		check(in_foot == 0, "%s: nenhuma planta na pegada + 0,1 m (%d)" % [o["id"], in_foot])
 		var top := ArenaVegetation.top_positions(o)
-		if o["height"] == "tall":
+		if int(og["top"]) > 0: # só a caminhonete e o container velhos têm mato no teto
 			var high := 0
 			for p in top:
 				if p.y > 1.2:
 					high += 1
-			check(top.size() >= int(og["top"]) and high == top.size() and top.size() > 0, "%s: %d plantas no teto, todas acima de 1,2 m" % [o["id"], top.size()])
+			check(top.size() >= int(og["top"]) and high == top.size(), "%s: %d plantas no teto, todas acima de 1,2 m" % [o["id"], top.size()])
 		else:
-			check(top.is_empty() and int(og["top"]) == 0, "%s: sem plantas no teto" % o["id"])
+			check(top.is_empty(), "%s: sem plantas no teto" % o["id"])
 	var wall := ArenaVegetation.wall_positions()
 	check(wall.size() >= 100, "plantas encostadas na barricada (%d)" % wall.size())
 	var wall_bad := 0

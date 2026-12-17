@@ -2,16 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cm02ntkcdgnb1"
-path="res://.godot/imported/PlasticBarrier_Zombie_Atlas.png-4955a237b7c4be7c3ca3a5dce8260752.ctex"
+uid="uid://d225jy7521ddh"
+path="res://.godot/imported/Vehicle_Pickup_CamoPreto.png-e506841c0f0ed0385811eb59904015ea.ctex"
 metadata={
 "vram_texture": false
+}
+generator_parameters={
+"md5": "bc0a0f77a37b082c7db75d70cfa6f8cf"
 }
 
 [deps]
 
-source_file="res://assets/models/arena/PlasticBarrier_Zombie_Atlas.png"
-dest_files=["res://.godot/imported/PlasticBarrier_Zombie_Atlas.png-4955a237b7c4be7c3ca3a5dce8260752.ctex"]
+source_file="res://assets/models/arena/Vehicle_Pickup_CamoPreto.png"
+dest_files=["res://.godot/imported/Vehicle_Pickup_CamoPreto.png-e506841c0f0ed0385811eb59904015ea.ctex"]
 
 [params]
 
@@ -23,7 +26,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=false
+mipmaps/generate=true
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""
@@ -37,4 +40,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

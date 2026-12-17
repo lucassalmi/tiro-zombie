@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://puklyqkh04ap"
-path="res://.godot/imported/Wheels_Stack.gltf-2bfb088172dcf175ef336ecb9dd3b545.scn"
+uid="uid://b1wt1uwljevu0"
+path="res://.godot/imported/Vehicle_Pickup.glb-b93ef8178f3287d0813854b071f7a1b9.scn"
 
 [deps]
 
-source_file="res://assets/models/arena/Wheels_Stack.gltf"
-dest_files=["res://.godot/imported/Wheels_Stack.gltf-2bfb088172dcf175ef336ecb9dd3b545.scn"]
+source_file="res://assets/models/arena/Vehicle_Pickup.glb"
+dest_files=["res://.godot/imported/Vehicle_Pickup.glb-b93ef8178f3287d0813854b071f7a1b9.scn"]
 
 [params]
 

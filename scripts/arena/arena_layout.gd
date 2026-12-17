@@ -17,34 +17,47 @@ const WALL_CLEARANCE := 4.0 # folga mínima entre obstáculo e muro / outro obst
 const LIGHT_CLEARANCE := 3.0 # folga mínima entre obstáculo e o chão de cada luz do meio
 const SPAWN_OBSTACLE_MARGIN := 1.0 # zumbi não nasce a menos disso de um obstáculo
 
-## Um obstáculo por linha. "size" é a pegada no chão: x/z para caixa; size.x é o diâmetro para cilindro.
-## "extras" são cópias do modelo (deslocamentos) para formar um grupo (barris, pneus); a colisão cobre o grupo todo.
-## Obstáculos fixos (com colisão).
+## Obstáculos fixos (com colisão). O que se vê é uma peça do posto ("piece", ver PostoKit) ou um modelo ("model").
+## "size" é a pegada no chão: x/z para caixa; size.x é o diâmetro para cilindro.
+## "at" é o lugar da primeira cópia e "extras" o das outras (formam um grupo; a colisão cobre o grupo todo);
+## "piece_rot" gira cada cópia dentro da pegada.
 const OBSTACLES: Array[Dictionary] = [
-	{"id": "carro", "model": "res://assets/models/arena/Vehicle_Pickup.gltf", "pos": Vector3(5, 0, -18), "rot_y": 20.0, "scale": 1.0, "height": "tall", "shape": "box", "size": Vector3(2.3, 0, 5.2), "extras": [], "overgrowth": {"ring": 22, "top": 8}},
-	{"id": "barris", "model": "res://assets/models/arena/Barrel.gltf", "pos": Vector3(18, 0, 5), "rot_y": 0.0, "scale": 1.0, "height": "low", "shape": "cylinder", "size": Vector3(1.8, 0, 0), "extras": [Vector3(-0.5, 0, 0.2), Vector3(0.5, 0, 0.2), Vector3(0, 0, -0.5)], "overgrowth": {"ring": 14, "top": 0}},
+	{"id": "carro", "model": "res://assets/models/arena/Vehicle_Pickup.glb", "pos": Vector3(5, 0, -18), "rot_y": 20.0, "scale": 1.0, "height": "tall", "shape": "box", "size": Vector3(2.3, 0, 5.2), "extras": [], "overgrowth": {"ring": 22, "top": 8}},
+	{"id": "barris", "piece": "barris_rede", "pos": Vector3(18, 0, 5), "rot_y": 0.0, "scale": 1.0, "height": "low", "shape": "box", "size": Vector3(2.3, 0, 2.2), "extras": [], "overgrowth": {"ring": 14, "top": 0}},
 	{"id": "container", "model": "res://assets/models/arena/Container_Green.gltf", "pos": Vector3(-5, 0, 18), "rot_y": 0.0, "scale": 1.0, "height": "tall", "shape": "box", "size": Vector3(5.7, 0, 2.56), "extras": [], "overgrowth": {"ring": 24, "top": 10}},
-	{"id": "pneus", "model": "res://assets/models/arena/Wheels_Stack.gltf", "pos": Vector3(-18, 0, -5), "rot_y": 0.0, "scale": 1.0, "height": "low", "shape": "cylinder", "size": Vector3(1.6, 0, 0), "extras": [Vector3(-0.45, 0, 0), Vector3(0.45, 0, 0.1), Vector3(0, 0, -0.5)], "overgrowth": {"ring": 14, "top": 0}},
+	{"id": "sacos", "piece": "sacos", "pos": Vector3(-18, 0, -5), "rot_y": 90.0, "scale": 1.0, "height": "low", "shape": "box", "size": Vector3(4.6, 0, 0.8), "extras": [], "overgrowth": {"ring": 14, "top": 0}},
+	{"id": "barreira", "piece": "concreto_painel", "pos": Vector3(9, 0, -9), "rot_y": -30.0, "scale": 1.0, "height": "tall", "shape": "box", "size": Vector3(0.5, 0, 5.1), "at": Vector3(0, 0, -1.22), "extras": [Vector3(0, 0, 1.22)], "piece_rot": 90.0, "overgrowth": {"ring": 14, "top": 0}},
+	{"id": "caixotes", "piece": "pilha_caixotes", "pos": Vector3(-8, 0, 9), "rot_y": 25.0, "scale": 1.0, "height": "tall", "shape": "box", "size": Vector3(2.3, 0, 2.4), "extras": [], "overgrowth": {"ring": 14, "top": 0}},
 ]
 
-## Barricada: peças em cima do muro (só visuais; a colisão é a dos muros).
+## Barricada: peças em cima do muro (só visuais; a colisão é a dos muros). Sacos, concreto e, ao lado de cada
+## concreto, um pano de cerca de arame
+## (a ponta de arame virada para fora).
 const BARRICADE: Array[Dictionary] = [
-	{"model": "res://assets/models/arena/TrafficBarrier_2.gltf", "pos": Vector3(-20.8, 1.4, -28.4), "rot_y": 180, "scale": 1.0},
-	{"model": "res://assets/models/arena/PlasticBarrier.gltf", "pos": Vector3(-5.1, 1.4, -28.4), "rot_y": 180, "scale": 1.0},
-	{"model": "res://assets/models/arena/TrafficBarrier_2.gltf", "pos": Vector3(8.7, 1.4, -28.4), "rot_y": 0, "scale": 1.0},
-	{"model": "res://assets/models/arena/PlasticBarrier.gltf", "pos": Vector3(22.8, 1.4, -28.4), "rot_y": 180, "scale": 1.0},
-	{"model": "res://assets/models/arena/TrafficBarrier_2.gltf", "pos": Vector3(-19.8, 1.4, 28.4), "rot_y": 0, "scale": 1.0},
-	{"model": "res://assets/models/arena/PlasticBarrier.gltf", "pos": Vector3(-5.4, 1.4, 28.4), "rot_y": 180, "scale": 1.0},
-	{"model": "res://assets/models/arena/TrafficBarrier_2.gltf", "pos": Vector3(8.7, 1.4, 28.4), "rot_y": 0, "scale": 1.0},
-	{"model": "res://assets/models/arena/PlasticBarrier.gltf", "pos": Vector3(22.5, 1.4, 28.4), "rot_y": 180, "scale": 1.0},
-	{"model": "res://assets/models/arena/TrafficBarrier_2.gltf", "pos": Vector3(-28.4, 1.4, -20.1), "rot_y": 90, "scale": 1.0},
-	{"model": "res://assets/models/arena/PlasticBarrier.gltf", "pos": Vector3(-28.4, 1.4, -5.8), "rot_y": 90, "scale": 1.0},
-	{"model": "res://assets/models/arena/TrafficBarrier_2.gltf", "pos": Vector3(-28.4, 1.4, 7.6), "rot_y": 90, "scale": 1.0},
-	{"model": "res://assets/models/arena/PlasticBarrier.gltf", "pos": Vector3(-28.4, 1.4, 21.9), "rot_y": 270, "scale": 1.0},
-	{"model": "res://assets/models/arena/TrafficBarrier_2.gltf", "pos": Vector3(28.4, 1.4, -20), "rot_y": 90, "scale": 1.0},
-	{"model": "res://assets/models/arena/PlasticBarrier.gltf", "pos": Vector3(28.4, 1.4, -6.6), "rot_y": 90, "scale": 1.0},
-	{"model": "res://assets/models/arena/TrafficBarrier_2.gltf", "pos": Vector3(28.4, 1.4, 7.7), "rot_y": 90, "scale": 1.0},
-	{"model": "res://assets/models/arena/PlasticBarrier.gltf", "pos": Vector3(28.4, 1.4, 22.6), "rot_y": 270, "scale": 1.0},
+	{"piece": "concreto", "pos": Vector3(-20.8, 1.4, -28.4), "rot_y": 180, "scale": 1.0},
+	{"piece": "sacos", "pos": Vector3(-5.1, 1.4, -28.4), "rot_y": 180, "scale": 1.0},
+	{"piece": "concreto", "pos": Vector3(8.7, 1.4, -28.4), "rot_y": 0, "scale": 1.0},
+	{"piece": "sacos", "pos": Vector3(22.8, 1.4, -28.4), "rot_y": 180, "scale": 1.0},
+	{"piece": "concreto", "pos": Vector3(-19.8, 1.4, 28.4), "rot_y": 0, "scale": 1.0},
+	{"piece": "sacos", "pos": Vector3(-5.4, 1.4, 28.4), "rot_y": 180, "scale": 1.0},
+	{"piece": "concreto", "pos": Vector3(8.7, 1.4, 28.4), "rot_y": 0, "scale": 1.0},
+	{"piece": "sacos", "pos": Vector3(22.5, 1.4, 28.4), "rot_y": 180, "scale": 1.0},
+	{"piece": "concreto", "pos": Vector3(-28.4, 1.4, -20.1), "rot_y": 90, "scale": 1.0},
+	{"piece": "sacos", "pos": Vector3(-28.4, 1.4, -5.8), "rot_y": 90, "scale": 1.0},
+	{"piece": "concreto", "pos": Vector3(-28.4, 1.4, 7.6), "rot_y": 90, "scale": 1.0},
+	{"piece": "sacos", "pos": Vector3(-28.4, 1.4, 21.9), "rot_y": 270, "scale": 1.0},
+	{"piece": "concreto", "pos": Vector3(28.4, 1.4, -20), "rot_y": 90, "scale": 1.0},
+	{"piece": "sacos", "pos": Vector3(28.4, 1.4, -6.6), "rot_y": 90, "scale": 1.0},
+	{"piece": "concreto", "pos": Vector3(28.4, 1.4, 7.7), "rot_y": 90, "scale": 1.0},
+	{"piece": "sacos", "pos": Vector3(28.4, 1.4, 22.6), "rot_y": 270, "scale": 1.0},
+	{"piece": "cerca", "pos": Vector3(-18.4, 1.4, -28.4), "rot_y": 180, "scale": 1.0},
+	{"piece": "cerca", "pos": Vector3(11.1, 1.4, -28.4), "rot_y": 180, "scale": 1.0},
+	{"piece": "cerca", "pos": Vector3(-17.4, 1.4, 28.4), "rot_y": 0, "scale": 1.0},
+	{"piece": "cerca", "pos": Vector3(11.1, 1.4, 28.4), "rot_y": 0, "scale": 1.0},
+	{"piece": "cerca", "pos": Vector3(-28.4, 1.4, -17.7), "rot_y": 270, "scale": 1.0},
+	{"piece": "cerca", "pos": Vector3(-28.4, 1.4, 10.0), "rot_y": 270, "scale": 1.0},
+	{"piece": "cerca", "pos": Vector3(28.4, 1.4, -17.6), "rot_y": 90, "scale": 1.0},
+	{"piece": "cerca", "pos": Vector3(28.4, 1.4, 10.1), "rot_y": 90, "scale": 1.0},
 ]
 
 ## Postes de luz na linha do muro. O braço aponta para dentro; "tilt_deg" inclina um pouco; "flicker" = luz que falha.

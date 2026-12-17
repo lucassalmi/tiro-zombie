@@ -4,6 +4,7 @@ extends Node3D
 
 const AMMO_SOUND_DB := -6.0
 const GRENADE_SOUND_DB := -9.0
+const AMMO_BOX_SCALE := 1.9 # o modelo tem 26 cm de comprimento: no jogo fica com uns 50 cm
 
 var kind := "ammo"
 var main: Node
@@ -22,23 +23,10 @@ func _ready() -> void:
 		g.position = -box.get_center() * s
 		_vis.add_child(g)
 	else:
-		var mi := MeshInstance3D.new()
-		var bm := BoxMesh.new()
-		bm.size = Vector3(0.5, 0.3, 0.3)
-		mi.mesh = bm
-		var m := StandardMaterial3D.new()
-		m.albedo_color = Color(0.28, 0.33, 0.18)
-		mi.material_override = m
-		_vis.add_child(mi)
-		var stripe := MeshInstance3D.new()
-		var sm := BoxMesh.new()
-		sm.size = Vector3(0.52, 0.06, 0.32)
-		stripe.mesh = sm
-		var m2 := StandardMaterial3D.new()
-		m2.albedo_color = Color(0.9, 0.7, 0.15)
-		stripe.material_override = m2
-		stripe.position.y = 0.05
-		_vis.add_child(stripe)
+		var ammo := PostoKit.make("municao")
+		ammo.scale = Vector3.ONE * AMMO_BOX_SCALE
+		ammo.position.y = -PostoKit.size("municao").y * AMMO_BOX_SCALE / 2.0 # gira em volta do próprio meio
+		_vis.add_child(ammo)
 	var l := OmniLight3D.new()
 	l.light_color = Color(1.0, 0.85, 0.3) if kind == "ammo" else Color(0.4, 1.0, 0.4)
 	l.light_energy = 1.0

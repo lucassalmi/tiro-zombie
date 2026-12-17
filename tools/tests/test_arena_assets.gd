@@ -40,7 +40,10 @@ func _initialize() -> void:
 		var rows: Array = tables[tname]
 		check(rows.size() > 0, "%s tem linhas" % tname)
 		for row in rows:
-			var m: String = row["model"]
+			if row.has("piece"):
+				check(PostoKit.PIECES.has(row["piece"]), "%s: peça existe (%s)" % [tname, row["piece"]])
+				continue
+			var m: String = row.get("model", "")
 			check(m != "" and ResourceLoader.exists(m), "%s: modelo existe (%s)" % [tname, m])
 
 	var dir := DirAccess.open(ARENA_MODELS_DIR)
@@ -61,9 +64,6 @@ func _initialize() -> void:
 	for row in ArenaLayout.INSIDE_DECOR:
 		var h := _model_height(row["model"], row["scale"])
 		check(h <= 0.3 + 0.001, "prop solto baixo (%s: %.2f m)" % [str(row["model"]).get_file(), h])
-	for o in ArenaLayout.OBSTACLES:
-		check(o["model"] != "", "obstáculo %s tem modelo (sem caixa provisória)" % o["id"])
-
 	# nenhuma dessas tabelas cria colisão
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	get_root().add_child(main)

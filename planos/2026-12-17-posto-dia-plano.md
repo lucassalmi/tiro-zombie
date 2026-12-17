@@ -385,3 +385,9 @@ Esta parte é conduzida por quem estiver com o Lucas depois da revisão.
   - depois de mexer, rode `test_arena_obstacles.gd`, `test_arena_navigation.gd` e `test_day_cycle.gd`
   - commit com `git commit -m "Posto: ajuste depois de jogar"`
 - **Quando ele aprovar:** a próxima parte é o zumbi realista (plano 5): `planos/2026-12-17-zumbi-realista-plano.md`. Numa conversa nova com o Sonnet, o Lucas pede: "execute o plano planos/2026-12-17-zumbi-realista-plano.md". A ordem completa está em "Ordem dos planos", no desenho.
+
+## Mudança pedida pelo Lucas em 17/12 (depois das fotos da Tarefa 2)
+
+- A caminhonete e o container voltaram aos lugares de antes. A barreira de concreto foi para (9, −9) e a pilha de caixotes para (−8, 9). São **6 obstáculos** (4 altos, 2 baixos), em vez dos 4 da tabela acima.
+- A caminhonete foi repintada em **camuflado preto**, com o desenho da farda (`assets/models/arena/Vehicle_Pickup.glb`). O helicóptero também: o plano 9 usa `saidas/resgate/helicoptero/uh1y_preto.glb`, no lugar do azul. Os scripts estão em `saidas/posto/_como_foi_feito/`.
+- `test_arena_navigation.gd`: o teste da horda atrás da caminhonete voltou a ser o de antes; entrou a checagem de que ninguém fica preso na barreira e nos caixotes.

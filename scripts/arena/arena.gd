@@ -27,6 +27,7 @@ func build() -> void:
 	_build_obstacles()
 	_build_decor()
 	_build_vegetation()
+	PostoKit.size("municao") # já carrega a caixa de munição: a primeira que cair não engasga o jogo
 	navigation = ArenaNavigation.new()
 	navigation.name = "Navigation"
 	add_child(navigation)
@@ -88,12 +89,8 @@ func _build_walls() -> void:
 		body.add_child(st)
 
 const OBSTACLE_COLLISION_LAYER := 1
-const PLACEHOLDER_COLOR := Color(0.45, 0.45, 0.48)
 
 func _build_obstacles() -> void:
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = PLACEHOLDER_COLOR
-	mat.roughness = 0.9
 	for o in ArenaLayout.OBSTACLES:
 		var h := ArenaLayout.collision_height(o)
 		var s: Vector3 = o["size"]
@@ -104,36 +101,21 @@ func _build_obstacles() -> void:
 		body.rotation_degrees.y = o["rot_y"]
 		add_child(body)
 		var cs := CollisionShape3D.new()
-		var mesh := MeshInstance3D.new()
-		if o["shape"] == "cylinder":
-			var cyl := CylinderShape3D.new()
-			cyl.radius = s.x / 2.0
-			cyl.height = h
-			cs.shape = cyl
-			var cm := CylinderMesh.new()
-			cm.top_radius = s.x / 2.0
-			cm.bottom_radius = s.x / 2.0
-			cm.height = h
-			mesh.mesh = cm
-		else:
-			var box := BoxShape3D.new()
-			box.size = Vector3(s.x, h, s.z)
-			cs.shape = box
-			var bm := BoxMesh.new()
-			bm.size = box.size
-			mesh.mesh = bm
+		cs.shape = _obstacle_shape(o["shape"], s, h)
 		cs.position.y = h / 2.0
 		body.add_child(cs)
-		if o["model"] == "":
-			mesh.position.y = h / 2.0
-			mesh.material_override = mat
-			body.add_child(mesh)
-		else:
-			mesh.free()
-			var scale: float = o["scale"]
-			_add_model(body, o["model"], Vector3.ZERO, 0.0, scale)
-			for off in o["extras"]:
-				_add_model(body, o["model"], off, 0.0, scale)
+		for at in [o.get("at", Vector3.ZERO)] + o["extras"]:
+			_add_model(body, o, at, o.get("piece_rot", 0.0), o["scale"])
+
+func _obstacle_shape(shape: String, size: Vector3, height: float) -> Shape3D:
+	if shape == "cylinder":
+		var cylinder := CylinderShape3D.new()
+		cylinder.radius = size.x / 2.0
+		cylinder.height = height
+		return cylinder
+	var box := BoxShape3D.new()
+	box.size = Vector3(size.x, height, size.z)
+	return box
 
 ## Decoração sem colisão: barricada, postes, lado de fora e props soltos.
 func _build_decor() -> void:
@@ -141,19 +123,25 @@ func _build_decor() -> void:
 	decor.name = "Decor"
 	add_child(decor)
 	for row in ArenaLayout.BARRICADE:
-		_add_model(decor, row["model"], row["pos"], row["rot_y"], row["scale"])
+		_add_model(decor, row, row["pos"], row["rot_y"], row["scale"])
 	for row in ArenaLayout.POSTS:
-		var m := _add_model(decor, row["model"], row["pos"], row["rot_y"], 1.0)
+		var m := _add_model(decor, row, row["pos"], row["rot_y"], 1.0)
 		m.basis = Basis(Vector3.UP, deg_to_rad(row["rot_y"])) * Basis(Vector3.RIGHT, deg_to_rad(row["tilt_deg"]))
 	for row in ArenaLayout.OUTSIDE:
-		var far := _add_model(decor, row["model"], row["pos"], row["rot_y"], row["scale"])
+		var far := _add_model(decor, row, row["pos"], row["rot_y"], row["scale"])
 		_no_shadows(far, "fora")
 	for row in ArenaLayout.INSIDE_DECOR:
-		var small := _add_model(decor, row["model"], row["pos"], row["rot_y"], row["scale"])
+		var small := _add_model(decor, row, row["pos"], row["rot_y"], row["scale"])
 		_no_shadows(small, "dentro")
 
-func _add_model(parent: Node, path: String, pos: Vector3, rot_y: float, scale: float) -> Node3D:
-	var inst := (load(path) as PackedScene).instantiate() as Node3D
+## O que a linha mostra: uma peça do posto ("piece") ou um modelo solto ("model").
+func _instance(row: Dictionary) -> Node3D:
+	if row.has("piece"):
+		return PostoKit.make(row["piece"])
+	return (load(row["model"]) as PackedScene).instantiate() as Node3D
+
+func _add_model(parent: Node, row: Dictionary, pos: Vector3, rot_y: float, scale: float) -> Node3D:
+	var inst := _instance(row)
 	inst.position = pos
 	inst.rotation_degrees.y = rot_y
 	inst.scale = Vector3.ONE * scale
