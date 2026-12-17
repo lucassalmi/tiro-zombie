@@ -123,6 +123,12 @@ func _initialize() -> void:
 	check(car_near >= need, "horda atrás do carro: %d chegam a 3 m do soldado em 15 s (campo aberto: %d; mínimo %d)" % [car_near, open_near, need])
 
 	# Foco 4: reiniciar a cena duas vezes
+	var record_before := FileAccess.get_file_as_string("user://recorde_fase.txt")
+	# a cena reiniciada grava recorde como no jogo: aponta para um arquivo de teste antes do _ready
+	var redirect := func(node: Node) -> void:
+		if node.get("best_path") != null:
+			node.best_path = "user://recorde_teste.txt"
+	node_added.connect(redirect)
 	for n in 2:
 		get_root().get_tree().reload_current_scene()
 		for i in 6:
@@ -132,6 +138,11 @@ func _initialize() -> void:
 		if m2 != null and m2.get("arena") != null:
 			var nv: ArenaNavigation = m2.arena.navigation
 			check(nv.is_ready() and nv.navigation_mesh.get_polygon_count() > 0, "reinício %d: mapa de navegação pronto com polígonos" % (n + 1))
+
+	node_added.disconnect(redirect)
+	if FileAccess.file_exists("user://recorde_teste.txt"):
+		DirAccess.remove_absolute("user://recorde_teste.txt")
+	check(FileAccess.get_file_as_string("user://recorde_fase.txt") == record_before, "reiniciar no teste não grava o recorde de verdade")
 
 	if current_scene:
 		current_scene.queue_free()
