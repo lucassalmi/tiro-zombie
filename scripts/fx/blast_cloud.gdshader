@@ -72,7 +72,7 @@ void vertex() {
 		// vai afinando conforme se espalha: dá para ver quem ficou embaixo
 		float thin = 1.0 / (1.0 + 0.6 * max(tc - 0.4, 0.0));
 		v_alpha = smoothstep(0.0, 0.2, t) * (1.0 - smoothstep(0.3 * life, life, t)) * 0.7 * thin;
-		v_heat = 1.6 * exp(-tc * 2.0) * (1.0 - 0.6 * h2);
+		v_heat = 1.6 * exp(-tc * 2.0) * (1.0 - 0.6 * h2) * (1.0 - smoothstep(0.4, 0.9, tc)); // apaga junto com o fogo: senão a fumaça de noite fica rosada
 	} else if (kind < 1.5) {
 		// fogo
 		float tc = max(t, 0.0);
