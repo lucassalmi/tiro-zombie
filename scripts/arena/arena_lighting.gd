@@ -142,6 +142,7 @@ func apply(h: Dictionary) -> void:
 		l.light_energy = POST_LIGHT_ENERGY * lamps
 	for f in _fireflies:
 		f.emitting = lamps >= FIREFLY_MIN_LAMPS
+		f.visible = f.emitting # parar de emitir não apaga os que já estão no ar
 
 ## A hora da fase, na hora (cancela uma troca em andamento).
 func set_hour(phase: int) -> void:

@@ -28,13 +28,13 @@ func _check_hours(arena: Arena) -> void:
 		await process_frame
 		lit += posts.filter(func(l: OmniLight3D) -> bool: return l.light_energy > 0.0).size()
 	check(lit == 0, "fase 1: postes apagados por 2 s, o que falha também (%d quadros acesos)" % lit)
-	check(fireflies.all(func(f: CPUParticles3D) -> bool: return not f.emitting), "fase 1: sem vaga-lumes")
+	check(fireflies.all(func(f: CPUParticles3D) -> bool: return not f.emitting and not f.visible), "fase 1: sem vaga-lumes na tela")
 
 	light.set_hour(4)
 	check(env.background_color.is_equal_approx(DayCycle.hour(4)["sky"]), "de volta à noite: o céu")
 	check(centers.all(func(l: OmniLight3D) -> bool: return l.visible and is_equal_approx(l.light_energy, 1.6)), "de volta à noite: luzes do meio")
 	check(posts.all(func(l: OmniLight3D) -> bool: return l == light.flicker_light or is_equal_approx(l.light_energy, 4.5)), "de volta à noite: postes")
-	check(fireflies.all(func(f: CPUParticles3D) -> bool: return f.emitting), "de volta à noite: vaga-lumes")
+	check(fireflies.all(func(f: CPUParticles3D) -> bool: return f.emitting and f.visible), "de volta à noite: vaga-lumes")
 
 	light.set_hour(2)
 	light.go_to_hour(3, 6.0)

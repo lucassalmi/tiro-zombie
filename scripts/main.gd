@@ -187,6 +187,7 @@ func _clear_infected() -> void:
 func start_phase(n: int) -> void:
 	_clear_infected()
 	campaign.start(n)
+	arena.lighting.set_hour(n)
 	pending = campaign.take(campaign.stats()["start"])
 	_spawn_cd = 1.5
 	hud.show_phase_banner(START_BANNER_TIME)
@@ -236,6 +237,7 @@ func close_shop() -> void:
 	get_tree().paused = false
 	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
 	campaign.leave_shop()
+	arena.lighting.go_to_hour(campaign.phase, Campaign.BREAK_TIME) # o dia passa durante a contagem
 	hud.clear_notice()
 	hud.show_phase_banner(Campaign.BREAK_TIME)
 	if record_enabled and best_phase > 0 and campaign.phase == best_phase + 1:
@@ -274,6 +276,7 @@ func shop_upgrade_pistol() -> bool:
 func start_at_shop(n: int) -> void:
 	_clear_infected()
 	campaign.start(n)
+	arena.lighting.set_hour(n - 1) # a hora da fase que "acabou"
 	campaign.enter_shop()
 	pending = 0
 	shop.money = Shop.dev_money(n)

@@ -13,14 +13,14 @@ const HOURS: Array[Dictionary] = [
 		"fog": Color(0.50, 0.42, 0.35), "fog_density": 0.006, "lamps": 0.0, "wall_tint": Color(1.0, 1.0, 1.0),
 	},
 	{ # 2: pôr do sol
-		"sky": Color(0.45, 0.25, 0.20), "ambient": Color(0.60, 0.45, 0.42), "ambient_energy": 0.55,
-		"sun_color": Color(1.0, 0.55, 0.35), "sun_energy": 0.9, "sun_rot": Vector3(-10, 70, 0),
+		"sky": Color(0.45, 0.25, 0.20), "ambient": Color(0.74, 0.58, 0.54), "ambient_energy": 0.85,
+		"sun_color": Color(1.0, 0.55, 0.35), "sun_energy": 1.6, "sun_rot": Vector3(-18, 70, 0),
 		"fog": Color(0.35, 0.20, 0.18), "fog_density": 0.007, "lamps": 0.0, "wall_tint": Color(1.0, 1.0, 1.0),
 	},
 	{ # 3: anoitecendo
-		"sky": Color(0.08, 0.08, 0.14), "ambient": Color(0.42, 0.42, 0.60), "ambient_energy": 0.50,
-		"sun_color": Color(0.55, 0.55, 0.85), "sun_energy": 0.4, "sun_rot": Vector3(-40, -20, 0),
-		"fog": Color(0.08, 0.08, 0.13), "fog_density": 0.008, "lamps": 1.0, "wall_tint": Color(1.0, 1.03, 1.12),
+		"sky": Color(0.14, 0.12, 0.19), "ambient": Color(0.60, 0.54, 0.70), "ambient_energy": 0.72,
+		"sun_color": Color(0.80, 0.62, 0.80), "sun_energy": 0.7, "sun_rot": Vector3(-40, -20, 0),
+		"fog": Color(0.15, 0.12, 0.18), "fog_density": 0.008, "lamps": 1.0, "wall_tint": Color(1.0, 1.03, 1.12),
 	},
 	{ # 4: noite (a de sempre)
 		"sky": Color(0.02, 0.025, 0.035), "ambient": Color(0.38, 0.44, 0.58), "ambient_energy": 0.46,

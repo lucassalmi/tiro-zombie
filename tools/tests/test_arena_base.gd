@@ -13,6 +13,7 @@ func _initialize() -> void:
 	if arena == null:
 		finish()
 		return
+	arena.lighting.set_hour(4) # o jogo começa de tarde; as luzes conferidas aqui são as da noite
 
 	var h := ArenaLayout.HALF_SIZE
 	var t := ArenaLayout.WALL_THICKNESS
