@@ -16,7 +16,7 @@ Se ficar longo e cansativo demais, os números da tabela serão ajustados jogand
 - **Pausa entre as fases:** a fita mostra **"FASE 2"**.
 - **Morreu, recomeça da fase 1.** Nas palavras dele, "é a dureza da vida".
 - **Tela de morte:** "FASE 3 · FALTAVAM 12 INFECTADOS". Quando falta só um, fica "FASE 3 · FALTAVA 1 INFECTADO".
-- **Final:** quando cai o último dos 250 da fase 7, aparece "RESGATE EM 60s" e **a horda volta sem limite** (o +2 infinito de antes). Um helicóptero **militar** chega com um **atirador**: um soldado com a mesma skin do jogador, armado com uma **M4**, que **não morre**. Ele começa a atirar quando o helicóptero se aproxima da arena e continua atirando depois do pouso. **Sem helipad** (17/12): o pouso é num dos 4 cantos, sorteado. **Não tem texto final:** o fim é uma cinemática (veja "Resgate de helicóptero e a cena final").
+- **Final:** quando cai o último dos 250 da fase 7, aparece "RESGATE EM 60s" e **a horda volta com o +2 até um teto de 450 infectados** (Lucas, 17/12, para não pesar no computador; antes era sem limite). Um helicóptero **militar** chega com um **atirador**: um soldado com a mesma skin do jogador, armado com uma **M4**, que **não morre**. Ele começa a atirar quando o helicóptero se aproxima da arena e continua atirando depois do pouso. **Sem helipad** (17/12): o pouso é num dos 4 cantos, sorteado. **Não tem texto final:** o fim é uma cinemática (veja "Resgate de helicóptero e a cena final").
 - **Armas e dinheiro:** ao passar de fase o jogador ganha dinheiro e compra armas do Ultimate Gun Pack (Quaternius, CC0, já baixado em `C:\Zombie\downloads\ultimate-gun-pack`).
   - A cada fase aparece uma arma nova na loja.
   - **A pistola fica sempre**, como arma secundária.
@@ -38,9 +38,9 @@ Se ficar longo e cansativo demais, os números da tabela serão ajustados jogand
 | 6 | 200 | o último morre + **boss forte** (Rei dos Esporos) |
 | 7 | 250 | o último morre; depois vem o **resgate** (helicóptero) |
 
-- **O boss forte fica na fase 6** (decisão do Lucas, 17/12), a penúltima. A fase 7 é só horda normal: quando cai o último dos 250, começa o "RESGATE EM 60s" com infectados sem limite.
+- **O boss forte fica na fase 6** (decisão do Lucas, 17/12), a penúltima. A fase 7 é só horda normal: quando cai o último dos 250, começa o "RESGATE EM 60s" com até 450 infectados (veja o teto na seção do resgate).
 
-Total: 960 infectados, mais a horda sem limite do resgate.
+Total: 960 infectados, mais até 450 no resgate.
 
 ## A conta do +2
 - A fase começa com alguns infectados saindo do chão. Cada kill chama mais 2, até o total da fase ter saído. Depois disso não sai mais nenhum, e o jogador mata os que restam.
@@ -756,7 +756,7 @@ Os números de raio e de chance são o primeiro chute do Opus e se ajustam depoi
   | fase 6 (Rei dos Esporos) | Bullpup grande | `Bullpup_1` (o maior, com empunhadura, o de baixo na imagem) | 35 | 12 | 60 | 420 | fase 6: 5 tiros (0,42 s) | $4.500 |
   | fase 7 (resgate) | Pistola reforçada nível 2 | (a mesma) | 42 | até 6,7 | 12 | 280 | fase 7: 4 tiros em vez de 5 | $1.500 |
 
-  - Cada loja tem uma coisa nova. A pistola nível 2 fica para a última fase, para a horda sem fim do resgate.
+  - Cada loja tem uma coisa nova. A pistola nível 2 fica para a última fase, para a horda do resgate.
   - **Reserva máxima:** M4 e AK 300, bullpup 320, bullpup grande 360, escopeta 48 cartuchos, escopeta de combate 64. A pistola continua infinita.
   - **Munição total:** pente + reserva. Escopeta: 6 + 48 = 54. Escopeta de combate: 8 + 64 = 72. Toda pausa entre fases enche tudo de novo.
 - **Escopetas equilibradas** (só existe uma arma principal):
@@ -944,9 +944,10 @@ Medidas exatas, cores de "passar o mouse", nomes das funções internas e se os 
   - *(número do Opus)* ainda passa dos corredores mais rápidos da fase 7, que chegam a 4,9 m/s; andar continua 4,8 m/s
   - o deslize e o gasto de fôlego não mudam *(decisão do Opus)*
   - ao morrer ou recomeçar, a corrida volta ao normal
-- **a horda volta sem limite** *(conta do Opus)*:
+- **a horda volta com o +2, até o teto de 450** *(teto: decisão do Lucas, 17/12, para não pesar na placa de vídeo e no processador; a conta é do Opus)*:
   - começa com 12 chegando, que é o começo da fase 7
-  - cada infectado que morre chama mais 2, para sempre, com a força da fase 7 e o mesmo limite de vivos ao mesmo tempo da fase 7
+  - cada infectado que morre chama mais 2, com a força da fase 7, até terem saído **450 no resgate** (contando os 12 do começo); depois disso não vem mais ninguém
+  - ao mesmo tempo no mapa continua o limite de vivos da fase 7 (90), como hoje
   - vale também para as mortes do atirador: é a regra dos esporos
 - **o canto do pouso é sorteado** entre os 4, menos o canto mais perto do soldado nessa hora *(decisão do Opus: senão ele poderia já estar parado lá e não precisar correr)*. Ninguém sabe qual foi sorteado até o helicóptero aparecer.
 
@@ -1027,7 +1028,7 @@ Medidas exatas, cores de "passar o mouse", nomes das funções internas e se os 
 
 ### Como fica por dentro *(decisões do Opus)*
 1. **Campanha:** depois do último da fase 7 vem a etapa "resgate". A vitória de hoje (o "won") só chega no fim da cena final.
-2. **Horda do resgate:** sem total, +2 por morte e o limite de vivos da fase 7.
+2. **Horda do resgate:** no máximo 450 no total, +2 por morte e o limite de vivos da fase 7 (90).
 3. **Os 4 cantos do pouso:** ficam numa tabela, medidos com o modelo do helicóptero. O corpo e a hélice precisam caber sem bater no muro, nos postes, nas luzes do meio, nos obstáculos ou na boca dos túneis.
 4. **O helicóptero:**
    - o UH-1Y que o Lucas baixou (medidas mais abaixo), com a hélice principal e a de trás girando
