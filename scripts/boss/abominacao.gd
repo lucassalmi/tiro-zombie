@@ -8,6 +8,7 @@ signal killed(boss: Abominacao)
 const TITLE := "O ABOMINAÇÃO" # tela de morte
 const BAR_NAME := "ABOMINAÇÃO" # barra de vida
 const ARRIVAL_TEXT := "O ABOMINAÇÃO CHEGOU" # faixa de mensagens
+const HEIGHT := AbominacaoLook.TARGET_HEIGHT # a terra que se abre é desse tamanho
 
 const MAX_HP := 6000.0
 const GRENADE_FACTOR := 4.0

@@ -12,6 +12,8 @@ const CAM_OFFSET := Vector3(0, 14.5, 8.0)
 const BEST_PATH := "user://recorde_fase.txt" # 0 = nenhum, 1 a 7 = fase alcançada, 8 = zerou
 const START_BANNER_TIME := 3.0
 const CLOSE_LOCK := 0.4
+const SHOP_AFTER_FALL := 2.0 # o boss caiu: a loja abre depois disso (pedido do Lucas)
+const BLAST_RADIUS := 5.5
 
 ## Fica verdadeiro depois da primeira abertura; sobrevive ao reload_current_scene.
 static var intro_done := false
@@ -26,6 +28,7 @@ var listener: AudioListener3D
 var world: Node3D
 var arena: Arena
 var zombies_node: Node3D
+var boss_fight: BossFight # só durante (e logo depois) da luta com um boss
 
 var kills := 0
 var pending := 0
@@ -126,7 +129,9 @@ func _ready() -> void:
 		_resume(retry)
 	else:
 		Checkpoint.forget()
-		if dev_run and first >= 2: # testar uma fase começa pela loja de antes dela
+		if dev_run and wants_boss_arg(args): # "3b": direto na luta
+			start_boss_test(first)
+		elif dev_run and first >= 2: # testar uma fase começa pela loja de antes dela
 			start_at_shop(first)
 		else:
 			start_phase(first)
@@ -201,12 +206,48 @@ func _clear_infected() -> void:
 
 func start_phase(n: int) -> void:
 	_clear_infected()
+	_end_boss_fight()
 	campaign.start(n)
 	arena.lighting.set_hour(n)
 	pending = campaign.take(campaign.stats()["start"])
 	_spawn_cd = 1.5
 	hud.show_phase_banner(START_BANNER_TIME)
 	_save_record(record_now())
+
+# ---------------- boss ----------------
+
+func _start_boss() -> void:
+	_end_boss_fight()
+	boss_fight = BossFight.new()
+	world.add_child(boss_fight)
+	boss_fight.boss_killed.connect(_on_boss_killed)
+	boss_fight.start(self, Phases.boss_of(campaign.phase))
+
+func _end_boss_fight() -> void:
+	if boss_fight != null and is_instance_valid(boss_fight):
+		boss_fight.free_now()
+	boss_fight = null
+
+## O boss caiu: a fase fecha como no último infectado (menos se o soldado já morreu).
+func _on_boss_killed() -> void:
+	kills += 1
+	if player.dead:
+		return
+	match campaign.on_boss_killed():
+		"phase_done":
+			_phase_done()
+			boss_fight.clear()
+		"won":
+			_win()
+
+## "3b" no Jogar fase.bat: a fase com a horda já vencida, direto na luta, com a AK (a vida dele foi pensada nela).
+func start_boss_test(n: int) -> void:
+	start_phase(n)
+	campaign.skip_to_boss()
+	pending = 0
+	shop.owned.assign(["rifle", "ak"])
+	player.give_primary("ak")
+	_start_boss()
 
 ## Caiu o último da fase: paga, avisa e começa a esperar a loja.
 func _phase_done() -> void:
@@ -233,6 +274,8 @@ func _tick_shop_wait(delta: float) -> void:
 	if _shop_wait < 0.0:
 		return
 	_shop_wait += delta
+	if boss_fight != null and boss_fight.boss_falling(): # caindo, faltam SHOP_AFTER_FALL depois do chão
+		_shop_wait = minf(_shop_wait, Shop.MIN_WAIT - SHOP_AFTER_FALL)
 	if Shop.ready_to_open(_shop_wait, get_tree().get_nodes_in_group("crawlers").size()):
 		open_shop()
 
@@ -291,6 +334,7 @@ func shop_upgrade_pistol() -> bool:
 ## Teste pelo Jogar fase.bat: começa na loja de antes da fase n, com o dinheiro das anteriores.
 func start_at_shop(n: int) -> void:
 	_clear_infected()
+	_end_boss_fight()
 	campaign.start(n)
 	arena.lighting.set_hour(n - 1) # a hora da fase que "acabou"
 	campaign.enter_shop()
@@ -421,6 +465,9 @@ func _on_zombie_killed(z: Zombie) -> void:
 		"kill":
 			pending += campaign.take(2)
 			_roll_drop(z.global_position)
+		"boss": # o último caiu: quem fecha a fase é o boss
+			pending = 0
+			_start_boss()
 		"phase_done":
 			_phase_done()
 		"won":
@@ -455,18 +502,21 @@ func explode(pos: Vector3) -> void:
 	sfx.play("explosion", 0.0, 0.1)
 	var d_player := pos.distance_to(player.global_position)
 	shake(clamp(1.1 - d_player / 25.0, 0.3, 1.0))
-	var R := 5.5
-	for z in get_tree().get_nodes_in_group("zombies"):
-		var zz := z as Zombie
-		var d := zz.global_position.distance_to(pos)
-		if d < R:
-			var k := 1.0 - d / R
-			var push := zz.global_position - pos
-			push.y = 0.0
-			push = push.normalized() * (2.0 + 9.0 * k)
-			zz.explode_damage(70.0 + 200.0 * k, push)
+	for group in ["zombies", "bosses"]:
+		for body in get_tree().get_nodes_in_group(group):
+			_blast(body, pos)
 	if d_player < 4.0 and not player.dead and campaign.state != "won": # depois de ganhar, nada tira a vitória
 		player.take_damage(45.0 * (1.0 - d_player / 4.0))
+
+## A explosão num infectado ou num boss: mais dano e empurrão quanto mais perto.
+func _blast(body: Node3D, pos: Vector3) -> void:
+	var d := body.global_position.distance_to(pos)
+	if d >= BLAST_RADIUS:
+		return
+	var k := 1.0 - d / BLAST_RADIUS
+	var push := body.global_position - pos
+	push.y = 0.0
+	body.explode_damage(70.0 + 200.0 * k, push.normalized() * (2.0 + 9.0 * k))
 
 # ---------------- fim de jogo ----------------
 

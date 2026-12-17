@@ -15,4 +15,17 @@ func _initialize() -> void:
 			var wname: String = Weapons.TABLE[id]["name"]
 			var w := HudCorners.weapon_width(vs, wname, "360")
 			check(w > 0.0 and w <= vs.x * 0.45, "%s: o nome %s cabe no canto (%.0f)" % [vs, wname, w])
+	_check_boss_bar()
 	finish()
+
+func _check_boss_bar() -> void:
+	if not ResourceLoader.exists("res://scripts/hud/hud_boss_bar.gd"):
+		check(false, "existe o scripts/hud/hud_boss_bar.gd")
+		return
+	var bar: GDScript = load("res://scripts/hud/hud_boss_bar.gd")
+	for vs in [Vector2(1600, 900), Vector2(1280, 720), Vector2(2560, 1080)]:
+		var r: Rect2 = bar.bar_rect(vs)
+		var s := HudStyle.scale_for(vs)
+		check(Rect2(Vector2.ZERO, vs).encloses(r) and absf(r.get_center().x - vs.x / 2.0) < 0.01, "%s: a barra do boss cabe e fica no meio" % vs)
+		check(r.position.y - 14.0 * s > HudTape.tape_rect(vs).end.y + 62.0 * s, "%s: a barra fica abaixo da faixa de mensagens" % vs)
+	check(bar.fill(3000.0, 6000.0) == 0.5 and bar.fill(-10.0, 6000.0) == 0.0, "a barra enche conforme a vida")

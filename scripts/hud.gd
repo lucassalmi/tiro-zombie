@@ -73,6 +73,7 @@ func _draw() -> void:
 
 	# topo: fita de quarentena, +N e faixa de mensagens
 	HudTape.draw(self)
+	HudBossBar.draw(self)
 
 	# mira com anel de munição e arco de fôlego; vida e arma nos cantos
 	HudAim.draw(self)
