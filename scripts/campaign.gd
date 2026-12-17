@@ -9,7 +9,7 @@ var phase := 1
 var phase_kills := 0
 var called := 0 # quantos da fase já saíram (vivos + fila + mortos)
 var done_phase := 0 # fase que acabou de fechar (0 = nenhuma); a fita a mostra completa
-var state := "fight" # "fight" | "shop" (espera e loja) | "break" | "won"
+var state := "fight" # "fight" | "boss" | "shop" (espera e loja) | "break" | "won"
 var break_t := 0.0
 var time := 0.0
 
@@ -30,19 +30,41 @@ func stats() -> Dictionary:
 func remaining() -> int:
 	return maxi(0, goal() - phase_kills)
 
-## Chama até n infectados do total da fase e devolve quantos vieram (0 quando o total já saiu).
+## Chama até n infectados do total da fase e devolve quantos vieram (0 quando o total já saiu e na luta com o boss).
 func take(n: int) -> int:
+	if state == "boss":
+		return 0
 	var k := clampi(goal() - called, 0, n)
 	called += k
 	return k
 
-## Devolve "kill", "phase_done", "won" ou "" (mortes fora da luta não contam).
+## Devolve "kill", "boss", "phase_done", "won" ou "" (mortes fora da luta não contam).
 func on_kill() -> String:
 	if state != "fight":
 		return ""
 	phase_kills += 1
 	if phase_kills < goal():
 		return "kill"
+	if Phases.boss_of(phase) != "":
+		state = "boss"
+		return "boss"
+	return _close_phase()
+
+## O boss caiu: agora a fase fecha. Devolve "phase_done", "won" ou "" (fora da luta com ele).
+func on_boss_killed() -> String:
+	if state != "boss":
+		return ""
+	return _close_phase()
+
+## Para o teste "3b" do Jogar fase.bat: a fase com a horda já vencida, direto no boss.
+func skip_to_boss() -> void:
+	if Phases.boss_of(phase) == "":
+		return
+	phase_kills = goal()
+	called = goal()
+	state = "boss"
+
+func _close_phase() -> String:
 	if phase >= Phases.count():
 		state = "won"
 		return "won"

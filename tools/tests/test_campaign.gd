@@ -13,6 +13,8 @@ func _initialize() -> void:
 	_test_every_phase()
 	_test_break()
 	_test_win_and_limits()
+	_test_boss()
+	_test_boss_args()
 	finish()
 
 func _test_table() -> void:
@@ -66,7 +68,8 @@ func _test_every_phase() -> void:
 		check(always_two, "fase %d: cada chamada traz 2 (ou nada)" % n)
 		check(line == 0, "fase %d: não sobra ninguém (sobrou %d)" % [n, line])
 		check(called == g, "fase %d: chamou exatamente %d (chamou %d)" % [n, g, called])
-		check(ev == ("won" if n == 7 else "phase_done"), "fase %d: termina com %s" % [n, ev])
+		var last: String = "won" if n == 7 else ("boss" if Phases.boss_of(n) != "" else "phase_done")
+		check(ev == last, "fase %d: termina com %s" % [n, ev])
 
 func _test_break() -> void:
 	var c := Campaign.new()
@@ -115,3 +118,39 @@ func _test_win_and_limits() -> void:
 	check(c.phase == 1, "start(0) é a fase 1")
 	c.start(9)
 	check(c.phase == 7 and c.phase_kills == 0 and c.called == 0 and c.state == "fight", "start(9) é a fase 7")
+
+## Na fase com boss, o último infectado não fecha a fase: quem fecha é a morte do boss.
+func _test_boss() -> void:
+	check(Phases.boss_of(3) == "abominacao", "a fase 3 tem o Abominação")
+	check(Phases.boss_of(2) == "" and Phases.boss_of(7) == "" and Phases.boss_of(99) == "", "as outras não têm (por enquanto)")
+	var c := Campaign.new()
+	c.start(3)
+	for i in 99:
+		c.on_kill()
+	check(c.on_kill() == "boss" and c.state == "boss", "o 100º kill chama o boss")
+	check(c.phase == 3 and c.phase_kills == 100 and c.remaining() == 0 and c.done_phase == 0, "a fase 3 ainda não fechou")
+	check(c.on_kill() == "" and c.phase_kills == 100, "metade rastejando que morre na luta não conta")
+	check(c.take(5) == 0, "na luta ninguém mais nasce")
+	var t := c.time
+	check(c.tick(1.0) == "" and is_equal_approx(c.time, t + 1.0), "na luta o tempo conta")
+	check(c.on_boss_killed() == "phase_done", "o boss morto fecha a fase")
+	check(c.done_phase == 3 and c.phase == 4 and c.phase_kills == 0 and c.called == 0 and c.state == "shop", "e vai para a loja da fase 4")
+	check(c.on_boss_killed() == "" and c.phase == 4, "fora da luta, boss morto não faz nada")
+	c.start(2)
+	for i in 69:
+		c.on_kill()
+	check(c.on_kill() == "phase_done", "a fase 2 fecha no último infectado, sem boss")
+	c.start(3)
+	c.skip_to_boss()
+	check(c.state == "boss" and c.phase_kills == 100 and c.called == 100, "3b: começa já na luta")
+	c.start(2)
+	c.skip_to_boss()
+	check(c.state == "fight" and c.phase_kills == 0, "sem boss, 3b não faz nada")
+
+func _test_boss_args() -> void:
+	var ms: GDScript = load("res://scripts/main.gd")
+	check(ms.parse_phase_arg(PackedStringArray(["--fase=3b"])) == 3, "3b é a fase 3")
+	check(ms.has_phase_arg(PackedStringArray(["--fase=3b"])), "3b é um teste de fase")
+	check(ms.wants_boss_arg(PackedStringArray(["--fase=3b"])), "3b pede o boss")
+	for args in [["--fase=3"], ["--fase=2b"], ["--fase=xb"]]:
+		check(not ms.wants_boss_arg(PackedStringArray(args)), "%s não pede boss" % str(args))

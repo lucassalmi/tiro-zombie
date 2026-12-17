@@ -24,6 +24,7 @@ func _initialize() -> void:
 	check(HudScreens.death_subtitle(2, 70) == "FASE 2 · FALTAVAM 70 INFECTADOS", "faltavam 70")
 	check(HudScreens.phase_death_lines(157, 754.0, 4) == ["MORTES  157", "TEMPO  12:34", "RECORDE  FASE 4"], "linhas da morte nas fases")
 	check(HudScreens.victory_lines(960, 1500.0) == ["MORTES  960", "TEMPO  25:00"], "linhas da vitória")
+	check(HudScreens.death_subtitle(3, 0, "O ABOMINAÇÃO") == "FASE 3 · FALTAVA O ABOMINAÇÃO", "morreu na luta com o boss")
 	check(HudScreens.death_footer(6) == "ENTER PARA VOLTAR À FASE 5", "morreu na 6, o rodapé manda para a 5")
 	check(HudScreens.death_footer(2) == "ENTER PARA VOLTAR À FASE 1", "morreu na 2, o rodapé manda para a 1")
 	check(HudScreens.death_footer(1) == "ENTER PARA RECOMEÇAR A FASE 1", "na fase 1, recomeça a 1")

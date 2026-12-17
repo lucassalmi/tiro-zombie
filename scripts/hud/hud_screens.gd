@@ -19,7 +19,9 @@ static func time_text(sec: float) -> String:
 	var total := int(sec)
 	return "%d:%02d" % [total / 60, total % 60]
 
-static func death_subtitle(phase: int, remaining: int) -> String:
+static func death_subtitle(phase: int, remaining: int, boss_title := "") -> String:
+	if boss_title != "":
+		return "FASE %d · FALTAVA %s" % [phase, boss_title]
 	if remaining == 1:
 		return "FASE %d · FALTAVA 1 INFECTADO" % phase
 	return "FASE %d · FALTAVAM %d INFECTADOS" % [phase, remaining]
