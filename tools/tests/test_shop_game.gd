@@ -46,6 +46,15 @@ func _fake_crawler() -> Node3D:
 	main.zombies_node.add_child(c)
 	return c
 
+## Uma caixa caída aos pés do soldado, como as dos infectados.
+func _drop_box(kind: String) -> void:
+	var box := Pickup.new()
+	box.kind = kind
+	box.main = main
+	box.player = p
+	box.position = Vector3(p.global_position.x, 0.0, p.global_position.z)
+	main.world.add_child(box)
+
 func _tap(action: String) -> void:
 	Input.action_press(action)
 	await _frames(3)
@@ -67,6 +76,7 @@ func _initialize() -> void:
 	await _test_phase_done_and_wait()
 	await _test_buy_and_equip()
 	await _test_close()
+	await _test_double_click_next()
 	await _test_crawlers()
 	await _test_escape_while_waiting()
 	await _test_last_phase()
@@ -89,7 +99,13 @@ func _test_phase_done_and_wait() -> void:
 	check(main.hud.logic.message == "FASE 1 CONCLUÍDA  +$1.000", "aviso do dinheiro (%s)" % main.hud.logic.message)
 	check(HudTape.row_numbers(c) == [1, 50, 50] and not main.hud.logic.banner_on(), "a fita mostra a fase 1 completa, sem faixa")
 	check(not main.shop_open and not paused, "a loja não abre na hora")
-	await _frames(84)
+	var grenades: int = p.grenades
+	_drop_box("ammo")
+	_drop_box("grenade")
+	await _frames(3)
+	check(sounds.has("ammo_pickup") and p.grenades == mini(grenades + 1, 6), "na espera as caixas ainda são pegas (%d granadas)" % p.grenades)
+	check(main.hud.logic.message == "FASE 1 CONCLUÍDA  +$1.000", "pegar caixa não apaga o aviso do dinheiro (%s)" % main.hud.logic.message)
+	await _frames(81)
 	check(not main.shop_open, "com 1,4 s a loja ainda não abriu")
 	await _frames(12)
 	check(main.shop_open and paused and opened == 1, "com 1,6 s a loja abriu uma vez e o jogo parou (%d)" % opened)
@@ -126,10 +142,27 @@ func _test_close() -> void:
 	await _frames(10)
 	check(p.controls_locked and p.ammo["rifle"] == 30, "com o botão apertado não sai tiro")
 	Input.action_release("shoot")
-	await _frames(3)
+	await _frames(30)
 	check(not p.controls_locked, "solto o botão, o soldado volta")
 	main.close_shop()
 	check(closed == 1, "fechar com a loja fechada não faz nada")
+
+## O segundo clique de um clique duplo em PRÓXIMA FASE chega com a loja já fechada: não pode virar tiro.
+func _test_double_click_next() -> void:
+	main.open_shop()
+	p.ammo["rifle"] = 30
+	main.close_shop()
+	await _frames(6)
+	Input.action_press("shoot")
+	await _frames(6)
+	check(p.ammo["rifle"] == 30, "o segundo clique não atira (%d balas)" % p.ammo["rifle"])
+	Input.action_release("shoot")
+	await _frames(30)
+	check(not p.controls_locked, "meio segundo depois o soldado está solto")
+	Input.action_press("shoot")
+	await _frames(6)
+	check(p.ammo["rifle"] < 30, "um clique depois atira normal (%d balas)" % p.ammo["rifle"])
+	Input.action_release("shoot")
 
 ## A metade da granada some antes; e a loja nunca deixa de abrir. A munição abre cheia.
 func _test_crawlers() -> void:

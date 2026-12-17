@@ -46,4 +46,4 @@ Campanha de 7 fases: cada fase tem um total de infectados, e **cada um que você
 - `tools/` → testes automáticos (bot que joga sozinho e tira prints)
 - `assets/ui/guns/` → fotos das armas que aparecem na loja (feitas por `tools/shop_icons.gd`)
 - `assets/models/arena/` → modelos da arena (caminhão, barris, árvores...)
-- `assets/CREDITS.txt` → origem dos modelos e dos sons (todos CC0)
+- `assets/CREDITS.txt` → origem e licença dos modelos e dos sons (nem tudo é CC0: confira lá antes de publicar o jogo)

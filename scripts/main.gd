@@ -11,6 +11,7 @@ const MAX_ALIVE := 90 # limite de zumbis vivos ao mesmo tempo (o resto espera na
 const CAM_OFFSET := Vector3(0, 14.5, 8.0)
 const BEST_PATH := "user://recorde_fase.txt" # 0 = nenhum, 1 a 7 = fase alcançada, 8 = zerou
 const START_BANNER_TIME := 3.0
+const CLOSE_LOCK := 0.4
 
 ## Fica verdadeiro depois da primeira abertura; sobrevive ao reload_current_scene.
 static var intro_done := false
@@ -44,6 +45,7 @@ var auto_aim: Variant = null # usado só pelo teste automático (tools/playtest.
 var in_intro := false
 var _intro: Intro
 var _release_lock := false # soldado continua travado até soltar as teclas de ação
+var _close_lock := 0.0 # tempo mínimo travado depois de fechar a loja: segura o segundo clique de um clique duplo
 var _intro_end_frame := -1
 
 func _ready() -> void:
@@ -240,6 +242,7 @@ func close_shop() -> void:
 		hud.notify("NOVO RECORDE")
 	player.controls_locked = true # o clique em PRÓXIMA FASE não vira tiro
 	_release_lock = true
+	_close_lock = CLOSE_LOCK
 	sfx.play("click")
 	shop_closed.emit()
 
@@ -283,7 +286,8 @@ func infected_count() -> int:
 	return alive_count() + pending
 
 func _process(delta: float) -> void:
-	if _release_lock and not in_intro and not _actions_held():
+	_close_lock = maxf(0.0, _close_lock - delta)
+	if _release_lock and _close_lock == 0.0 and not in_intro and not _actions_held():
 		player.controls_locked = false
 		_release_lock = false
 	# Esc que pulou a abertura neste mesmo quadro não pausa
@@ -346,8 +350,10 @@ func _update_listener() -> void:
 func shake(amount: float) -> void:
 	_trauma = min(1.0, _trauma + amount)
 
+## Aviso de caixa pega. Na espera da loja não troca o aviso da fase e do dinheiro.
 func notify(t: String) -> void:
-	hud.notify(t)
+	if _shop_wait < 0.0:
+		hud.notify(t)
 
 func alive_count() -> int:
 	return get_tree().get_nodes_in_group("zombies").size()

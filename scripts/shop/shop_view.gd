@@ -4,6 +4,7 @@ extends Control
 ## Cada mudança monta a tela de novo.
 
 const DESIGN_U := 16.0 # 1% da largura do desenho, em 1600x900
+const DESIGN_HEIGHT := 56.25 # altura do desenho em u (900 / 16)
 const WIDE := 4 # até 4 cartões numa fileira; mais que isso, duas fileiras de 3
 const NARROW := 3
 # depois de MELHORAR, o botão do próximo nível nasce no mesmo lugar: ignora o segundo clique de um clique duplo
@@ -60,7 +61,8 @@ func build(vs: Vector2) -> void:
 	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_content.add_child(dim)
 
-	var u := minf(HudStyle.scale_for(vs) * DESIGN_U, vs.x / 100.0)
+	# cabe na largura e na altura: numa janela baixa tudo encolhe junto
+	var u := minf(HudStyle.scale_for(vs) * DESIGN_U, minf(vs.x / 100.0, vs.y / DESIGN_HEIGHT))
 	var left := (vs.x - 100.0 * u) * 0.5 # em telas mais largas o desenho fica no meio
 	_build_title(u, left)
 	_build_money(u, left)

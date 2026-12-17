@@ -2,7 +2,8 @@ extends "res://tools/tests/test_base.gd"
 ## A tela da loja: cartões, textos, botões, pistola, medidas em 3 resoluções e fechar.
 ## Rodar com: --fixed-fps 60
 
-const SIZES := [Vector2(1600, 900), Vector2(1280, 720), Vector2(2560, 1080)]
+# as três do plano e duas janelas baixas, de quando se arrasta a borda
+const SIZES := [Vector2(1600, 900), Vector2(1280, 720), Vector2(2560, 1080), Vector2(1280, 600), Vector2(1920, 500)]
 
 var main: Node
 var p: Player
