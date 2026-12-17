@@ -39,6 +39,7 @@ func _initialize() -> void:
 	check(not view.visible, "sem loja, a tela fica escondida")
 	await _test_content()
 	await _test_clicks()
+	await _test_double_click()
 	await _test_sizes()
 	_test_close()
 	main.queue_free()
@@ -98,6 +99,39 @@ func _test_clicks() -> void:
 	p.pistol_level = 0
 	main.shop_changed.emit()
 	check(view.pistol_button.disabled and view.pistol_button.text == "SEM $ SUFICIENTES", "sem dinheiro para melhorar")
+
+## Clique de mouse de verdade (apertar e soltar) num ponto da tela.
+func _click(at: Vector2) -> void:
+	for pressed in [true, false]:
+		var ev := InputEventMouseButton.new()
+		ev.button_index = MOUSE_BUTTON_LEFT
+		ev.pressed = pressed
+		ev.position = at
+		ev.global_position = at
+		get_root().push_input(ev)
+		await _frames(1)
+
+## Na loja 7 o nível 2 da pistola abre assim que o 1 é comprado, com o botão no mesmo lugar:
+## o segundo clique de um clique duplo não pode cobrar.
+func _test_double_click() -> void:
+	main.close_shop()
+	main.start_at_shop(7)
+	await _until_open()
+	get_root().size = Vector2i(1600, 900)
+	var shop: Shop = main.shop
+	shop.money = 2300
+	p.pistol_level = 0
+	main.shop_changed.emit()
+	await _frames(2)
+	var at: Vector2 = view.pistol_button.get_global_rect().get_center()
+	await _click(at)
+	check(p.pistol_level == 1 and shop.money == 1500, "o clique de verdade melhora a pistola (nível %d, $%d)" % [p.pistol_level, shop.money])
+	await _frames(6)
+	await _click(at)
+	check(p.pistol_level == 1 and shop.money == 1500, "o segundo clique de um clique duplo não cobra (nível %d, $%d)" % [p.pistol_level, shop.money])
+	await _frames(60)
+	await _click(view.pistol_button.get_global_rect().get_center())
+	check(p.pistol_level == 2 and shop.money == 0, "um clique depois, com calma, compra o nível 2 (nível %d, $%d)" % [p.pistol_level, shop.money])
 
 func _test_sizes() -> void:
 	main.close_shop()

@@ -6,6 +6,8 @@ extends Control
 const DESIGN_U := 16.0 # 1% da largura do desenho, em 1600x900
 const WIDE := 4 # até 4 cartões numa fileira; mais que isso, duas fileiras de 3
 const NARROW := 3
+# depois de MELHORAR, o botão do próximo nível nasce no mesmo lugar: ignora o segundo clique de um clique duplo
+const UPGRADE_GUARD := 0.6
 
 var main: Node
 var cards: Array[ShopCard] = []
@@ -19,6 +21,7 @@ var subtitle_box: Control
 var money_box: Control
 var pistol_box: Control
 var _content: Control
+var _upgrade_wait := 0.0
 
 func setup(main_node: Node) -> void:
 	main = main_node
@@ -30,8 +33,12 @@ func setup(main_node: Node) -> void:
 	main.shop_closed.connect(hide)
 	get_viewport().size_changed.connect(_rebuild)
 
+func _process(delta: float) -> void:
+	_upgrade_wait = maxf(0.0, _upgrade_wait - delta)
+
 func _open() -> void:
 	visible = true
+	_upgrade_wait = 0.0
 	_rebuild()
 
 func _rebuild() -> void:
@@ -156,8 +163,14 @@ func _pistol_action(u: float, level: int) -> Control:
 	pistol_button = ShopWidgets.button(pistol_action, "buy" if state == "upgrade" else "poor", u, ShopWidgets.px(u, 1.2), Vector2(u, u * 0.55))
 	pistol_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	if state == "upgrade":
-		pistol_button.pressed.connect(func() -> void: main.shop_upgrade_pistol())
+		pistol_button.pressed.connect(_upgrade_pistol)
 	return pistol_button
+
+func _upgrade_pistol() -> void:
+	if _upgrade_wait > 0.0:
+		return
+	_upgrade_wait = UPGRADE_GUARD
+	main.shop_upgrade_pistol()
 
 func _build_next(u: float, left: float, height: float) -> void:
 	next_button = ShopWidgets.button(Shop.NEXT_BUTTON, "buy", u, ShopWidgets.px(u, 2.2), Vector2(2.6, 1.1) * u)
