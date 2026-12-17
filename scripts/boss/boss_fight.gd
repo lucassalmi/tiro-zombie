@@ -30,6 +30,7 @@ var _id := ""
 var _t := 0.0
 var _since_burst := 0.0
 var _since_death := -1.0
+var _opened := false # a terra abre uma vez só (depois que a cratera some, `ground` volta a ser nulo)
 var _ratio := 1.0
 var _rng := RandomNumberGenerator.new()
 
@@ -121,7 +122,8 @@ func _process(delta: float) -> void:
 	if _main == null:
 		return
 	_t += delta
-	if ground == null and _t >= ARRIVAL_DELAY:
+	if not _opened and _t >= ARRIVAL_DELAY:
+		_opened = true
 		_open_ground()
 	if _since_death >= 0.0:
 		_since_death += delta

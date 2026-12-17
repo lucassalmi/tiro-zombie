@@ -134,6 +134,10 @@ func _test_arrival_and_win() -> void:
 	check(fell > 0 and not main.shop_open, "a loja não abre enquanto ele cai")
 	var after := await _until(func() -> bool: return main.shop_open, 8.0)
 	check(absf(after * DT - 2.0) <= 0.2, "a loja abre 2 s depois de ele cair (%.2f)" % (after * DT))
+	var whole: float = (fell + after) * DT
+	check(absf(whole - boss._length("Death") - 2.0) <= 0.3, "contando da morte: o tempo de cair mais 2 s (%.2f)" % whole)
+	var again: Array = main.world.find_children("*", "", true, false).filter(func(n: Node) -> bool: return n is Abominacao or n is GroundBreak)
+	check(again.size() == 1 and again[0] == boss and main.boss_fight.boss == boss, "a cratera some e ele não nasce de novo (%d nós)" % again.size())
 	main.close_shop()
 
 func _test_soldier_dies_first() -> void:
