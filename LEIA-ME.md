@@ -43,11 +43,15 @@ Campanha de 7 fases: cada fase tem um total de infectados, e **cada um que você
 - `scripts/soldier_rig.gd` → soldado do Mixamo: animações + arma nas mãos (IK) + poses (perfil de ossos no topo do arquivo)
 - `scripts/pose_overlay.gd` → pose de deslizar feita por código
 - `scripts/zombie.gd` → zumbi (nasce do chão, persegue, ataca, morre; morto por granada vira metade e rasteja)
-- `scripts/zombie_look.gd` → visual do zumbi: pele, roupa e animações do Mixamo
+- `scripts/zombie_look.gd` → visual do zumbi: os 4 modelos da horda (o magro é o corredor), materiais e animações do Mixamo
+- `scripts/zombie_eye_beam.gd` → feixe vermelho dos olhos do magro
+- `scripts/zombie_head_raise.gd` → o magro levanta o rosto enquanto o feixe está aceso, para os olhos aparecerem de cima
 - `scripts/hud.gd` + `scripts/hud/` → HUD "quarentena": `hud_style.gd` (cores e letra), `hud_logic.gd` (tempos e estados), `hud_tape.gd` (fita do topo), `hud_aim.gd` (mira e fôlego), `hud_corners.gd` (vida e arma), `hud_screens.gd` (teclas, pausa, morte)
 - `scripts/fx.gd`, `scripts/sfx.gd` → efeitos e sons (os arquivos de som ficam em `assets/sounds`)
 - `tools/` → testes automáticos (bot que joga sozinho e tira prints)
 - `assets/ui/guns/` → fotos das armas que aparecem na loja (feitas por `tools/shop_icons.gd`)
 - `assets/models/arena/` → modelos da arena (caminhonete, container, caminhão, árvores...)
 - `assets/models/posto/` → modelos do posto (Sketchfab; autores e licenças no `assets/CREDITS.txt`)
+- `assets/models/zombies/` → os 4 zumbis do Sketchfab e as animações (licenças no `assets/CREDITS.txt`)
+- `tools/zombie_bone_map.gd` → grava o mapa de ossos que encaixa as animações nos 4 zumbis
 - `assets/CREDITS.txt` → origem e licença dos modelos e dos sons (nem tudo é CC0: confira lá antes de publicar o jogo)
