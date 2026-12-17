@@ -35,6 +35,7 @@ func _initialize() -> void:
 	_check_library(look, ap, skel)
 	_check_motion(look, model, ap, skel)
 	_check_placement(look, model, ap, skel)
+	_check_foot_speed(look, model, ap, skel)
 	model.free()
 	finish()
 
@@ -148,3 +149,30 @@ func _lowest(model: Node3D, skel: Skeleton3D) -> float:
 						y += (binds[bones[i * per + k]] * verts[i]).y * weights[i * per + k]
 				lo = minf(lo, y)
 	return lo - model.global_position.y
+
+## A velocidade escrita no boss é a do pé apoiado: é ela que evita o pé escorregar no andar e na corrida.
+func _check_foot_speed(look: GDScript, model: Node3D, ap: AnimationPlayer, skel: Skeleton3D) -> void:
+	if not ResourceLoader.exists("res://scripts/boss/abominacao.gd"):
+		check(false, "existe o scripts/boss/abominacao.gd")
+		return
+	var boss: GDScript = load("res://scripts/boss/abominacao.gd")
+	for pair in [["Walk", boss.WALK_ANIM_SPEED], ["Run", boss.RUN_ANIM_SPEED]]:
+		var length := ap.get_animation(look.anim_name(pair[0])).length
+		var speeds: Array[float] = []
+		for bone in ["mixamorig_LeftFoot", "mixamorig_RightFoot"]:
+			var at: Array[Vector3] = []
+			var low := 1e9
+			for i in 120:
+				at.append(model.global_transform.affine_inverse() * _bone_at(look, ap, skel, pair[0], length * i / 120.0, bone))
+				at[i] *= model.scale.y
+				low = minf(low, at[i].y)
+			for i in 120:
+				var p0 := at[i]
+				var p1 := at[(i + 1) % 120]
+				if p0.y < low + 0.06 and p1.y < low + 0.06 and p1.z < p0.z:
+					speeds.append((p0.z - p1.z) / (length / 120.0))
+		speeds.sort()
+		check(speeds.size() > 20, "%s: o pé passa tempo apoiado (%d amostras)" % [pair[0], speeds.size()])
+		var measured: float = speeds[speeds.size() / 2] if not speeds.is_empty() else 0.0
+		check(absf(pair[1] - measured) <= measured * 0.15, "%s: a velocidade da animação é %.2f m/s, o pé apoiado anda a %.2f" % [pair[0], pair[1], measured])
+
