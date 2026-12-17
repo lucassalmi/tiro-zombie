@@ -97,6 +97,23 @@ func _initialize() -> void:
 	check(near(l.banner_t, 2.0), "a faixa FASE conta o tempo")
 	l.tick(5.0)
 	check(l.banner_t == 0.0, "o tempo da faixa FASE não fica negativo")
+	l.show_banner(3.0)
+	check(l.banner_on(), "sem espera a faixa aparece na hora")
+
+	# faixa com espera: primeiro a fita mostra a fase completa
+	l = HudLogic.new()
+	l.show_banner(4.0, 2.0)
+	check(not l.banner_on(), "durante a espera não há faixa")
+	l.tick(1.0)
+	check(near(l.banner_wait, 1.0) and l.banner_t == 4.0 and not l.banner_on(), "a espera conta e a faixa fica parada")
+	l.tick(1.5)
+	check(l.banner_wait == 0.0 and l.banner_t == 4.0 and l.banner_on(), "acabou a espera, a faixa aparece inteira")
+	l.tick(4.0)
+	check(l.banner_t == 0.0 and not l.banner_on(), "depois a faixa some")
+	l = HudLogic.new()
+	l.show_banner(4.0, 2.0)
+	l.show_banner(3.0)
+	check(l.banner_on() and l.banner_wait == 0.0, "uma faixa nova cancela a espera")
 
 	# --- recorde por fase ---
 	check(HudLogic.record_label(0) == "—", "sem recorde")

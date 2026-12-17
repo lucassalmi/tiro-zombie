@@ -6,6 +6,7 @@ const MAX_ALIVE := 90 # limite de zumbis vivos ao mesmo tempo (o resto espera na
 const CAM_OFFSET := Vector3(0, 14.5, 8.0)
 const BEST_PATH := "user://recorde_fase.txt" # 0 = nenhum, 1 a 7 = fase alcançada, 8 = zerou
 const START_BANNER_TIME := 3.0
+const DONE_SHOW_TIME := 2.0 # a fita mostra a fase completa antes da faixa "FASE N"
 
 ## Fica verdadeiro depois da primeira abertura; sobrevive ao reload_current_scene.
 static var intro_done := false
@@ -172,7 +173,7 @@ func start_phase(n: int) -> void:
 func _begin_break() -> void:
 	pending = 0
 	player.refill_for_phase()
-	hud.show_phase_banner(Campaign.BREAK_TIME)
+	hud.show_phase_banner(Campaign.BREAK_TIME - DONE_SHOW_TIME, DONE_SHOW_TIME) # antes, a fase completa na fita
 	if record_enabled and best_phase > 0 and campaign.phase == best_phase + 1:
 		hud.notify("NOVO RECORDE")
 	_save_record(campaign.phase)
@@ -284,10 +285,12 @@ func _on_zombie_killed(z: Zombie) -> void:
 	kills += 1
 	if player.dead: # granada que ainda estava no ar: a campanha não anda depois da morte
 		return
-	match campaign.on_kill():
+	var ev := campaign.on_kill()
+	if ev != "": # o número pula em todo kill que conta, inclusive o último da fase
+		hud.on_kill()
+	match ev:
 		"kill":
 			pending += campaign.take(2)
-			hud.on_kill()
 			_roll_drop(z.global_position)
 		"phase_done":
 			_begin_break()
@@ -344,6 +347,9 @@ func _on_player_died() -> void:
 # ---------------- recorde (fase mais longe) ----------------
 
 ## Recorde contando esta partida.
+func hint_best() -> int:
+	return 0 if dev_run else best_phase # testando uma fase não há recorde a passar
+
 func record_now() -> int:
 	if not record_enabled:
 		return best_phase

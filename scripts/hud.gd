@@ -30,8 +30,8 @@ func on_kill() -> void:
 	logic.on_kill()
 
 ## Faixa grande "FASE N" na fita.
-func show_phase_banner(duration: float) -> void:
-	logic.show_banner(duration)
+func show_phase_banner(duration: float, wait: float = 0.0) -> void:
+	logic.show_banner(duration, wait)
 
 func notify(t: String) -> void:
 	logic.show_message(t)

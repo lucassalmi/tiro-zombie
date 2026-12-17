@@ -51,6 +51,11 @@ func _initialize() -> void:
 	camp.break_t = 2.4
 	hud.notify("NOVO RECORDE")
 	await _shot("faixa_novo_recorde")
+	camp.done_phase = 1
+	camp.break_t = 5.5 # começo da pausa: a única hora em que o jogo mostra o 050/050
+	hud.logic.banner_t = 0.0
+	hud.logic.message_t = 0.0
+	await _shot("fita_fase_fechada")
 	hud.logic.banner_t = 0.0
 	hud.logic.message_t = 0.0
 	main.best_phase = 3

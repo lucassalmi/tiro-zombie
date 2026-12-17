@@ -61,6 +61,7 @@ func _initialize() -> void:
 	await _test_break()
 	await _test_cap_and_victory()
 	await _test_record()
+	_test_hint_best()
 	main.queue_free()
 	await process_frame
 	await _test_dead_soldier_and_restart()
@@ -110,11 +111,17 @@ func _test_break() -> void:
 	var z := await _wait_zombie()
 	player.ammo["rifle"] = 3
 	player.health = 50.0
+	var g2: int = Phases.get_phase(2)["goal"]
+	var g3: int = Phases.get_phase(3)["goal"]
+	main.hud.logic.pop_t = 0.0
 	_close_phase(2, z)
 	check(c.phase == 3 and c.state == "break" and main.pending == 0, "fecha a fase 2 e pausa")
 	check(player.ammo["rifle"] == 30 and player.reserve["rifle"] == player.max_reserve["rifle"], "pausa enche pente e reserva")
 	check(is_equal_approx(player.health, 80.0), "pausa dá +30 de vida (%.0f)" % player.health)
-	check(main.hud.logic.banner_t == 6.0, "faixa FASE durante a pausa")
+	check(main.hud.logic.banner_t == 4.0 and main.hud.logic.banner_wait == 2.0, "faixa FASE de 4 s depois de 2 s")
+	check(not main.hud.logic.banner_on(), "no começo da pausa ainda não há faixa")
+	check(c.done_phase == 2 and HudTape.row_numbers(c) == [2, g2, g2], "a fita mostra a fase 2 completa")
+	check(main.hud.logic.pop_t > 0.0, "o último kill faz o número pular")
 	_clear_zombies()
 
 	var k: int = main.kills
@@ -122,14 +129,19 @@ func _test_break() -> void:
 	check(main.kills == k + 1 and main.pending == 0 and c.phase_kills == 0, "morte na pausa só conta nas MORTES")
 
 	var left := c.break_t
+	var wait: float = main.hud.logic.banner_wait
+	var banner: float = main.hud.logic.banner_t
 	paused = true
 	await _frames(30)
 	check(c.break_t == left, "o Esc congela a pausa entre fases")
+	check(main.hud.logic.banner_wait == wait and main.hud.logic.banner_t == banner, "o Esc congela a espera da faixa")
 	paused = false
 	await _frames(300)
 	check(c.state == "break" and main.alive_count() == 0, "ninguém nasce antes da hora")
+	check(main.hud.logic.banner_on(), "a faixa FASE aparece no resto da pausa")
 	await _frames(72)
 	check(c.state == "fight" and c.called == 4, "depois de 6 s a fase 3 começa com 4")
+	check(c.done_phase == 0 and HudTape.row_numbers(c) == [3, 0, g3], "a fita volta para a fase nova zerada")
 
 func _test_cap_and_victory() -> void:
 	var c: Campaign = main.campaign
@@ -142,8 +154,11 @@ func _test_cap_and_victory() -> void:
 
 	main.start_phase(7)
 	var z := await _wait_zombie()
+	var g7: int = Phases.get_phase(7)["goal"]
+	main.hud.logic.pop_t = 0.0
 	_close_phase(7, z)
 	check(c.state == "won" and main.pending == 0, "o último da fase 7 ganha")
+	check(main.hud.logic.pop_t > 0.0 and HudTape.row_numbers(c) == [7, g7, g7], "na vitória o número pula e fica completo")
 	check(player.controls_locked, "soldado travado na vitória")
 	_clear_zombies()
 	player.health = 20.0
@@ -190,6 +205,15 @@ func _test_record() -> void:
 	main.start_phase(1)
 	_close_phase(1, z)
 	check(_record_text() == "", "recorde desligado não cria o arquivo")
+
+## O aviso "RECORDE FASE N" não aparece numa partida que não grava (Jogar fase.bat).
+func _test_hint_best() -> void:
+	main.best_phase = 3
+	main.dev_run = true
+	check(main.hint_best() == 0, "testando uma fase não há aviso de recorde")
+	main.dev_run = false
+	check(main.hint_best() == 3, "no jogo normal o aviso usa o recorde")
+	main.best_phase = 0
 
 ## A granada que ainda estava no ar não faz a campanha andar; e Enter recomeça depois de ganhar.
 func _test_dead_soldier_and_restart() -> void:

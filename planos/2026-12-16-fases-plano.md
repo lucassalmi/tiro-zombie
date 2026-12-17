@@ -17,13 +17,13 @@
 **Desenho (spec):** `planos/2026-12-16-campanha-fases-design.md`. Leia antes, principalmente "A conta do +2".
 
 ## Estado atual e como continuar
-- O `main` está limpo em `a102968` e tem tudo: abertura, HUD Quarentena, zumbi novo e soldado novo.
-- **Crie o ramo `campanha-fases` a partir do `main`** e faça os commits nele, com `git add` só dos arquivos de cada tarefa. Não faça merge no `main` nem push sem o Lucas pedir.
-- A pasta `planos/` está no git. O primeiro commit (Tarefa 0) inclui este plano e o desenho.
+- **17/12:** as Tarefas 0 a 6 estão prontas no ramo `campanha-fases` (até `e3bbbb4`), e o Opus já revisou. **Falta só a Tarefa 7** (as duas correções da revisão). Comece por ela, no mesmo ramo.
+- O ramo `campanha-fases` já existe e tem tudo até a Tarefa 6: **não crie o ramo de novo e não troque para o `main`**. Faça os commits nele, com `git add` só dos arquivos de cada tarefa. Não faça merge no `main` nem push sem o Lucas pedir.
+- (Como foi o começo: o ramo saiu do `main` em `a102968`, e o primeiro commit, na Tarefa 0, guardou este plano e o desenho.)
 - Nenhum download é necessário.
 - Entre a Tarefa 4 e a Tarefa 5, o `tools/hud_shots.gd` fica quebrado, porque ainda usa `main.best` e `main.max_infected`. Ele só é consertado e rodado na Tarefa 5.
 - Rode também os testes existentes que cada tarefa cita. Eles precisam continuar `OK`.
-- **Ao terminar (pedido do Lucas):** o último passo (Tarefa 6, Passo 6) é lembrar o Lucas de chamar o Opus para revisar o ramo e procurar bugs. Ele só joga e aprova **depois** dessa revisão.
+- **Ao terminar (pedido do Lucas):** o último passo (Tarefa 6, Passo 6, e agora também Tarefa 7, Passo 7) é lembrar o Lucas de chamar o Opus para revisar o ramo e procurar bugs. Ele só joga e aprova **depois** dessa revisão.
 
 ## Regras gerais
 - **Tabela das fases** (copiar exatamente para `Phases.TABLE`):
@@ -429,15 +429,117 @@ Esta tarefa só **acrescenta** funções. As antigas (`update_record`, `record_h
 
 ---
 
+### Tarefa 7: Correções da revisão do Opus (a fita mostra 050/050; sem aviso de recorde no `Jogar fase.bat`)
+
+O Opus revisou as Tarefas 0 a 6 em 17/12 e achou dois problemas:
+1. No último kill, a fase já vira na hora. A fita vai de "049/050" direto para "FASE 2" e "000/070", e o "050/050" nunca aparece. Esse último kill também não faz o número pular nem solta esporos.
+2. Pelo `Jogar fase.bat`, a faixa mostra "RECORDE FASE N · FALTAM X", mas essa partida não grava recorde.
+
+O Lucas escolheu a **opção 1**. A pausa continua com 6 s:
+- no último kill, o número pula para 050/050, com os esporos, e fica 2 s na fita
+- nos 4 s seguintes, a fita mostra "FASE 2"
+
+**Desenho:** a seção **"Fim de fase na fita"** do `planos/2026-12-16-campanha-fases-design.md`. Nenhum texto da tela muda; as Regras gerais continuam valendo.
+
+**Arquivos:**
+- Modificar: `scripts/campaign.gd`, `scripts/hud/hud_logic.gd`, `scripts/hud.gd`, `scripts/hud/hud_tape.gd`, `scripts/main.gd` e `tools/hud_shots.gd`
+- Teste: `tools/tests/test_campaign.gd`, `tools/tests/test_hud_logic.gd` e `tools/tests/test_phases_game.gd` (acrescentar e acertar verificações)
+
+**Interfaces:**
+- Produz em `Campaign`:
+  - `var done_phase := 0`: a fase que acabou de fechar (0 = nenhuma). A fita mostra essa fase completa até a fase seguinte começar.
+  - `on_kill`, ao fechar as fases 1 a 6: `done_phase = phase` **antes** do `phase += 1`. No `"won"`, não muda.
+  - `start(n)` zera o `done_phase`
+  - `tick` zera o `done_phase` no mesmo instante em que devolve `"fight"`
+- Produz em `HudLogic`:
+  - `var banner_wait := 0.0`: quanto falta para a faixa "FASE N" aparecer
+  - `func show_banner(duration: float, wait: float = 0.0) -> void`: põe `banner_t = duration` e `banner_wait = wait`. Sem o segundo número, a faixa aparece na hora, como hoje; e uma faixa sem espera cancela uma espera que estava contando.
+  - `tick`:
+    - enquanto `banner_wait > 0`, desconta só dele (até 0), e o `banner_t` fica parado
+    - com `banner_wait == 0`, desconta o `banner_t` como hoje
+  - `func banner_on() -> bool`: `banner_wait <= 0.0 and banner_t > 0.0`
+- Produz em `Hud`: `func show_phase_banner(duration: float, wait: float = 0.0) -> void`, que chama `logic.show_banner(duration, wait)`
+- Produz em `HudTape`:
+  - `static func row_numbers(camp: Campaign) -> Array[int]`: os três números da linha da fita, `[fase, kills, total]`
+    - com `camp.done_phase > 0` e `camp.state != "fight"`: `[camp.done_phase, g, g]`, em que `g` é o `"goal"` de `Phases.get_phase(camp.done_phase)`
+    - nos outros casos: `[camp.phase, camp.phase_kills, camp.goal()]`
+  - no `draw`:
+    - a faixa grande usa `logic.banner_on()` no lugar de `logic.banner_t > 0.0`; o texto continua `"FASE %d" % camp.phase`
+    - a linha normal desenha os números de `row_numbers(camp)`, e o `row_width` e a centralização usam esses mesmos números
+    - a faixa de mensagens passa `main.hint_best()` no lugar de `main.best_phase`
+- Produz em `main.gd`:
+  - `const DONE_SHOW_TIME := 2.0`: quanto tempo a fita mostra a fase completa antes da faixa "FASE N"
+  - `func hint_best() -> int`: devolve 0 com `dev_run` e `best_phase` nos outros casos. É o recorde que o aviso "RECORDE FASE N · FALTAM X" usa.
+  - `_on_zombie_killed`:
+    - guarda `var ev := campaign.on_kill()`
+    - se `ev != ""`, chama `hud.on_kill()`: o pulo do número e os esporos valem em todo kill que conta, inclusive o último da fase e o da vitória
+    - depois vem o mesmo `match` de hoje, sem o `hud.on_kill()` dentro do `"kill"`
+    - o `kills += 1` e o `if player.dead: return` continuam como hoje, nessa ordem, antes do `var ev := campaign.on_kill()`
+  - `_begin_break`: a faixa passa a ser `hud.show_phase_banner(Campaign.BREAK_TIME - DONE_SHOW_TIME, DONE_SHOW_TIME)`. O resto não muda.
+
+**Foco da revisão da Tarefa 7:**
+1. **Esc nos 2 s do 050/050:** a espera da faixa congela junto com a pausa entre fases. Coberto pelo bloco "A pausa congela" do `test_phases_game.gd`.
+2. **Uma faixa nova no meio da espera:** o `start_phase` mostra "FASE N" na hora, mesmo com uma espera contando. Coberto pelo `test_hud_logic.gd`.
+3. **A fase seguinte começa:** a fita volta para a fase nova zerada ("000/100"), e o `done_phase` vai a 0. Coberto pelo bloco "Fim da pausa" do `test_phases_game.gd`.
+4. **A vitória:** o último kill da fase 7 faz o número pular, e a fita fica em 250/250. Coberto pelo bloco "Vitória" do `test_phases_game.gd`.
+5. **O plano 3 (loja):** durante a espera antes da loja, o estado é `"shop"`. O `done_phase` continua valendo e a fita mostra a fase completa. O plano 3 já confere isso.
+
+- [ ] **Passo 1: Acrescentar e acertar as verificações.**
+  - `test_campaign.gd`:
+    - `Campaign.new()` começa com `done_phase == 0`
+    - bloco **Pausa**: depois do `"phase_done"` da fase 1, `done_phase == 1`; depois do `tick(5.9)`, continua 1; quando o `tick(0.2)` devolve `"fight"`, `done_phase == 0`
+    - bloco **Vitória**: depois do `"won"`, `done_phase == 0`
+    - bloco **Limites**: com `c.done_phase = 2`, um `c.start(3)` deixa `done_phase == 0`
+  - `test_hud_logic.gd`, junto do `show_banner` de hoje:
+    - depois de `show_banner(3.0)`: `banner_on() == true`
+    - num `HudLogic` novo, `show_banner(4.0, 2.0)`: `banner_on() == false`
+    - `tick(1.0)`: `banner_wait` perto de 1,0, `banner_t == 4.0` e `banner_on() == false`
+    - `tick(1.5)`: `banner_wait == 0.0`, `banner_t == 4.0` e `banner_on() == true`
+    - `tick(4.0)`: `banner_t == 0.0` e `banner_on() == false`
+    - num `HudLogic` novo, `show_banner(4.0, 2.0)` e logo depois `show_banner(3.0)`: `banner_on() == true` e `banner_wait == 0.0`
+  - `test_phases_game.gd`:
+    - `_test_break`:
+      - logo antes do `_close_phase(2, z)`, ponha `main.hud.logic.pop_t = 0.0`
+      - troque o `check(main.hud.logic.banner_t == 6.0, ...)` por: `banner_t == 4.0`, `banner_wait == 2.0` e `banner_on() == false`
+      - acrescente: `c.done_phase == 2`, `HudTape.row_numbers(c) == [2, g2, g2]` (a fita mostra a fase 2 completa) e `main.hud.logic.pop_t > 0.0` (o último kill faz o número pular)
+      - no bloco **A pausa congela**: guarde `main.hud.logic.banner_wait` e `main.hud.logic.banner_t` antes de pausar; depois dos 30 quadros pausados, os dois continuam iguais (além do `break_t`, que já é conferido)
+      - depois do `_frames(300)`: `main.hud.logic.banner_on() == true`
+      - depois do `_frames(72)`: `c.done_phase == 0` e `HudTape.row_numbers(c) == [3, 0, g3]`
+    - `_test_cap_and_victory`: logo antes do `_close_phase(7, z)`, ponha `main.hud.logic.pop_t = 0.0`; depois dele, `main.hud.logic.pop_t > 0.0` e `HudTape.row_numbers(c) == [7, g7, g7]`
+    - os totais vêm da tabela, para o teste continuar valendo se o Lucas mudar a tabela depois de jogar: `g2`, `g3` e `g7` são o `"goal"` de `Phases.get_phase(2)`, `get_phase(3)` e `get_phase(7)` (hoje 70, 100 e 250)
+    - função nova `_test_hint_best()`, chamada logo depois do `_test_record()`:
+      - `main.best_phase = 3` e `main.dev_run = true`: `main.hint_best() == 0`
+      - `main.dev_run = false`: `main.hint_best() == 3`
+      - no fim, `main.best_phase = 0`
+- [ ] **Passo 2: Rodar e ver falhar.** Esperado: erro, porque `done_phase`, `banner_on`, `row_numbers` e `hint_best` ainda não existem.
+- [ ] **Passo 3: Implementar** o que está nas Interfaces.
+- [ ] **Passo 4: Rodar todos os testes de `tools/tests/`** (o `test_phases_game.gd` e o `test_zombie_new.gd` com `--fixed-fps 60`). Esperado: todos `OK`.
+- [ ] **Passo 5: Prints.**
+  - No `tools/hud_shots.gd`, logo depois do `await _shot("faixa_novo_recorde")`, faça um print novo, `fita_fase_fechada`:
+    - `camp.done_phase = 1`, `camp.break_t = 5.5`, `hud.logic.banner_t = 0.0` e `hud.logic.message_t = 0.0`. O `break_t = 5.5` é o começo da pausa, a única hora em que o jogo mostra o 050/050.
+    - a fase 2 e o estado `"break"` já estão valendo ali; o `main.start_phase(3)` que vem logo depois zera tudo de novo
+    - esperado: "FASE 1 // INFECTADOS 050/050" na fita e "META 70 · COMEÇA EM 6" embaixo
+  - Rode em 1600×900 e com `--resolution 1280x720`, como na Tarefa 5, e olhe os prints. Nada pode cortar ou se sobrepor.
+  - Mande ao Lucas o `fita_fase_fechada`.
+- [ ] **Passo 6: Commit.** `git add scripts/campaign.gd scripts/hud/hud_logic.gd scripts/hud.gd scripts/hud/hud_tape.gd scripts/main.gd tools/hud_shots.gd tools/tests/test_campaign.gd tools/tests/test_hud_logic.gd tools/tests/test_phases_game.gd planos/2026-12-16-fases-plano.md` e `git commit -m "Fases: a fita mostra a fase completa (050/050) antes da faixa FASE; sem aviso de recorde no Jogar fase.bat"`
+  - O desenho (`planos/2026-12-16-campanha-fases-design.md`) **não** entra neste commit. Ele tem mudanças de outras conversas que ainda não foram guardadas (loja, posto e bosses). Ele é guardado na Tarefa 0 do plano 2, que já faz `git add` dele. Os planos 2, 3 e 4 também ficam de fora.
+- [ ] **Passo 7: Lembrar o Lucas da revisão** (pedido dele: ele só joga depois da revisão). Diga a ele exatamente isto:
+  > Terminei as duas correções da revisão (Tarefa 7), no ramo `campanha-fases`. Antes de você jogar, abra uma conversa com o Opus e peça: "revise a Tarefa 7 do ramo campanha-fases, seguindo o plano planos/2026-12-16-fases-plano.md". Depois da revisão, você joga e aprova.
+
+  Não faça merge no `main` nem push.
+
+---
+
 ## Depois da revisão do Opus: o Lucas joga
 Esta parte é conduzida por quem estiver com o Lucas depois da revisão.
 - **Testes do Lucas:**
-  - jogar pelo `Jogar.bat`: ver "FASE 1" na fita, os infectados chegando de 2 em 2, a contagem subindo até 050/050, a pausa com "META 70 · COMEÇA EM ..." e a fase 2 começar já com corredores
+  - jogar pelo `Jogar.bat`: ver "FASE 1" na fita, os infectados chegando de 2 em 2, a contagem subindo até 050/050 (o último pula e fica 2 s na fita), depois "FASE 2" na fita com "META 70 · COMEÇA EM ..." embaixo, e a fase 2 começar já com corredores
   - morrer e apertar Enter: volta para a fase 1, e a tela de morte mostra "FASE 1 · FALTAVAM ... INFECTADOS", o tempo e o recorde
-  - pelo `Jogar fase.bat`, entrar na fase 6 ou 7 e ver se a força e a quantidade de infectados estão boas
+  - pelo `Jogar fase.bat`, entrar na fase 6 ou 7 e ver se a força e a quantidade de infectados estão boas; nessa partida não aparece o aviso "RECORDE FASE ... · FALTAM ..."
 - **Pergunta:** está longo ou cansativo demais?
 - **Se estiver:**
   - ajustar **só a `Phases.TABLE`**, sempre com `goal` e `start` pares
-  - atualizar os valores esperados no `test_campaign.gd` e rodar de novo, esperando `OK`
-  - `git add scripts/phases.gd tools/tests/test_campaign.gd` e `git commit -m "Fases: tabela ajustada depois de jogar"`
+  - atualizar os valores esperados no `test_campaign.gd` e, se algum número de lá mudar, no `test_phases_game.gd` (ele confere o começo de cada fase)
+  - rodar todos os testes de `tools/tests/`, esperando `OK`
+  - `git add scripts/phases.gd tools/tests/test_campaign.gd tools/tests/test_phases_game.gd` e `git commit -m "Fases: tabela ajustada depois de jogar"`
 - **Quando ele aprovar:** a próxima parte é "Armas na mão" (veja a "Ordem dos planos" no desenho).

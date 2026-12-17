@@ -8,6 +8,7 @@ const BREAK_TIME := 6.0
 var phase := 1
 var phase_kills := 0
 var called := 0 # quantos da fase já saíram (vivos + fila + mortos)
+var done_phase := 0 # fase que acabou de fechar (0 = nenhuma); a fita a mostra completa
 var state := "fight" # "fight" | "break" | "won"
 var break_t := 0.0
 var time := 0.0
@@ -16,6 +17,7 @@ func start(n: int) -> void:
 	phase = clampi(n, 1, Phases.count())
 	phase_kills = 0
 	called = 0
+	done_phase = 0
 	break_t = 0.0
 	state = "fight"
 
@@ -44,6 +46,7 @@ func on_kill() -> String:
 	if phase >= Phases.count():
 		state = "won"
 		return "won"
+	done_phase = phase
 	phase += 1
 	phase_kills = 0
 	called = 0
@@ -63,4 +66,5 @@ func tick(delta: float) -> String:
 		return ""
 	break_t = 0.0
 	state = "fight"
+	done_phase = 0
 	return "fight"

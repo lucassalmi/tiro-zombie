@@ -32,6 +32,7 @@ var weapon_flash_t := 0.0
 var controls_t := 0.0
 var stamina_alpha := 0.0
 var banner_t := 0.0 # faixa grande "FASE N" na fita
+var banner_wait := 0.0 # quanto falta para a faixa aparecer
 
 var _since_kill := 99.0
 var _weapon := ""
@@ -43,7 +44,10 @@ func tick(delta: float) -> void:
 	message_t = maxf(0.0, message_t - delta)
 	weapon_flash_t = maxf(0.0, weapon_flash_t - delta)
 	controls_t = maxf(0.0, controls_t - delta)
-	banner_t = maxf(0.0, banner_t - delta)
+	if banner_wait > 0.0: # a faixa só começa a contar depois da espera
+		banner_wait = maxf(0.0, banner_wait - delta)
+	else:
+		banner_t = maxf(0.0, banner_t - delta)
 	_since_kill += delta
 
 func on_kill() -> void:
@@ -66,8 +70,12 @@ func show_message(t: String, col: Color = HudStyle.YELLOW, duration: float = MES
 	message_color = col
 	message_t = duration
 
-func show_banner(duration: float) -> void:
+func show_banner(duration: float, wait: float = 0.0) -> void:
 	banner_t = duration
+	banner_wait = wait
+
+func banner_on() -> bool:
+	return banner_wait <= 0.0 and banner_t > 0.0
 
 ## Recorde = fase mais longe: 0 = nenhum, 1 a 7 = fase alcançada, 8 = zerou.
 static func record_label(best: int) -> String:

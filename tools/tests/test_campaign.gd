@@ -68,6 +68,7 @@ func _test_every_phase() -> void:
 
 func _test_break() -> void:
 	var c := Campaign.new()
+	check(c.done_phase == 0, "começa sem fase fechada")
 	var all_kill := true
 	for i in 49:
 		all_kill = c.on_kill() == "kill" and all_kill
@@ -75,11 +76,14 @@ func _test_break() -> void:
 	check(c.on_kill() == "phase_done", "a 50ª fecha a fase")
 	check(c.phase == 2 and c.phase_kills == 0 and c.called == 0, "vai para a fase 2 zerada")
 	check(c.state == "break" and c.break_t == 6.0 and c.goal() == 70, "pausa de 6 s, meta 70")
+	check(c.done_phase == 1, "a fase que fechou foi a 1")
 	# rajada: mortes a mais na pausa não contam
 	check(c.on_kill() == "" and c.on_kill() == "", "mortes na pausa não fazem nada")
 	check(c.phase_kills == 0, "mortes na pausa não contam para a fase seguinte")
 	check(c.tick(5.9) == "" and c.state == "break", "a pausa ainda não acabou")
+	check(c.done_phase == 1, "na pausa a fase fechada continua valendo")
 	check(c.tick(0.2) == "fight" and c.state == "fight" and c.break_t == 0.0, "a pausa acaba")
+	check(c.done_phase == 0, "a fase seguinte começa sem fase fechada")
 	check(c.tick(0.0) == "", "depois não avisa de novo")
 	check(absf(c.time - 6.1) < 0.001, "o tempo soma luta e pausa (%.2f)" % c.time)
 
@@ -92,9 +96,13 @@ func _test_win_and_limits() -> void:
 	check(ev == "kill", "a 249ª ainda é 'kill'")
 	check(c.remaining() == 1, "falta 1")
 	check(c.on_kill() == "won" and c.state == "won", "a 250ª ganha")
+	check(c.done_phase == 0, "a vitória não marca fase fechada")
 	check(c.on_kill() == "", "depois de ganhar, nada")
 	var t := c.time
 	check(c.tick(5.0) == "" and c.time == t, "o tempo para na vitória")
+	c.done_phase = 2
+	c.start(3)
+	check(c.done_phase == 0, "start zera a fase fechada")
 	c.start(0)
 	check(c.phase == 1, "start(0) é a fase 1")
 	c.start(9)

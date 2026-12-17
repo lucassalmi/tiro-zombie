@@ -24,6 +24,13 @@ static func row_width(vs: Vector2, phase: int, phase_kills: int, goal: int) -> f
 	return _w(lb, "FASE %d" % phase, lab) + _w(st, "//", roundi(14.0 * s)) + _w(lb, "INFECTADOS", lab) \
 		+ _w(st, "%03d" % phase_kills, roundi(30.0 * s)) + _w(st, "/%03d" % goal, roundi(18.0 * s)) + 32.0 * s
 
+## Números da linha da fita: [fase, kills, total]. Depois de fechar uma fase, ela fica completa.
+static func row_numbers(camp: Campaign) -> Array[int]:
+	if camp.done_phase > 0 and camp.state != "fight":
+		var g: int = Phases.get_phase(camp.done_phase)["goal"]
+		return [camp.done_phase, g, g]
+	return [camp.phase, camp.phase_kills, camp.goal()]
+
 static func draw(hud: Hud) -> void:
 	var vs := hud.get_viewport_rect().size
 	var s := HudStyle.scale_for(vs)
@@ -57,21 +64,22 @@ static func draw(hud: Hud) -> void:
 	var st := HudStyle.stencil()
 	var lb := HudStyle.label()
 	var base_y := 10.0 * s # linha de base dos números, em relação ao centro
-	if logic.banner_t > 0.0:
+	if logic.banner_on():
 		var size := roundi(30.0 * s)
 		var banner := "FASE %d" % camp.phase
 		HudStyle.text(hud, st, Vector2(-_w(st, banner, size) * 0.5, base_y), banner, size, HudStyle.INK)
 	else:
-		var t_phase := "FASE %d" % camp.phase
-		var n_kill := "%03d" % camp.phase_kills
-		var t_goal := "/%03d" % camp.goal()
+		var row := row_numbers(camp)
+		var t_phase := "FASE %d" % row[0]
+		var n_kill := "%03d" % row[1]
+		var t_goal := "/%03d" % row[2]
 		var big := roundi(30.0 * s)
 		var small := roundi(18.0 * s)
 		var lab := roundi(12.0 * s)
 		var mid := roundi(14.0 * s)
 		var sp := 10.0 * s # os espaços daqui têm que somar o mesmo que em row_width
 		var ink := Color(HudStyle.INK.r, HudStyle.INK.g, HudStyle.INK.b, 0.75)
-		var x := -row_width(vs, camp.phase, camp.phase_kills, camp.goal()) * 0.5
+		var x := -row_width(vs, row[0], row[1], row[2]) * 0.5
 		HudStyle.text(hud, lb, Vector2(x, base_y - 2.0 * s), t_phase, lab, ink)
 		x += _w(lb, t_phase, lab) + sp
 		HudStyle.text(hud, st, Vector2(x, base_y), "//", mid, Color(HudStyle.INK.r, HudStyle.INK.g, HudStyle.INK.b, 0.5))
@@ -109,7 +117,7 @@ static func draw(hud: Hud) -> void:
 
 	# ---- faixa de mensagens (uma por vez) ----
 	var break_left := camp.break_t if camp.state == "break" else 0.0
-	var line: String = logic.phase_strip(camp.phase, camp.remaining(), camp.goal(), main.best_phase, break_left)
+	var line: String = logic.phase_strip(camp.phase, camp.remaining(), camp.goal(), main.hint_best(), break_left)
 	if line != "":
 		var my := r.end.y + 62.0 * s
 		if logic.message_t > 0.0:
