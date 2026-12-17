@@ -136,6 +136,15 @@ static func _arc(radius: float, from: float, span: float, reach: float, rng: Ran
 ## [máscara, relevo]. Na máscara: R = rachadura (grossa no começo, fina na ponta), G = distância até o centro,
 ## B = a borda de terra revirada em volta dela.
 static func crack_textures(paths: Array[PackedVector2Array], reach: float, size: int) -> Array[ImageTexture]:
+	return textures_of(crack_images(paths, reach, size))
+
+## Passa as imagens para a placa de vídeo (no jogo, na thread principal).
+static func textures_of(images: Array[Image]) -> Array[ImageTexture]:
+	var out: Array[ImageTexture] = [ImageTexture.create_from_image(images[0]), ImageTexture.create_from_image(images[1])]
+	return out
+
+## A parte pesada: desenha a máscara e o relevo pixel por pixel. Pode rodar numa thread.
+static func crack_images(paths: Array[PackedVector2Array], reach: float, size: int) -> Array[Image]:
 	var data := _base(size).duplicate()
 	var scale := size / (2.0 * reach)
 	for path in paths:
@@ -149,7 +158,7 @@ static func crack_textures(paths: Array[PackedVector2Array], reach: float, size:
 	relief.bump_map_to_normal_map(-BUMP_SCALE) # negativo: a rachadura é um sulco
 	relief.generate_mipmaps()
 	mask.generate_mipmaps()
-	var out: Array[ImageTexture] = [ImageTexture.create_from_image(mask), ImageTexture.create_from_image(relief)]
+	var out: Array[Image] = [mask, relief]
 	return out
 
 static func _base(size: int) -> PackedByteArray:

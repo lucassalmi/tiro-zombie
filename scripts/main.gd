@@ -66,10 +66,12 @@ func _ready() -> void:
 	world.add_child(arena)
 	arena.build()
 	ZombieLook.prewarm()
+	AbominacaoLook.prewarm()
 
 	fx = Fx.new()
 	fx.name = "Fx"
 	world.add_child(fx)
+	GroundBreak.prewarm(world, fx.soft_texture())
 	sfx = Sfx.new()
 	sfx.name = "Sfx"
 	add_child(sfx)
@@ -179,7 +181,7 @@ func _actions_held() -> bool:
 ## Número da fase pedida em --fase=N (Jogar fase.bat; "3b" = a fase 3 direto no boss); sem pedido válido, a fase 1.
 static func parse_phase_arg(args: PackedStringArray) -> int:
 	for a in args:
-		var v := a.trim_prefix("--fase=").trim_suffix("b")
+		var v := a.trim_prefix("--fase=").to_lower().trim_suffix("b")
 		if a.begins_with("--fase=") and v.is_valid_int():
 			return clampi(v.to_int(), 1, Phases.count())
 	return 1
@@ -193,7 +195,7 @@ static func has_phase_arg(args: PackedStringArray) -> bool:
 ## "--fase=3b": começar já na luta com o boss (só nas fases que têm um).
 static func wants_boss_arg(args: PackedStringArray) -> bool:
 	for a in args:
-		var v := a.trim_prefix("--fase=")
+		var v := a.trim_prefix("--fase=").to_lower()
 		if a.begins_with("--fase=") and v.ends_with("b") and v.trim_suffix("b").is_valid_int():
 			return Phases.boss_of(v.trim_suffix("b").to_int()) != ""
 	return false

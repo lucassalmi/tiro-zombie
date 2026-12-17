@@ -40,6 +40,8 @@ func _initialize() -> void:
 	await _test_dies_once()
 	await _test_reaches_behind_obstacles()
 	await _test_dead_soldier()
+	await _test_wall_stops_claws()
+	await _test_rise_throws_soldier_off()
 	finish()
 
 # ---------------- apoio ----------------
@@ -325,3 +327,34 @@ func _test_dead_soldier() -> void:
 	await _frames(60)
 	check(_flat(b.global_position - at) < 0.001 and b.state == "idle" and hits.is_empty(), "e não faz mais nada")
 	p.dead = false
+
+## Atrás da barreira de concreto (fina e alta) o tapa e a investida não pegam.
+func _test_wall_stops_claws() -> void:
+	var wall: Dictionary = {}
+	for o in ArenaLayout.OBSTACLES:
+		if o["id"] == "barreira":
+			wall = o
+	var center: Vector3 = wall["pos"]
+	var n := Vector3.RIGHT.rotated(Vector3.UP, deg_to_rad(wall["rot_y"]))
+	var b := await _spawn(center - n * 1.0, center + n * 0.65)
+	b.charge_cd = 100.0
+	await _frames(40)
+	check(b.state != "punch" and hits.is_empty(), "com a barreira no meio ele não soca (%s, %s)" % [b.state, str(hits)])
+	b = await _spawn(center - n * 6.0, center + n * 0.65)
+	b.charge_cd = 0.0
+	check(await _until(b, "charge", 3.0) >= 0, "investe contra a barreira")
+	check(await _until(b, "dazed", 2.0) >= 0, "bate nela e fica tonto")
+	await _frames(int(2.9 / DT)) # o tonto inteiro e o tempo de um tapa
+	check(hits.is_empty(), "nem a investida nem o tapa atravessam a barreira (%s)" % str(hits))
+
+## Ele nunca sobe por dentro do soldado: quem está em cima do buraco é jogado para o lado.
+func _test_rise_throws_soldier_off() -> void:
+	var at := Vector3(0, 0, -6)
+	var b := await _spawn(at, at + Vector3(0.2, 0, 0), false)
+	var gap: float = b.CAPSULE_RADIUS + b.PLAYER_RADIUS
+	await _frames(20)
+	check(b.state == "rise", "ainda está subindo (%s)" % b.state)
+	check(_flat(p.global_position - b.global_position) >= gap - 0.05, "o soldado sai de cima do buraco (%.2f m)" % _flat(p.global_position - b.global_position))
+	p.global_position = at + Vector3(0, 0, 0.3) # tenta voltar para cima
+	await _frames(20)
+	check(_flat(p.global_position - b.global_position) >= gap - 0.05, "e não volta enquanto ele sobe (%.2f m)" % _flat(p.global_position - b.global_position))

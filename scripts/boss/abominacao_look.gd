@@ -20,6 +20,11 @@ static var _scale := 0.0
 static var _material: StandardMaterial3D
 static var _library: AnimationLibrary
 
+## Monta uma vez ao abrir o jogo e joga fora: carrega modelo, pele e animações antes da luta, para o jogo
+## não engasgar quando ele sai do chão.
+static func prewarm() -> void:
+	build().free()
+
 static func anim_name(n: String) -> String:
 	return LIB + "/" + n
 

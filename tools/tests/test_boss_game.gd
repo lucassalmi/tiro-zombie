@@ -23,6 +23,7 @@ func _initialize() -> void:
 		finish()
 		return
 	fight_script = load(FIGHT)
+	await _test_no_stall_on_arrival() # primeiro: nada do chefe foi usado ainda
 	await _test_arrival_and_win()
 	await _test_soldier_dies_first()
 	await _test_pause()
@@ -77,6 +78,21 @@ func _boss() -> Node3D:
 	return main.boss_fight.boss if main.boss_fight != null else null
 
 # ---------------- testes ----------------
+
+## A terra rachando e ele saindo não travam o jogo: o modelo já vem carregado e a rachadura é feita à parte.
+func _test_no_stall_on_arrival() -> void:
+	check(AbominacaoLook._library != null, "o jogo já carrega o chefe quando abre")
+	check(GroundBreakMaterials._cracks_shader != null and GroundBreakMaterials._pit_shader != null and GroundBreakMaterials._dust_material != null, "e já deixa prontos os desenhos do chão e da poeira")
+	_kill_last()
+	var worst := 0.0
+	for i in 140: # uns 2,3 s em tempo de verdade: passa pelo racho e pelo estouro
+		OS.delay_msec(16)
+		var t0 := Time.get_ticks_usec()
+		await process_frame
+		worst = maxf(worst, (Time.get_ticks_usec() - t0) / 1000.0)
+	check(main.boss_fight != null and main.boss_fight.boss != null, "o chefe chegou nesse tempo")
+	check(worst < 60.0, "nenhum quadro trava na chegada (o pior levou %.0f ms)" % worst)
+	_revive()
 
 func _test_arrival_and_win() -> void:
 	var money: int = main.shop.money

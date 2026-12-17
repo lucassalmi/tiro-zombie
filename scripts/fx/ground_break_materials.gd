@@ -75,11 +75,59 @@ void fragment() {
 
 static var _cracks_shader: Shader
 static var _pit_shader: Shader
+static var _dust_material: StandardMaterial3D # guardado: o Godot joga o shader fora quando ninguém mais o usa
 
-static func cracks_material(textures: Array[ImageTexture]) -> ShaderMaterial:
+## Ao abrir o jogo, desenha uma amostra de cada um escondida debaixo do chão, por meio segundo. O Godot só
+## compila no primeiro uso, e feito na hora travava a tela quando o chão rachava.
+static func prewarm(parent: Node3D, dust_texture: Texture2D, dust_color: Color) -> void:
+	var holder := Node3D.new()
+	holder.name = "GroundWarmUp"
+	holder.position.y = -30.0
+	parent.add_child(holder)
+	var textures: Array[ImageTexture] = []
+	var sample := Image.create(4, 4, true, Image.FORMAT_RGB8)
+	textures.append(ImageTexture.create_from_image(sample))
+	textures.append(textures[0])
+	var plane := PlaneMesh.new()
+	plane.size = Vector2.ONE * 0.1
+	for material in [cracks_material(textures), pit_material(0.05, 0)]:
+		var mi := MeshInstance3D.new()
+		mi.mesh = plane
+		mi.material_override = material
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		holder.add_child(mi)
+	var puff := CPUParticles3D.new()
+	var quad := QuadMesh.new()
+	quad.size = Vector2.ONE * 0.1
+	quad.material = dust_material(dust_texture, dust_color)
+	puff.mesh = quad
+	puff.amount = 1
+	holder.add_child(puff)
+	parent.get_tree().create_timer(0.5).timeout.connect(holder.queue_free)
+
+static func _shaders() -> void:
 	if _cracks_shader == null:
 		_cracks_shader = Shader.new()
 		_cracks_shader.code = CRACKS
+	if _pit_shader == null:
+		_pit_shader = Shader.new()
+		_pit_shader.code = PIT
+
+## A poeira da terra que se abre, iluminada pela cena.
+static func dust_material(texture: Texture2D, color: Color) -> StandardMaterial3D:
+	if _dust_material == null:
+		_dust_material = StandardMaterial3D.new()
+		_dust_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_dust_material.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+		_dust_material.billboard_keep_scale = true
+		_dust_material.albedo_color = color
+		_dust_material.albedo_texture = texture
+		_dust_material.vertex_color_use_as_albedo = true
+		_dust_material.roughness = 1.0
+	return _dust_material
+
+static func cracks_material(textures: Array[ImageTexture]) -> ShaderMaterial:
+	_shaders()
 	var m := ShaderMaterial.new()
 	m.shader = _cracks_shader
 	m.render_priority = -1
@@ -90,9 +138,7 @@ static func cracks_material(textures: Array[ImageTexture]) -> ShaderMaterial:
 	return m
 
 static func pit_material(radius: float, seed_v: int) -> ShaderMaterial:
-	if _pit_shader == null:
-		_pit_shader = Shader.new()
-		_pit_shader.code = PIT
+	_shaders()
 	var m := ShaderMaterial.new()
 	m.shader = _pit_shader
 	m.set_shader_parameter("radius", radius)

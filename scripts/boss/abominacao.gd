@@ -34,6 +34,8 @@ const CHARGE_HIT_REACH := 0.6
 const PLAYER_RADIUS := 0.35
 const WALL_HIT_DOT := -0.5 # batida de frente: a normal olha contra a direção da investida
 const DAZE_TIME := 2.0
+const CLAW_HEIGHT := 1.5 # altura em que se confere se há parede no meio: passa por cima dos obstáculos baixos
+const RISE_SLIDE_SPEED := 9.0 # quem está em cima do buraco é jogado para fora mais rápido do que corre
 
 const PUNCH_RANGE := 2.2
 const PUNCH_DAMAGE := 20.0
@@ -198,9 +200,21 @@ func _physics_process(delta: float) -> void:
 func _tick_rise(delta: float) -> void:
 	model.position.y = minf(0.0, model.position.y + delta * RISE_DEPTH / RISE_TIME)
 	_face(_to_target(), delta, 4.0)
+	_throw_soldier_off(delta)
 	if model.position.y >= 0.0:
 		collision_layer = 4
 		state = "arrive" # sem zerar _t: o rugido continua de onde está
+
+## A terra joga para o lado quem estiver em cima do buraco: ele não sobe por dentro do soldado.
+func _throw_soldier_off(delta: float) -> void:
+	var gap := CAPSULE_RADIUS + PLAYER_RADIUS
+	var to := _to_target()
+	if target.dead or to.length() >= gap:
+		return
+	var away := to.normalized() if to.length() > 0.05 else Vector3.BACK # BACK = a parte de baixo da tela
+	var edge := global_position + away * gap
+	edge.y = target.global_position.y
+	target.global_position = target.global_position.move_toward(edge, RISE_SLIDE_SPEED * delta)
 
 func _tick_arrive(delta: float) -> void:
 	_face(_to_target(), delta, 4.0)
@@ -213,7 +227,8 @@ func _tick_chase(delta: float) -> void:
 	var to := _to_target()
 	var dist := to.length()
 	var visible := BossScreen.on_screen(main.cam, global_position + Vector3(0, BossScreen.CHEST_HEIGHT, 0))
-	if dist < PUNCH_RANGE and punch_cd <= 0.0:
+	var near := dist < PUNCH_RANGE * 2.0 and _clear_line()
+	if near and dist < PUNCH_RANGE and punch_cd <= 0.0:
 		_start_punch()
 		return
 	if wants_charge(dist, visible, charge_cd):
@@ -222,12 +237,12 @@ func _tick_chase(delta: float) -> void:
 	state = "run" if keeps_running(state == "run", dist, visible) else "walk"
 	var dir := _path.direction(main, target.global_position, delta)
 	var speed := RUN_SPEED if state == "run" else WALK_SPEED
-	if dist < PUNCH_RANGE * 0.6:
+	if near and dist < PUNCH_RANGE * 0.6:
 		speed = 0.0 # já está encostado: não fica empurrando o soldado
 	velocity = dir * speed
 	move_and_slide()
 	global_position.y = 0.0
-	_face(to if to.length() < PUNCH_RANGE * 2.0 else dir, delta, 6.0)
+	_face(to if near else dir, delta, 6.0) # atrás da parede ele olha para onde anda
 	if speed == 0.0:
 		_play("Idle", 0.25)
 	elif state == "run":
@@ -279,7 +294,7 @@ func _move_charge(speed: float) -> void:
 
 ## Pega o soldado uma vez só por investida e segue em frente.
 func _check_charge_hit() -> void:
-	if _charge_hit or target.dead or _to_target().length() >= CAPSULE_RADIUS + PLAYER_RADIUS + CHARGE_HIT_REACH:
+	if _charge_hit or target.dead or _to_target().length() >= CAPSULE_RADIUS + PLAYER_RADIUS + CHARGE_HIT_REACH or not _clear_line():
 		return
 	_charge_hit = true
 	target.take_damage(CHARGE_DAMAGE)
@@ -325,7 +340,7 @@ func _tick_punch(delta: float) -> void:
 		_face(to, delta, 6.0)
 		if _t >= PUNCH_HIT_TIME:
 			_punch_hit = true
-			if to.length() < PUNCH_RANGE + 0.5:
+			if to.length() < PUNCH_RANGE + 0.5 and _clear_line():
 				target.take_damage(PUNCH_DAMAGE)
 				target.push(to.normalized() * PUNCH_PUSH)
 				main.sfx.play_at("boss_hit", global_position, -5.0)
@@ -349,6 +364,12 @@ func _tick_dead(delta: float) -> void:
 		queue_free()
 
 # ---------------- apoio ----------------
+
+## Nada alto entre ele e o soldado (muro, carro, barreira): sem isso a garra atravessava o concreto.
+func _clear_line() -> bool:
+	var lift := Vector3(0, CLAW_HEIGHT, 0)
+	var query := PhysicsRayQueryParameters3D.create(global_position + lift, target.global_position + lift, 1)
+	return get_world_3d().direct_space_state.intersect_ray(query).is_empty()
 
 func _set_state(next: String) -> void:
 	state = next

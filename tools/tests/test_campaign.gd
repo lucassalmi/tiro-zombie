@@ -152,5 +152,6 @@ func _test_boss_args() -> void:
 	check(ms.parse_phase_arg(PackedStringArray(["--fase=3b"])) == 3, "3b é a fase 3")
 	check(ms.has_phase_arg(PackedStringArray(["--fase=3b"])), "3b é um teste de fase")
 	check(ms.wants_boss_arg(PackedStringArray(["--fase=3b"])), "3b pede o boss")
+	check(ms.parse_phase_arg(PackedStringArray(["--fase=3B"])) == 3 and ms.wants_boss_arg(PackedStringArray(["--fase=3B"])), "3B maiúsculo vale igual")
 	for args in [["--fase=3"], ["--fase=2b"], ["--fase=xb"]]:
 		check(not ms.wants_boss_arg(PackedStringArray(args)), "%s não pede boss" % str(args))

@@ -51,15 +51,33 @@ var _pit_node: MeshInstance3D
 var _seep: CPUParticles3D # poeira que sai das rachaduras antes do estouro
 var _rng := RandomNumberGenerator.new()
 
-func start(p_main: Node, center: Vector3, height: float, rng_seed: int) -> void:
+## Ao abrir o jogo (fx.soft_texture é a bolinha da poeira).
+static func prewarm(parent: Node3D, dust_texture: Texture2D) -> void:
+	GroundBreakMaterials.prewarm(parent, dust_texture, DUST_COLOR)
+
+## A parte pesada (as rachaduras, pixel por pixel), que pode ser feita antes numa thread para a tela não travar.
+static func prepare(height: float, rng_seed: int) -> Dictionary:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = rng_seed
+	var reach := CRACK_REACH_PER_HEIGHT * height
+	var paths := GroundBreakShapes.crack_paths(reach, SLAB_RADIUS_PER_HEIGHT * height * 0.7, rng.randi_range(CRACK_COUNT_MIN, CRACK_COUNT_MAX), rng)
+	return {"paths": paths, "images": GroundBreakShapes.crack_images(paths, reach, CRACK_TEXTURE_SIZE)}
+
+## Para a thread: guarda o resultado num dicionário de quem chamou.
+static func prepare_into(out: Dictionary, height: float, rng_seed: int) -> void:
+	out.merge(prepare(height, rng_seed))
+
+func start(p_main: Node, center: Vector3, height: float, rng_seed: int, prepared := {}) -> void:
 	_main = p_main
 	_rng.seed = rng_seed
 	_size = height / REFERENCE_HEIGHT
 	_slab_radius = SLAB_RADIUS_PER_HEIGHT * height
 	global_position = Vector3(center.x, 0.0, center.z)
 	var reach := CRACK_REACH_PER_HEIGHT * height
-	var paths := GroundBreakShapes.crack_paths(reach, _slab_radius * 0.7, _rng.randi_range(CRACK_COUNT_MIN, CRACK_COUNT_MAX), _rng)
-	_build_cracks(paths, reach)
+	if prepared.is_empty():
+		prepared = prepare(height, rng_seed)
+	var paths: Array[PackedVector2Array] = prepared["paths"]
+	_build_cracks(GroundBreakShapes.textures_of(prepared["images"]), reach)
 	_build_pit()
 	_build_slabs()
 	_build_rubble()
@@ -156,8 +174,8 @@ static func _ease_out_back(x: float) -> float:
 
 # ---------------- montagem ----------------
 
-func _build_cracks(paths: Array[PackedVector2Array], reach: float) -> void:
-	_cracks = GroundBreakMaterials.cracks_material(GroundBreakShapes.crack_textures(paths, reach, CRACK_TEXTURE_SIZE))
+func _build_cracks(textures: Array[ImageTexture], reach: float) -> void:
+	_cracks = GroundBreakMaterials.cracks_material(textures)
 	var plane := PlaneMesh.new()
 	plane.size = Vector2.ONE * reach * 2.0
 	var mi := _flat_mesh(plane, _cracks, CRACKS_Y)
@@ -293,15 +311,7 @@ func _dust(amount: int, lifetime: float, explosiveness: float, quad: float) -> C
 	var p := _particles(amount, lifetime, explosiveness)
 	var mesh := QuadMesh.new()
 	mesh.size = Vector2.ONE * quad
-	var mat := StandardMaterial3D.new()
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	mat.billboard_keep_scale = true
-	mat.albedo_color = DUST_COLOR
-	mat.albedo_texture = _main.fx.soft_texture()
-	mat.vertex_color_use_as_albedo = true
-	mat.roughness = 1.0
-	mesh.material = mat
+	mesh.material = GroundBreakMaterials.dust_material(_main.fx.soft_texture(), DUST_COLOR)
 	p.mesh = mesh
 	var ramp := Gradient.new()
 	ramp.offsets = PackedFloat32Array([0.0, 0.15, 0.6, 1.0])

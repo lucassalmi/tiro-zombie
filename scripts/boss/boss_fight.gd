@@ -33,6 +33,9 @@ var _since_death := -1.0
 var _opened := false # a terra abre uma vez só (depois que a cratera some, `ground` volta a ser nulo)
 var _ratio := 1.0
 var _rng := RandomNumberGenerator.new()
+var _seed := 0
+var _prepared := {} # as rachaduras, desenhadas numa thread enquanto a chegada espera
+var _task := -1
 
 static func title(boss_id: String) -> String:
 	return BOSSES[boss_id].TITLE if BOSSES.has(boss_id) else ""
@@ -86,6 +89,8 @@ func start(p_main: Node, boss_id: String) -> void:
 	_main = p_main
 	_id = boss_id
 	_rng.randomize()
+	_seed = _rng.randi()
+	_task = WorkerThreadPool.add_task(GroundBreak.prepare_into.bind(_prepared, BOSSES[boss_id].HEIGHT, _seed))
 
 ## Morto e ainda caindo: a loja espera.
 func boss_falling() -> bool:
@@ -118,6 +123,15 @@ func free_now() -> void:
 	set_process(false)
 	queue_free() # o Godot não deixa um nó se apagar na hora de dentro dele mesmo
 
+## Espera a thread das rachaduras (quase sempre já acabou). Obrigatório antes de a luta sair da cena.
+func _wait_prepare() -> void:
+	if _task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_task)
+		_task = -1
+
+func _exit_tree() -> void:
+	_wait_prepare()
+
 func _process(delta: float) -> void:
 	if _main == null:
 		return
@@ -139,7 +153,8 @@ func _open_ground() -> void:
 	ground = GroundBreak.new()
 	add_child(ground)
 	ground.burst.connect(_on_burst.bind(point))
-	ground.start(_main, point, height, _rng.randi())
+	_wait_prepare()
+	ground.start(_main, point, height, _seed, _prepared)
 
 ## O chão estourou: ele sai do buraco, a munição enche (a vida não) e o aviso aparece.
 func _on_burst(point: Vector3) -> void:
