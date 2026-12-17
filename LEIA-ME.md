@@ -33,7 +33,10 @@ Campanha de 7 fases: cada fase tem um total de infectados, e **cada um que você
 - `scripts/shop.gd` → regras da loja entre as fases (dinheiro, o que está à venda, comprar, equipar, melhorar a pistola)
 - `scripts/shop/` → tela da loja: `shop_view.gd` (a tela), `shop_card.gd` (cartão de arma), `shop_widgets.gd` (caixas, botões, barras e fita)
 - `scripts/intro.gd` → abertura da história do fungo (câmera sobre a arena, texto e faixas de cinema; qualquer tecla pula; só na primeira partida)
-- `scripts/arena/` → a arena, um arquivo por assunto: `arena_layout.gd` (tabela com a posição de tudo), `arena.gd` (monta muros, obstáculos e decoração), `arena_ground.gd` (chão de asfalto e chão de fora), `arena_lighting.gd` (luzes, postes, névoa e partículas), `arena_navigation.gd` (por onde os zumbis contornam os obstáculos), `arena_vegetation.gd` (mato e árvores)
+- `scripts/arena/` → a arena, um arquivo por assunto: `arena_layout.gd` (tabela com a posição de tudo), `arena.gd` (monta muros, obstáculos e decoração), `arena_ground.gd` (chão de asfalto e chão de fora), `arena_lighting.gd` (céu, sol, luzes, postes, névoa e partículas), `arena_navigation.gd` (por onde os zumbis contornam os obstáculos), `arena_vegetation.gd` (mato e árvores)
+- `scripts/arena/posto_kit.gd` → peças do posto militar (sacos de areia, concreto, cerca, caixotes, barris, caixa de munição), separadas dos modelos do Sketchfab
+- `scripts/arena/day_cycle.gd` → as 7 horas do dia, uma por fase (do fim de tarde à noite fechada e ao amanhecer)
+- `scripts/arena/fireflies.gd` + `firefly.gdshader` → os vaga-lumes (pequenos insetos que aparecem quando as luzes acendem)
 - `scripts/player.gd` → jogador, armas, stamina, deslizar
 - `scripts/weapons.gd` → tabela das 7 armas (força, munição, modelo e onde as mãos seguram)
 - `scripts/reloader.gd` → os passos da recarga de cada tipo de arma
@@ -45,5 +48,6 @@ Campanha de 7 fases: cada fase tem um total de infectados, e **cada um que você
 - `scripts/fx.gd`, `scripts/sfx.gd` → efeitos e sons (os arquivos de som ficam em `assets/sounds`)
 - `tools/` → testes automáticos (bot que joga sozinho e tira prints)
 - `assets/ui/guns/` → fotos das armas que aparecem na loja (feitas por `tools/shop_icons.gd`)
-- `assets/models/arena/` → modelos da arena (caminhão, barris, árvores...)
+- `assets/models/arena/` → modelos da arena (caminhonete, container, caminhão, árvores...)
+- `assets/models/posto/` → modelos do posto (Sketchfab; autores e licenças no `assets/CREDITS.txt`)
 - `assets/CREDITS.txt` → origem e licença dos modelos e dos sons (nem tudo é CC0: confira lá antes de publicar o jogo)
