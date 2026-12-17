@@ -71,6 +71,8 @@ static func build(model_name: String) -> Node3D:
 	if ap.has_animation_library(LIB):
 		ap.remove_animation_library(LIB)
 	ap.add_animation_library(LIB, _get_library())
+	if MODELS[model_name].has("eyes"):
+		ZombieEyeBeam.attach(root, root.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D)
 	return root
 
 ## Monta cada modelo uma vez e joga fora: carrega texturas e animações e mede antes do primeiro zumbi,

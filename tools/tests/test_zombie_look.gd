@@ -13,8 +13,9 @@ func _skel(n: Node3D) -> Skeleton3D:
 func _player(n: Node3D) -> AnimationPlayer:
 	return n.find_children("*", "AnimationPlayer", true, false)[0] as AnimationPlayer
 
+## Só o corpo (malhas presas aos ossos): o feixe dos olhos é conferido no test_zombie_eye_beam.gd.
 func _meshes(n: Node3D) -> Array:
-	return n.find_children("*", "MeshInstance3D", true, false)
+	return n.find_children("*", "MeshInstance3D", true, false).filter(func(m): return (m as MeshInstance3D).skin != null)
 
 ## Posição global de um osso na pose de agora.
 func _bone(n: Node3D, bone: String) -> Vector3:

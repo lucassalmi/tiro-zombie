@@ -114,6 +114,7 @@ func _physics_process(delta: float) -> void:
 			if model.position.y >= 0.0:
 				state = "chase"
 				collision_layer = 4
+				ZombieEyeBeam.set_on(model, true)
 			_face_target(delta, 4.0)
 			return
 		"crawl":
@@ -279,6 +280,7 @@ func _die(dir: Vector3, by_grenade: bool) -> void:
 	else:
 		_play("Death", 0.1)
 		anim.speed_scale = 1.0
+		ZombieEyeBeam.set_on(model, false)
 	killed.emit(self)
 
 ## Metade rastejando: anda reto para o soldado, sem navegação nem colisão; depois afunda e some.
@@ -292,6 +294,7 @@ func _crawl(delta: float) -> void:
 				_face_target(delta, 6.0)
 		global_position.y = 0.0
 	elif _t < CRAWL_TIME + CRAWL_SINK_TIME:
+		ZombieEyeBeam.set_on(model, false)
 		model.position.y -= delta * (RISE_DEPTH / CRAWL_SINK_TIME)
 	else:
 		queue_free()
