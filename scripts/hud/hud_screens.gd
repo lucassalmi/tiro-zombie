@@ -89,9 +89,11 @@ static func _draw_death(hud: Hud, vs: Vector2, s: float) -> void:
 	hud.draw_rect(Rect2(Vector2.ZERO, vs), Color(0, 0, 0, 0.55))
 	HudStyle.text(hud, st, Vector2(0, vs.y * 0.4), "VOCÊ MORREU", roundi(54.0 * s), HudStyle.RED, HORIZONTAL_ALIGNMENT_CENTER, vs.x)
 	var main: Node = hud.main
-	var y := vs.y * 0.4 + 56.0 * s
+	var camp: Campaign = main.campaign
+	HudStyle.text(hud, st, Vector2(0, vs.y * 0.4 + 40.0 * s), death_subtitle(camp.phase, camp.remaining()), roundi(22.0 * s), HudStyle.YELLOW, HORIZONTAL_ALIGNMENT_CENTER, vs.x)
+	var y := vs.y * 0.4 + 96.0 * s
 	var mid := vs.x * 0.5
-	for line in death_lines(main.max_infected, main.kills, main.best):
+	for line in phase_death_lines(main.kills, camp.time, main.record_now()):
 		var parts := line.rsplit("  ", true, 1)
 		var nw := _w(lb, parts[0], roundi(16.0 * s))
 		HudStyle.text(hud, lb, Vector2(mid - 14.0 * s - nw, y), parts[0], roundi(16.0 * s), HudStyle.CREAM)

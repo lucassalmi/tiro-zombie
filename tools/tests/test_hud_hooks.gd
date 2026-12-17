@@ -39,10 +39,6 @@ func _initialize() -> void:
 	check(main.pending == p + 2, "morte põe +2 na fila")
 	check(main.hud.logic.gain == 2, "morte avisa o HUD (+2)")
 
-	await process_frame
-	await process_frame
-	check(main.max_infected >= main.infected_count(), "máximo de infectados acompanha (%d >= %d)" % [main.max_infected, main.infected_count()])
-
 	# mensagem
 	main.hud.notify("+1 GRANADA")
 	check(main.hud.logic.message == "+1 GRANADA", "notify vai para a faixa de mensagens")

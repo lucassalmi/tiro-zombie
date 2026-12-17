@@ -14,6 +14,7 @@ const SLIDE_SPEED := 12.0
 const SLIDE_TIME := 0.8
 const ACCEL := 45.0
 const GUN_HEIGHT := 1.35
+const PHASE_HEAL := 30.0 # vida extra na pausa entre fases
 
 const WEAPONS := {
 	"pistol": {"name": "PISTOLA", "mag": 12, "dmg": 34.0, "rate": 0.15, "auto": false, "spread": 1.2, "reload": 1.1, "recoil": 0.55, "sound": "pistol"},
@@ -91,6 +92,15 @@ func reload_progress() -> float:
 	if _reload_t <= 0.0:
 		return 0.0
 	return 1.0 - _reload_t / float(WEAPONS[weapon]["reload"])
+
+## Pausa entre fases: enche pentes e reservas, cancela a recarga e recupera um pouco de vida.
+func refill_for_phase() -> void:
+	for w in WEAPONS:
+		ammo[w] = WEAPONS[w]["mag"]
+		if max_reserve[w] >= 0:
+			reserve[w] = max_reserve[w]
+	_reload_t = 0.0
+	health = minf(max_health, health + PHASE_HEAL)
 
 func _physics_process(delta: float) -> void:
 	if dead:

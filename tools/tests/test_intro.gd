@@ -70,7 +70,7 @@ func _initialize() -> void:
 
 	await create_timer(1.0).timeout
 	check(main.alive_count() == 0, "nenhum zumbi nasce durante a abertura")
-	check(main.pending == 1, "a fila de zumbis não anda durante a abertura (pending=%d)" % main.pending)
+	check(main.pending == 2, "a fila de zumbis não anda durante a abertura (pending=%d)" % main.pending)
 
 	var start_pos: Vector3 = p.global_position
 	Input.action_press("move_right")

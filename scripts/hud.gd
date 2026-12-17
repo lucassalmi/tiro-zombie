@@ -29,6 +29,10 @@ func show_controls() -> void:
 func on_kill() -> void:
 	logic.on_kill()
 
+## Faixa grande "FASE N" na fita.
+func show_phase_banner(duration: float) -> void:
+	logic.show_banner(duration)
+
 func notify(t: String) -> void:
 	logic.show_message(t)
 
@@ -40,7 +44,6 @@ func _process(delta: float) -> void:
 		return
 	logic.tick(delta)
 	logic.update_weapon(player.weapon)
-	logic.update_record(main.kills, main.best)
 	logic.update_stamina(player.stamina, delta)
 	queue_redraw()
 

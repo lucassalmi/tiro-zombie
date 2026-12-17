@@ -29,6 +29,7 @@ func _initialize() -> void:
 	current_scene = main
 	await process_frame
 	main.auto_aim = Vector3(0, 1.35, -10)
+	main.start_phase(7) # deixa 90 vivos
 	main.pending = 90
 
 func _process(delta: float) -> bool:

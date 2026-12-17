@@ -116,7 +116,9 @@ static func draw(hud: Hud) -> void:
 			hud.draw_circle(pos, 2.5 * s, Color(HudStyle.SPORE.r, HudStyle.SPORE.g, HudStyle.SPORE.b, a))
 
 	# ---- faixa de mensagens (uma por vez) ----
-	var line: String = logic.strip_text(main.kills, main.best)
+	var camp: Campaign = main.campaign
+	var break_left := camp.break_t if camp.state == "break" else 0.0
+	var line: String = logic.phase_strip(camp.phase, camp.remaining(), camp.goal(), main.best_phase, break_left)
 	if line != "":
 		var my := r.end.y + 62.0 * s
 		if logic.message_t > 0.0:

@@ -1,10 +1,11 @@
 extends Node3D
 ## Cena principal: monta o mapa teste, câmera, jogador, HUD e a horda.
-## Regra da horda: começa com 1 zumbi; cada zumbi morto faz nascer +2.
+## Campanha de 7 fases: cada fase tem um total de infectados e cada morte chama mais 2 até o total sair.
 
 const MAX_ALIVE := 90 # limite de zumbis vivos ao mesmo tempo (o resto espera na fila)
 const CAM_OFFSET := Vector3(0, 14.5, 8.0)
-const BEST_PATH := "user://recorde.txt"
+const BEST_PATH := "user://recorde_fase.txt" # 0 = nenhum, 1 a 7 = fase alcançada, 8 = zerou
+const START_BANNER_TIME := 3.0
 
 ## Fica verdadeiro depois da primeira abertura; sobrevive ao reload_current_scene.
 static var intro_done := false
@@ -20,14 +21,17 @@ var arena: Arena
 var zombies_node: Node3D
 
 var kills := 0
-var pending := 1
-var best := 0
+var pending := 0
+var campaign := Campaign.new()
+var best_phase := 0 # recorde lido ao abrir a cena; não muda durante a partida
+var best_path := BEST_PATH # os testes trocam o caminho
+var record_enabled := false
+var dev_run := false # aberto pelo Jogar fase.bat
 var _spawn_cd := 1.5
 var _trauma := 0.0
 var _cam_pos := Vector3.ZERO
 var auto_aim: Variant = null # usado só pelo teste automático (tools/playtest.gd)
 var in_intro := false
-var max_infected := 0 # maior número de infectados da partida (tela de morte)
 var _intro: Intro
 var _release_lock := false # soldado continua travado até soltar as teclas de ação
 var _intro_end_frame := -1
@@ -82,6 +86,15 @@ func _ready() -> void:
 	listener.make_current()
 	_update_listener()
 
+	# só a cena que o jogo abriu lê os argumentos e grava recorde
+	var opened := get_tree().current_scene == self
+	var args := OS.get_cmdline_user_args() if opened else PackedStringArray()
+	dev_run = has_phase_arg(args)
+	record_enabled = opened and not dev_run
+	if dev_run: # testar uma fase: sem abertura e sem lista de teclas
+		intro_done = true
+		HudLogic.controls_seen = true
+
 	var layer := CanvasLayer.new()
 	add_child(layer)
 	hud = Hud.new()
@@ -90,6 +103,7 @@ func _ready() -> void:
 	layer.add_child(hud)
 
 	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
+	start_phase(parse_phase_arg(args))
 	if should_play_intro():
 		start_intro()
 
@@ -120,6 +134,7 @@ func end_intro() -> void:
 	cam.look_at(_cam_pos)
 	hud.visible = true
 	hud.show_controls()
+	hud.show_phase_banner(START_BANNER_TIME)
 	_release_lock = true # o soldado é solto no _process, quando as ações estiverem soltas
 
 func _actions_held() -> bool:
@@ -128,21 +143,62 @@ func _actions_held() -> bool:
 			return true
 	return false
 
+# ---------------- campanha ----------------
+
+## Número da fase pedida em --fase=N (Jogar fase.bat); sem pedido válido, a fase 1.
+static func parse_phase_arg(args: PackedStringArray) -> int:
+	for a in args:
+		var v := a.trim_prefix("--fase=")
+		if a.begins_with("--fase=") and v.is_valid_int():
+			return clampi(v.to_int(), 1, Phases.count())
+	return 1
+
+static func has_phase_arg(args: PackedStringArray) -> bool:
+	for a in args:
+		if a.begins_with("--fase="):
+			return true
+	return false
+
+func start_phase(n: int) -> void:
+	for z in get_tree().get_nodes_in_group("zombies"): # só há vivos quando testes e ferramentas trocam de fase
+		z.remove_from_group("zombies")
+		z.queue_free()
+	campaign.start(n)
+	pending = campaign.take(campaign.stats()["start"])
+	_spawn_cd = 1.5
+	hud.show_phase_banner(START_BANNER_TIME)
+	_save_record(record_now())
+
+func _begin_break() -> void:
+	pending = 0
+	player.refill_for_phase()
+	hud.show_phase_banner(Campaign.BREAK_TIME)
+	if record_enabled and best_phase > 0 and campaign.phase == best_phase + 1:
+		hud.notify("NOVO RECORDE")
+	_save_record(campaign.phase)
+
+func _win() -> void:
+	pending = 0
+	_save_record(Phases.count() + 1)
+	player.controls_locked = true
+	_release_lock = false
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
 # ---------------- loop ----------------
 
 func infected_count() -> int:
 	return alive_count() + pending
 
 func _process(delta: float) -> void:
-	max_infected = maxi(max_infected, infected_count())
 	if _release_lock and not in_intro and not _actions_held():
 		player.controls_locked = false
 		_release_lock = false
 	# Esc que pulou a abertura neste mesmo quadro não pausa
-	if Input.is_action_just_pressed("pause") and not player.dead and not in_intro and Engine.get_process_frames() != _intro_end_frame:
+	var won := campaign.state == "won"
+	if Input.is_action_just_pressed("pause") and not player.dead and not won and not in_intro and Engine.get_process_frames() != _intro_end_frame:
 		get_tree().paused = not get_tree().paused
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if get_tree().paused else Input.MOUSE_MODE_HIDDEN
-	if player.dead and Input.is_action_just_pressed("restart"):
+	if (player.dead or won) and Input.is_action_just_pressed("restart"):
 		get_tree().paused = false
 		get_tree().reload_current_scene()
 		return
@@ -150,6 +206,10 @@ func _process(delta: float) -> void:
 		return
 	if in_intro:
 		return # a abertura cuida da câmera; nada nasce e a mira fica parada
+
+	if not player.dead and campaign.tick(delta) == "fight": # acabou a pausa entre fases
+		pending = campaign.take(campaign.stats()["start"])
+		_spawn_cd = 0.5
 
 	# mira: projeta o mouse num plano na altura da arma
 	if auto_aim != null:
@@ -178,7 +238,8 @@ func _process(delta: float) -> void:
 
 	# horda
 	_spawn_cd -= delta
-	if pending > 0 and _spawn_cd <= 0.0 and not player.dead and alive_count() < MAX_ALIVE:
+	var alive_cap := mini(MAX_ALIVE, campaign.stats()["alive"])
+	if campaign.state == "fight" and pending > 0 and _spawn_cd <= 0.0 and not player.dead and alive_count() < alive_cap:
 		_spawn_zombie()
 		pending -= 1
 		_spawn_cd = 0.12 if pending > 6 else 0.35
@@ -211,7 +272,7 @@ func _pick_spawn_point() -> Vector3:
 func _spawn_zombie() -> void:
 	var pos := _pick_spawn_point()
 	var z := Zombie.new()
-	z.setup(self, player, float(kills))
+	z.setup_phase(self, player, campaign.stats())
 	z.position = pos
 	z.rotation.y = randf() * TAU
 	z.killed.connect(_on_zombie_killed)
@@ -221,13 +282,24 @@ func _spawn_zombie() -> void:
 
 func _on_zombie_killed(z: Zombie) -> void:
 	kills += 1
-	pending += 2
-	hud.on_kill()
+	if player.dead: # granada que ainda estava no ar: a campanha não anda depois da morte
+		return
+	match campaign.on_kill():
+		"kill":
+			pending += campaign.take(2)
+			hud.on_kill()
+			_roll_drop(z.global_position)
+		"phase_done":
+			_begin_break()
+		"won":
+			_win()
+
+func _roll_drop(pos: Vector3) -> void:
 	var r := randf()
 	if r < 0.16 and player.reserve["rifle"] < player.max_reserve["rifle"]:
-		_drop("ammo", z.global_position)
+		_drop("ammo", pos)
 	elif r < 0.22 and player.grenades < 6:
-		_drop("grenade", z.global_position)
+		_drop("grenade", pos)
 
 func _drop(kind: String, pos: Vector3) -> void:
 	var p := Pickup.new()
@@ -261,21 +333,40 @@ func explode(pos: Vector3) -> void:
 			push.y = 0.0
 			push = push.normalized() * (2.0 + 9.0 * k)
 			zz.explode_damage(70.0 + 200.0 * k, push)
-	if d_player < 4.0 and not player.dead:
+	if d_player < 4.0 and not player.dead and campaign.state != "won": # depois de ganhar, nada tira a vitória
 		player.take_damage(45.0 * (1.0 - d_player / 4.0))
 
 # ---------------- fim de jogo ----------------
 
 func _on_player_died() -> void:
-	if kills > best:
-		best = kills
-		var f := FileAccess.open(BEST_PATH, FileAccess.WRITE)
-		if f:
-			f.store_string(str(best))
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
+# ---------------- recorde (fase mais longe) ----------------
+
+## Recorde contando esta partida.
+func record_now() -> int:
+	if not record_enabled:
+		return best_phase
+	if campaign.state == "won":
+		return Phases.count() + 1
+	return maxi(best_phase, campaign.phase)
+
+## Valor do arquivo; arquivo ausente ou com lixo vale 0.
+func _read_record() -> int:
+	if not FileAccess.file_exists(best_path):
+		return 0
+	var t := FileAccess.get_file_as_string(best_path).strip_edges()
+	if not t.is_valid_int():
+		return 0
+	var v := t.to_int()
+	return v if v >= 0 and v <= Phases.count() + 1 else 0
+
 func _load_best() -> void:
-	if FileAccess.file_exists(BEST_PATH):
-		var f := FileAccess.open(BEST_PATH, FileAccess.READ)
-		if f:
-			best = int(f.get_as_text())
+	best_phase = _read_record()
+
+func _save_record(v: int) -> void:
+	if not record_enabled or v <= _read_record():
+		return
+	var f := FileAccess.open(best_path, FileAccess.WRITE)
+	if f:
+		f.store_string(str(v))
