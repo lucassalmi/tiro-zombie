@@ -1,0 +1,101 @@
+extends "res://tools/tests/test_base.gd"
+## Testa a tabela das fases e a lógica da campanha (total fixo, +2, pausa e vitória), sem cena.
+
+func _totals(key: String) -> Array:
+	var out := []
+	for row in Phases.TABLE:
+		out.append(row[key])
+	return out
+
+func _initialize() -> void:
+	_test_table()
+	_test_take()
+	_test_every_phase()
+	_test_break()
+	_test_win_and_limits()
+	finish()
+
+func _test_table() -> void:
+	check(Phases.count() == 7, "7 fases")
+	check(Phases.total_goal() == 960, "960 infectados no total (deu %d)" % Phases.total_goal())
+	check(_totals("goal") == [50, 70, 100, 120, 170, 200, 250], "totais por fase")
+	check(_totals("start") == [2, 4, 4, 6, 8, 10, 12], "começo de cada fase")
+	for row in Phases.TABLE:
+		check((row["goal"] - row["start"]) % 2 == 0, "o +2 fecha no total %d" % row["goal"])
+		check(row["alive"] <= 90, "no máximo 90 vivos")
+	check(_totals("runner") == [0.0, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8], "chance de corredor")
+	check(_totals("run_bonus") == [0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6], "bônus do corredor")
+	check(_totals("walk_bonus") == [0.0, 0.1, 0.15, 0.25, 0.3, 0.4, 0.5], "bônus do andador")
+	check(_totals("hp") == [100.0, 110.0, 120.0, 130.0, 140.0, 150.0, 160.0], "vida")
+	check(_totals("alive") == [40, 50, 60, 70, 80, 90, 90], "vivos ao mesmo tempo")
+	check(Phases.get_phase(0) == Phases.get_phase(1), "fase 0 vira fase 1")
+	check(Phases.get_phase(99) == Phases.get_phase(7), "fase 99 vira fase 7")
+
+func _test_take() -> void:
+	var c := Campaign.new()
+	check(c.take(2) == 2 and c.called == 2, "take chama 2")
+	c.called = 49
+	check(c.take(2) == 1, "take nunca passa do total")
+	check(c.take(2) == 0, "depois do total, take dá 0")
+
+## Joga cada fase inteira: a arena nunca fica vazia antes da hora e não sobra ninguém no fim.
+func _test_every_phase() -> void:
+	for n in range(1, 8):
+		var c := Campaign.new()
+		c.start(n)
+		var g := c.goal()
+		var line := c.take(c.stats()["start"])
+		var called := line
+		var ev := ""
+		var never_empty := true
+		var always_two := true
+		while c.state == "fight":
+			if line <= 0:
+				never_empty = false
+				break
+			line -= 1
+			ev = c.on_kill()
+			if ev == "kill":
+				var got := c.take(2)
+				always_two = always_two and (got == 2 or got == 0)
+				line += got
+				called += got
+		check(never_empty, "fase %d: sempre tem alguém enquanto falta matar" % n)
+		check(always_two, "fase %d: cada chamada traz 2 (ou nada)" % n)
+		check(line == 0, "fase %d: não sobra ninguém (sobrou %d)" % [n, line])
+		check(called == g, "fase %d: chamou exatamente %d (chamou %d)" % [n, g, called])
+		check(ev == ("won" if n == 7 else "phase_done"), "fase %d: termina com %s" % [n, ev])
+
+func _test_break() -> void:
+	var c := Campaign.new()
+	var all_kill := true
+	for i in 49:
+		all_kill = c.on_kill() == "kill" and all_kill
+	check(all_kill, "49 kills na fase 1 são 'kill'")
+	check(c.on_kill() == "phase_done", "a 50ª fecha a fase")
+	check(c.phase == 2 and c.phase_kills == 0 and c.called == 0, "vai para a fase 2 zerada")
+	check(c.state == "break" and c.break_t == 6.0 and c.goal() == 70, "pausa de 6 s, meta 70")
+	# rajada: mortes a mais na pausa não contam
+	check(c.on_kill() == "" and c.on_kill() == "", "mortes na pausa não fazem nada")
+	check(c.phase_kills == 0, "mortes na pausa não contam para a fase seguinte")
+	check(c.tick(5.9) == "" and c.state == "break", "a pausa ainda não acabou")
+	check(c.tick(0.2) == "fight" and c.state == "fight" and c.break_t == 0.0, "a pausa acaba")
+	check(c.tick(0.0) == "", "depois não avisa de novo")
+	check(absf(c.time - 6.1) < 0.001, "o tempo soma luta e pausa (%.2f)" % c.time)
+
+func _test_win_and_limits() -> void:
+	var c := Campaign.new()
+	c.start(7)
+	var ev := ""
+	for i in 249:
+		ev = c.on_kill()
+	check(ev == "kill", "a 249ª ainda é 'kill'")
+	check(c.remaining() == 1, "falta 1")
+	check(c.on_kill() == "won" and c.state == "won", "a 250ª ganha")
+	check(c.on_kill() == "", "depois de ganhar, nada")
+	var t := c.time
+	check(c.tick(5.0) == "" and c.time == t, "o tempo para na vitória")
+	c.start(0)
+	check(c.phase == 1, "start(0) é a fase 1")
+	c.start(9)
+	check(c.phase == 7 and c.phase_kills == 0 and c.called == 0 and c.state == "fight", "start(9) é a fase 7")
