@@ -33,8 +33,11 @@ func on_kill() -> void:
 func show_phase_banner(duration: float, wait: float = 0.0) -> void:
 	logic.show_banner(duration, wait)
 
-func notify(t: String) -> void:
-	logic.show_message(t)
+func notify(t: String, duration := HudLogic.MESSAGE_TIME) -> void:
+	logic.show_message(t, HudStyle.YELLOW, duration)
+
+func clear_notice() -> void:
+	logic.clear_message()
 
 func _process(delta: float) -> void:
 	_hit_t = max(0.0, _hit_t - delta)
@@ -48,7 +51,7 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 func _draw() -> void:
-	if player == null:
+	if player == null or main.shop_open: # com a loja aberta só ela fica na tela
 		return
 	var vs := get_viewport_rect().size
 

@@ -77,8 +77,12 @@ func _test_break() -> void:
 	check(all_kill, "49 kills na fase 1 são 'kill'")
 	check(c.on_kill() == "phase_done", "a 50ª fecha a fase")
 	check(c.phase == 2 and c.phase_kills == 0 and c.called == 0, "vai para a fase 2 zerada")
-	check(c.state == "break" and c.break_t == 6.0 and c.goal() == 70, "pausa de 6 s, meta 70")
+	check(c.state == "shop" and c.break_t == 0.0 and c.goal() == 70, "vai para a loja, meta 70")
 	check(c.done_phase == 1, "a fase que fechou foi a 1")
+	check(c.on_kill() == "" and c.phase_kills == 0, "mortes antes da loja não contam")
+	check(c.tick(10.0) == "" and c.state == "shop", "a loja não anda sozinha")
+	c.leave_shop()
+	check(c.state == "break" and c.break_t == 6.0, "sair da loja começa a pausa de 6 s")
 	# rajada: mortes a mais na pausa não contam
 	check(c.on_kill() == "" and c.on_kill() == "", "mortes na pausa não fazem nada")
 	check(c.phase_kills == 0, "mortes na pausa não contam para a fase seguinte")
@@ -87,7 +91,9 @@ func _test_break() -> void:
 	check(c.tick(0.2) == "fight" and c.state == "fight" and c.break_t == 0.0, "a pausa acaba")
 	check(c.done_phase == 0, "a fase seguinte começa sem fase fechada")
 	check(c.tick(0.0) == "", "depois não avisa de novo")
-	check(absf(c.time - 6.1) < 0.001, "o tempo soma luta e pausa (%.2f)" % c.time)
+	check(absf(c.time - 16.1) < 0.001, "o tempo soma a espera da loja e a pausa (%.2f)" % c.time)
+	c.leave_shop()
+	check(c.state == "fight" and c.break_t == 0.0, "sair da loja fora da loja não muda nada")
 
 func _test_win_and_limits() -> void:
 	var c := Campaign.new()

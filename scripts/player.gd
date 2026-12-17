@@ -114,13 +114,17 @@ func cancel_reload() -> void:
 	reloader.cancel()
 	_fire_queued = false
 
-## Pausa entre fases: enche pentes e reservas, cancela a recarga e recupera um pouco de vida.
-func refill_for_phase() -> void:
+## Enche pentes e reservas e cancela a recarga.
+func refill_ammo() -> void:
 	for w in WEAPONS:
 		ammo[w] = WEAPONS[w]["mag"]
 		if max_reserve[w] >= 0:
 			reserve[w] = max_reserve[w]
 	cancel_reload()
+
+## Pausa entre fases: enche a munição e recupera um pouco de vida.
+func refill_for_phase() -> void:
+	refill_ammo()
 	health = minf(max_health, health + PHASE_HEAL)
 
 func _physics_process(delta: float) -> void:

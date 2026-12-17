@@ -1,12 +1,16 @@
 extends Node3D
 ## Cena principal: monta o mapa teste, câmera, jogador, HUD e a horda.
 ## Campanha de 7 fases: cada fase tem um total de infectados e cada morte chama mais 2 até o total sair.
+## Entre uma fase e outra o jogo espera um pouco e abre a loja (regras em shop.gd).
+
+signal shop_opened
+signal shop_changed
+signal shop_closed
 
 const MAX_ALIVE := 90 # limite de zumbis vivos ao mesmo tempo (o resto espera na fila)
 const CAM_OFFSET := Vector3(0, 14.5, 8.0)
 const BEST_PATH := "user://recorde_fase.txt" # 0 = nenhum, 1 a 7 = fase alcançada, 8 = zerou
 const START_BANNER_TIME := 3.0
-const DONE_SHOW_TIME := 2.0 # a fita mostra a fase completa antes da faixa "FASE N"
 
 ## Fica verdadeiro depois da primeira abertura; sobrevive ao reload_current_scene.
 static var intro_done := false
@@ -24,6 +28,10 @@ var zombies_node: Node3D
 var kills := 0
 var pending := 0
 var campaign := Campaign.new()
+var shop := Shop.new()
+var shop_open := false
+var shop_reward := 0 # quanto a última fase pagou (0 = loja aberta pelo teste)
+var _shop_wait := -1.0 # tempo desde o fim da fase; negativo = não está esperando a loja
 var best_phase := 0 # recorde lido ao abrir a cena; não muda durante a partida
 var best_path := BEST_PATH # os testes trocam o caminho
 var record_enabled := false
@@ -104,7 +112,11 @@ func _ready() -> void:
 	layer.add_child(hud)
 
 	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
-	start_phase(parse_phase_arg(args))
+	var first := parse_phase_arg(args)
+	if dev_run and first >= 2: # testar uma fase começa pela loja de antes dela
+		start_at_shop(first)
+	else:
+		start_phase(first)
 	if should_play_intro():
 		start_intro()
 
@@ -160,23 +172,30 @@ static func has_phase_arg(args: PackedStringArray) -> bool:
 			return true
 	return false
 
-func start_phase(n: int) -> void:
-	for z in get_tree().get_nodes_in_group("zombies"): # só há vivos quando testes e ferramentas trocam de fase
+## Só há vivos quando testes e ferramentas trocam de fase.
+func _clear_infected() -> void:
+	for z in get_tree().get_nodes_in_group("zombies"):
 		z.remove_from_group("zombies")
 		z.queue_free()
+
+func start_phase(n: int) -> void:
+	_clear_infected()
 	campaign.start(n)
 	pending = campaign.take(campaign.stats()["start"])
 	_spawn_cd = 1.5
 	hud.show_phase_banner(START_BANNER_TIME)
 	_save_record(record_now())
 
-func _begin_break() -> void:
+## Caiu o último da fase: paga, avisa e começa a esperar a loja.
+func _phase_done() -> void:
 	pending = 0
 	player.refill_for_phase()
-	hud.show_phase_banner(Campaign.BREAK_TIME - DONE_SHOW_TIME, DONE_SHOW_TIME) # antes, a fase completa na fita
-	if record_enabled and best_phase > 0 and campaign.phase == best_phase + 1:
-		hud.notify("NOVO RECORDE")
+	var finished := campaign.phase - 1
+	shop_reward = shop.earn(finished)
+	hud.notify(Shop.phase_done_text(finished, shop_reward), Shop.MAX_WAIT)
+	hud.show_phase_banner(0.0) # a fita mostra a fase que acabou completa, sem faixa por cima
 	_save_record(campaign.phase)
+	_shop_wait = 0.0
 
 func _win() -> void:
 	pending = 0
@@ -184,6 +203,75 @@ func _win() -> void:
 	player.controls_locked = true
 	_release_lock = false
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+# ---------------- loja ----------------
+
+## Abre depois do último infectado, quando a metade rastejando da granada some.
+func _tick_shop_wait(delta: float) -> void:
+	if _shop_wait < 0.0:
+		return
+	_shop_wait += delta
+	if Shop.ready_to_open(_shop_wait, get_tree().get_nodes_in_group("crawlers").size()):
+		open_shop()
+
+func open_shop() -> void:
+	_shop_wait = -1.0
+	shop_open = true
+	player.refill_ammo() # o que se gastou na espera volta
+	get_tree().paused = true
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	shop_opened.emit()
+
+## PRÓXIMA FASE: fecha a loja e começa a contagem.
+func close_shop() -> void:
+	if not shop_open:
+		return
+	shop_open = false
+	get_tree().paused = false
+	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
+	campaign.leave_shop()
+	hud.clear_notice()
+	hud.show_phase_banner(Campaign.BREAK_TIME)
+	if record_enabled and best_phase > 0 and campaign.phase == best_phase + 1:
+		hud.notify("NOVO RECORDE")
+	player.controls_locked = true # o clique em PRÓXIMA FASE não vira tiro
+	_release_lock = true
+	sfx.play("click")
+	shop_closed.emit()
+
+func shop_buy(id: String) -> bool:
+	if not shop.buy(id, campaign.phase):
+		return false
+	player.give_primary(id)
+	sfx.play("pickup")
+	shop_changed.emit()
+	return true
+
+func shop_equip(id: String) -> bool:
+	if not shop.owned.has(id) or player.primary == id:
+		return false
+	player.give_primary(id)
+	sfx.play("click")
+	shop_changed.emit()
+	return true
+
+func shop_upgrade_pistol() -> bool:
+	if not shop.pay_pistol_upgrade(player.pistol_level, campaign.phase):
+		return false
+	player.pistol_level += 1
+	sfx.play("pickup")
+	shop_changed.emit()
+	return true
+
+## Teste pelo Jogar fase.bat: começa na loja de antes da fase n, com o dinheiro das anteriores.
+func start_at_shop(n: int) -> void:
+	_clear_infected()
+	campaign.start(n)
+	campaign.enter_shop()
+	pending = 0
+	shop.money = Shop.dev_money(n)
+	shop_reward = 0
+	_shop_wait = Shop.MIN_WAIT # abre no primeiro quadro, pelo caminho de sempre
 
 # ---------------- loop ----------------
 
@@ -196,7 +284,7 @@ func _process(delta: float) -> void:
 		_release_lock = false
 	# Esc que pulou a abertura neste mesmo quadro não pausa
 	var won := campaign.state == "won"
-	if Input.is_action_just_pressed("pause") and not player.dead and not won and not in_intro and Engine.get_process_frames() != _intro_end_frame:
+	if Input.is_action_just_pressed("pause") and not player.dead and not won and not in_intro and not shop_open and Engine.get_process_frames() != _intro_end_frame:
 		get_tree().paused = not get_tree().paused
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if get_tree().paused else Input.MOUSE_MODE_HIDDEN
 	if (player.dead or won) and Input.is_action_just_pressed("restart"):
@@ -208,9 +296,11 @@ func _process(delta: float) -> void:
 	if in_intro:
 		return # a abertura cuida da câmera; nada nasce e a mira fica parada
 
-	if not player.dead and campaign.tick(delta) == "fight": # acabou a pausa entre fases
-		pending = campaign.take(campaign.stats()["start"])
-		_spawn_cd = 0.5
+	if not player.dead:
+		if campaign.tick(delta) == "fight": # acabou a pausa entre fases
+			pending = campaign.take(campaign.stats()["start"])
+			_spawn_cd = 0.5
+		_tick_shop_wait(delta)
 
 	# mira: projeta o mouse num plano na altura da arma
 	if auto_aim != null:
@@ -293,7 +383,7 @@ func _on_zombie_killed(z: Zombie) -> void:
 			pending += campaign.take(2)
 			_roll_drop(z.global_position)
 		"phase_done":
-			_begin_break()
+			_phase_done()
 		"won":
 			_win()
 

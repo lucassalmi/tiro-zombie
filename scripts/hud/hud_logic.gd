@@ -70,6 +70,9 @@ func show_message(t: String, col: Color = HudStyle.YELLOW, duration: float = MES
 	message_color = col
 	message_t = duration
 
+func clear_message() -> void:
+	message_t = 0.0
+
 func show_banner(duration: float, wait: float = 0.0) -> void:
 	banner_t = duration
 	banner_wait = wait

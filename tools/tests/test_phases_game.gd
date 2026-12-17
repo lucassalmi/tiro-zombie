@@ -35,6 +35,11 @@ func _close_phase(n: int, z: Zombie) -> void:
 	main.campaign.phase_kills = Phases.get_phase(n)["goal"] - 1
 	main._on_zombie_killed(z)
 
+## Abre e fecha a loja sem esperar.
+func _pass_shop() -> void:
+	main.open_shop()
+	main.close_shop()
+
 func _real_record() -> String:
 	var path: String = load("res://scripts/main.gd").BEST_PATH
 	return FileAccess.get_file_as_string(path) if FileAccess.file_exists(path) else "(sem arquivo)"
@@ -115,26 +120,27 @@ func _test_break() -> void:
 	var g3: int = Phases.get_phase(3)["goal"]
 	main.hud.logic.pop_t = 0.0
 	_close_phase(2, z)
-	check(c.phase == 3 and c.state == "break" and main.pending == 0, "fecha a fase 2 e pausa")
+	check(c.phase == 3 and c.state == "shop" and main.pending == 0, "fecha a fase 2 e vai para a loja")
 	check(player.ammo["rifle"] == 30 and player.reserve["rifle"] == player.max_reserve["rifle"], "pausa enche pente e reserva")
 	check(is_equal_approx(player.health, 80.0), "pausa dá +30 de vida (%.0f)" % player.health)
-	check(main.hud.logic.banner_t == 4.0 and main.hud.logic.banner_wait == 2.0, "faixa FASE de 4 s depois de 2 s")
-	check(not main.hud.logic.banner_on(), "no começo da pausa ainda não há faixa")
+	check(not main.hud.logic.banner_on(), "na espera da loja não há faixa")
 	check(c.done_phase == 2 and HudTape.row_numbers(c) == [2, g2, g2], "a fita mostra a fase 2 completa")
 	check(main.hud.logic.pop_t > 0.0, "o último kill faz o número pular")
 	_clear_zombies()
+	main.open_shop()
+	main.close_shop()
+	check(c.state == "break" and main.hud.logic.banner_t == 6.0 and not paused, "fechada a loja, começa a pausa com a faixa FASE")
 
 	var k: int = main.kills
 	main._on_zombie_killed(z)
 	check(main.kills == k + 1 and main.pending == 0 and c.phase_kills == 0, "morte na pausa só conta nas MORTES")
 
 	var left := c.break_t
-	var wait: float = main.hud.logic.banner_wait
 	var banner: float = main.hud.logic.banner_t
 	paused = true
 	await _frames(30)
 	check(c.break_t == left, "o Esc congela a pausa entre fases")
-	check(main.hud.logic.banner_wait == wait and main.hud.logic.banner_t == banner, "o Esc congela a espera da faixa")
+	check(main.hud.logic.banner_t == banner, "o Esc congela a faixa")
 	paused = false
 	await _frames(300)
 	check(c.state == "break" and main.alive_count() == 0, "ninguém nasce antes da hora")
@@ -178,6 +184,7 @@ func _test_record() -> void:
 	main.start_phase(1)
 	var z := await _wait_zombie()
 	_close_phase(1, z)
+	_pass_shop()
 	check(_record_text() == "2", "fechar a fase 1 grava 2 (%s)" % _record_text())
 	check(main.best_phase == 0, "o recorde da tela não muda durante a partida")
 	check(main.record_now() == 2, "record_now é a fase alcançada")
@@ -193,17 +200,21 @@ func _test_record() -> void:
 	main.best_phase = 2
 	main.start_phase(1)
 	_close_phase(1, z)
+	_pass_shop()
 	check(main.hud.logic.message != "NOVO RECORDE", "igualar a fase do recorde não é novo recorde")
 	check(_record_text() == "8", "nunca grava um recorde menor")
 	main.best_phase = 1
 	main.start_phase(1)
 	_close_phase(1, z)
+	check(main.hud.logic.message != "NOVO RECORDE", "o aviso de recorde espera a loja")
+	_pass_shop()
 	check(main.hud.logic.message == "NOVO RECORDE", "entrar numa fase inédita avisa")
 
 	_delete_record()
 	main.record_enabled = false
 	main.start_phase(1)
 	_close_phase(1, z)
+	_pass_shop()
 	check(_record_text() == "", "recorde desligado não cria o arquivo")
 
 ## O aviso "RECORDE FASE N" não aparece numa partida que não grava (Jogar fase.bat).
