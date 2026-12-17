@@ -93,20 +93,26 @@ const OBSTACLE_COLLISION_LAYER := 1
 
 func _build_obstacles() -> void:
 	for o in ArenaLayout.OBSTACLES:
-		var h := ArenaLayout.collision_height(o)
-		var s: Vector3 = o["size"]
 		var body := StaticBody3D.new()
 		body.name = o["id"]
 		body.collision_layer = OBSTACLE_COLLISION_LAYER
 		body.position = o["pos"]
 		body.rotation_degrees.y = o["rot_y"]
 		add_child(body)
-		var cs := CollisionShape3D.new()
-		cs.shape = _obstacle_shape(o["shape"], s, h)
-		cs.position.y = h / 2.0
-		body.add_child(cs)
+		_add_collision(body, o["shape"], o["size"], ArenaLayout.collision_height(o))
+		for part in o.get("tall_parts", []):
+			var top := _add_collision(body, "box", part["size"], ArenaLayout.TALL_HEIGHT)
+			top.position += part["pos"]
+			top.rotation_degrees.y = part["rot_y"]
 		for at in [o.get("at", Vector3.ZERO)] + o["extras"]:
 			_add_model(body, o, at, o.get("piece_rot", 0.0), o["scale"])
+
+func _add_collision(body: StaticBody3D, shape: String, size: Vector3, height: float) -> CollisionShape3D:
+	var cs := CollisionShape3D.new()
+	cs.shape = _obstacle_shape(shape, size, height)
+	cs.position.y = height / 2.0
+	body.add_child(cs)
+	return cs
 
 func _obstacle_shape(shape: String, size: Vector3, height: float) -> Shape3D:
 	if shape == "cylinder":

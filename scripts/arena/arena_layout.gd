@@ -21,13 +21,18 @@ const SPAWN_OBSTACLE_MARGIN := 1.0 # zumbi não nasce a menos disso de um obstá
 ## "size" é a pegada no chão: x/z para caixa; size.x é o diâmetro para cilindro.
 ## "at" é o lugar da primeira cópia e "extras" o das outras (formam um grupo; a colisão cobre o grupo todo);
 ## "piece_rot" gira cada cópia dentro da pegada.
+## "tall_parts": peça alta só em parte (a pilha de caixotes): a pegada é uma base baixa e, onde há caixote em
+## cima, uma caixa alta do tamanho dele. Assim o tiro passa onde se vê passagem.
 const OBSTACLES: Array[Dictionary] = [
 	{"id": "carro", "model": "res://assets/models/arena/Vehicle_Pickup.glb", "pos": Vector3(5, 0, -18), "rot_y": 20.0, "scale": 1.0, "height": "tall", "shape": "box", "size": Vector3(2.3, 0, 5.2), "extras": [], "overgrowth": {"ring": 22, "top": 0}},
 	{"id": "barris", "piece": "barris_rede", "pos": Vector3(18, 0, 5), "rot_y": 0.0, "scale": 1.0, "height": "low", "shape": "box", "size": Vector3(2.3, 0, 2.2), "extras": [], "overgrowth": {"ring": 14, "top": 0}},
 	{"id": "container", "model": "res://assets/models/arena/Container_Green.gltf", "pos": Vector3(-5, 0, 18), "rot_y": 0.0, "scale": 1.0, "height": "tall", "shape": "box", "size": Vector3(5.7, 0, 2.56), "extras": [], "overgrowth": {"ring": 24, "top": 10}},
 	{"id": "sacos", "piece": "sacos", "pos": Vector3(-18, 0, -5), "rot_y": 90.0, "scale": 1.0, "height": "low", "shape": "box", "size": Vector3(4.6, 0, 0.8), "extras": [], "overgrowth": {"ring": 14, "top": 0}},
 	{"id": "barreira", "piece": "concreto_painel", "pos": Vector3(9, 0, -9), "rot_y": -30.0, "scale": 1.0, "height": "tall", "shape": "box", "size": Vector3(0.5, 0, 5.1), "at": Vector3(0, 0, -1.22), "extras": [Vector3(0, 0, 1.22)], "piece_rot": 90.0, "overgrowth": {"ring": 14, "top": 0}},
-	{"id": "caixotes", "piece": "pilha_caixotes", "pos": Vector3(-8, 0, 9), "rot_y": 25.0, "scale": 1.0, "height": "tall", "shape": "box", "size": Vector3(2.3, 0, 2.4), "extras": [], "overgrowth": {"ring": 14, "top": 0}},
+	{"id": "caixotes", "piece": "pilha_caixotes", "pos": Vector3(-8, 0, 9), "rot_y": 25.0, "scale": 1.0, "height": "tall", "shape": "box", "size": Vector3(2.3, 0, 2.4), "extras": [], "overgrowth": {"ring": 14, "top": 0}, "tall_parts": [
+		{"pos": Vector3(-0.53, 0, 0.04), "size": Vector3(0.96, 0, 0.96), "rot_y": 12.0},
+		{"pos": Vector3(0.54, 0, 0.27), "size": Vector3(0.96, 0, 0.96), "rot_y": -8.0},
+	]},
 ]
 
 ## Barricada: peças em cima do muro (só visuais; a colisão é a dos muros). Sacos, concreto e, ao lado de cada
@@ -204,7 +209,7 @@ const TREE_MODELS: Array[String] = [
 ]
 
 static func collision_height(o: Dictionary) -> float:
-	return TALL_HEIGHT if o["height"] == "tall" else LOW_HEIGHT
+	return TALL_HEIGHT if o["height"] == "tall" and not o.has("tall_parts") else LOW_HEIGHT
 
 ## Raio do círculo que cobre a pegada (conservador, usado nas folgas).
 static func footprint_radius(o: Dictionary) -> float:

@@ -9,6 +9,9 @@ const CAMO_MATERIAL := "CamoPreto" # o camuflado preto da caminhonete (mesmo des
 const CAMO_MAX_LUM := 0.2
 const CAMO_MIN_SPREAD := 0.04 # entre os tons claros e escuros, para o desenho aparecer
 const CAMO_MAX_TINT := 0.05 # preto de verdade, sem puxar para o azul ou o vermelho
+const BULLET_HEIGHT := 1.35 # altura do tiro
+const SAMPLE_STEP := 0.1
+const SAMPLE_REACH := 2 # passos de folga (0,2 m) entre onde se vê e onde o tiro bate
 
 ## A lataria da caminhonete usa um camuflado preto: escuro, sem cor, com mais de um tom.
 func _check_black_camo(body: Node3D) -> void:
@@ -52,6 +55,77 @@ func _check_collision_matches_model(body: Node3D, o: Dictionary) -> void:
 		check(box.end.y >= TALL_MODEL_MIN, "%s (alto): se vê alto (%.2f m)" % [o["id"], box.end.y])
 	else:
 		check(box.end.y <= LOW_MODEL_MAX, "%s (baixo): se vê baixo (%.2f m)" % [o["id"], box.end.y])
+
+## Os triângulos do modelo que passam da altura do tiro, nas coordenadas do obstáculo.
+func _high_faces(body: Node3D) -> PackedVector3Array:
+	var high := PackedVector3Array()
+	for node in body.find_children("*", "MeshInstance3D", true, false):
+		var mi := node as MeshInstance3D
+		var faces: PackedVector3Array = (body.global_transform.affine_inverse() * mi.global_transform) * mi.mesh.get_faces()
+		for i in range(0, faces.size(), 3):
+			if maxf(faces[i].y, maxf(faces[i + 1].y, faces[i + 2].y)) > BULLET_HEIGHT:
+				high.append_array(faces.slice(i, i + 3))
+	return high
+
+func _seen_above(faces: PackedVector3Array, point: Vector3) -> bool:
+	for i in range(0, faces.size(), 3):
+		if Geometry3D.segment_intersects_triangle(Vector3(point.x, 4.0, point.z), point, faces[i], faces[i + 1], faces[i + 2]) != null:
+			return true
+	return false
+
+## Marca por onde passa o corte de cada triângulo na altura do tiro (chapa fina não tem tampa para ver de cima).
+func _mark_slice(faces: PackedVector3Array, seen: Dictionary) -> void:
+	for i in range(0, faces.size(), 3):
+		var cut: Array[Vector3] = []
+		for e in 3:
+			var a := faces[i + e]
+			var b := faces[i + (e + 1) % 3]
+			if (a.y - BULLET_HEIGHT) * (b.y - BULLET_HEIGHT) < 0.0:
+				cut.append(a.lerp(b, (BULLET_HEIGHT - a.y) / (b.y - a.y)))
+		if cut.size() < 2:
+			continue
+		var steps := maxi(1, ceili(cut[0].distance_to(cut[1]) / (SAMPLE_STEP / 2.0)))
+		for n in steps + 1:
+			var at := cut[0].lerp(cut[1], float(n) / steps)
+			seen[Vector2i(roundi(at.x / SAMPLE_STEP), roundi(at.z / SAMPLE_STEP))] = true
+
+## Quantos pontos de "a" não têm nenhum ponto de "b" por perto.
+func _lonely(a: Dictionary, b: Dictionary) -> int:
+	var count := 0
+	for cell: Vector2i in a:
+		var found := false
+		for dx in range(-SAMPLE_REACH, SAMPLE_REACH + 1):
+			for dz in range(-SAMPLE_REACH, SAMPLE_REACH + 1):
+				if dx * dx + dz * dz <= SAMPLE_REACH * SAMPLE_REACH and b.has(cell + Vector2i(dx, dz)):
+					found = true
+		if not found:
+			count += 1
+	return count
+
+## Na altura do tiro, a colisão de uma peça alta acompanha o que se vê: nem parede invisível, nem tiro atravessando.
+func _check_bullet_height(main: Node, o: Dictionary) -> void:
+	var body: Node3D = main.arena.get_node(String(o["id"]))
+	var faces := _high_faces(body)
+	var space: PhysicsDirectSpaceState3D = main.get_world_3d().direct_space_state
+	var reach_x := ceili((o["size"].x / 2.0 + 0.3) / SAMPLE_STEP)
+	var reach_z := ceili((o["size"].z / 2.0 + 0.3) / SAMPLE_STEP)
+	var seen := {}
+	var solid := {}
+	_mark_slice(faces, seen)
+	for i in range(-reach_x, reach_x + 1):
+		for k in range(-reach_z, reach_z + 1):
+			var point := Vector3(i * SAMPLE_STEP, BULLET_HEIGHT, k * SAMPLE_STEP)
+			if _seen_above(faces, point):
+				seen[Vector2i(i, k)] = true
+			var query := PhysicsPointQueryParameters3D.new()
+			query.position = body.global_transform * point
+			query.collision_mask = 1
+			if not space.intersect_point(query).is_empty():
+				solid[Vector2i(i, k)] = true
+	var invisible := _lonely(solid, seen)
+	var through := _lonely(seen, solid)
+	check(not seen.is_empty() and invisible == 0, "%s: sem parede invisível na altura do tiro (%d de %d pontos sem nada à vista)" % [o["id"], invisible, solid.size()])
+	check(through == 0, "%s: o tiro não atravessa o que se vê (%d de %d pontos)" % [o["id"], through, seen.size()])
 
 func _initialize() -> void:
 	await process_frame
@@ -97,6 +171,10 @@ func _initialize() -> void:
 			check(not hit.is_empty(), "%s (alto): o tiro bate" % o["id"])
 		else:
 			check(hit.is_empty(), "%s (baixo): o tiro passa por cima" % o["id"])
+
+	for o in obs:
+		if o.has("piece") and o["height"] == "tall":
+			_check_bullet_height(main, o)
 
 	check(ArenaLayout.is_blocked((obs[0]["pos"] as Vector3), 0.0), "o centro do primeiro obstáculo está bloqueado")
 	check(not ArenaLayout.is_blocked(Vector3.ZERO, 0.0), "o centro do mapa não está bloqueado")
