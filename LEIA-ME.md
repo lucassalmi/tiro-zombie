@@ -9,6 +9,7 @@ Campanha de 7 fases: cada fase tem um total de infectados, e **cada um que você
 - Clique duas vezes em `Jogar.bat` (ou abra o projeto no Godot com `Abrir no Godot.bat` e aperte F5).
 - Para testar uma fase direto: clique duas vezes em `Jogar fase.bat` e digite o número (não conta para o recorde).
 - No `Jogar fase.bat`, a tecla T troca a arma principal (só para testar).
+- A partir da fase 2, o Jogar fase.bat começa na loja, com o dinheiro das fases anteriores.
 - Os `.bat` acham o Godot sozinhos (`tools/achar-godot.bat`): procuram a instalação do winget, a pasta Downloads e o PATH.
   Se o seu Godot estiver em outro lugar, crie a variável de ambiente `GODOT_EXE` com o caminho do `.exe`.
 
@@ -29,6 +30,8 @@ Campanha de 7 fases: cada fase tem um total de infectados, e **cada um que você
 - `scripts/main.gd` → câmera, horda (fases e +2 por morte), granadas
 - `scripts/phases.gd` → tabela das 7 fases (total, força e quantos vivos)
 - `scripts/campaign.gd` → andamento da campanha (fase atual, +2 até o total, pausa entre fases, vitória)
+- `scripts/shop.gd` → regras da loja entre as fases (dinheiro, o que está à venda, comprar, equipar, melhorar a pistola)
+- `scripts/shop/` → tela da loja: `shop_view.gd` (a tela), `shop_card.gd` (cartão de arma), `shop_widgets.gd` (caixas, botões, barras e fita)
 - `scripts/intro.gd` → abertura da história do fungo (câmera sobre a arena, texto e faixas de cinema; qualquer tecla pula; só na primeira partida)
 - `scripts/arena/` → a arena, um arquivo por assunto: `arena_layout.gd` (tabela com a posição de tudo), `arena.gd` (monta muros, obstáculos e decoração), `arena_ground.gd` (chão de asfalto e chão de fora), `arena_lighting.gd` (luzes, postes, névoa e partículas), `arena_navigation.gd` (por onde os zumbis contornam os obstáculos), `arena_vegetation.gd` (mato e árvores)
 - `scripts/player.gd` → jogador, armas, stamina, deslizar
@@ -41,5 +44,6 @@ Campanha de 7 fases: cada fase tem um total de infectados, e **cada um que você
 - `scripts/hud.gd` + `scripts/hud/` → HUD "quarentena": `hud_style.gd` (cores e letra), `hud_logic.gd` (tempos e estados), `hud_tape.gd` (fita do topo), `hud_aim.gd` (mira e fôlego), `hud_corners.gd` (vida e arma), `hud_screens.gd` (teclas, pausa, morte)
 - `scripts/fx.gd`, `scripts/sfx.gd` → efeitos e sons (os arquivos de som ficam em `assets/sounds`)
 - `tools/` → testes automáticos (bot que joga sozinho e tira prints)
+- `assets/ui/guns/` → fotos das armas que aparecem na loja (feitas por `tools/shop_icons.gd`)
 - `assets/models/arena/` → modelos da arena (caminhão, barris, árvores...)
 - `assets/CREDITS.txt` → origem dos modelos e dos sons (todos CC0)
