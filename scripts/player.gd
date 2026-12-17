@@ -15,6 +15,7 @@ const SLIDE_TIME := 0.8
 const ACCEL := 45.0
 const GUN_HEIGHT := 1.35
 const PHASE_HEAL := 30.0 # vida extra na pausa entre fases
+const PUSH_DECAY := 20.0 # m/s² que um empurrão perde (14 m/s levam uns 4,9 m)
 const SHOT_RANGE := 70.0
 const PELLET_JITTER := 0.3 # graus de tremor de cada bago no leque
 const TRACED_PELLETS := [0, 4, 7] # só estes bagos deixam traço
@@ -54,6 +55,7 @@ var reloader := Reloader.new()
 var _fire_queued := false # clique no meio da recarga de cartuchos: atira quando ela acabar
 var _slide_t := 0.0
 var _slide_dir := Vector3.ZERO
+var _push := Vector3.ZERO # empurrão do boss, por fora do andar
 var _throw_t := 0.0
 var _threw := false
 var _sprint_lock := false
@@ -222,8 +224,7 @@ func _physics_process(delta: float) -> void:
 	else:
 		var hv := Vector3(velocity.x, 0, velocity.z).move_toward(target_vel, ACCEL * delta)
 		velocity = Vector3(hv.x, 0.0, hv.z)
-	move_and_slide()
-	global_position.y = 0.0
+	_move_with_push(delta)
 
 	# ----- rotação -----
 	var face := aim_dir
@@ -267,6 +268,21 @@ func _physics_process(delta: float) -> void:
 	rig.reload_t = reloader.step_progress()
 	rig.update_rig(delta)
 	flashlight.visible = state == "aim" or state == "throw"
+
+## Empurrão (investida e soco do boss): soma só na hora de mover, para não entrar na aceleração do andar.
+func push(v: Vector3) -> void:
+	if dead:
+		return
+	_push += Vector3(v.x, 0.0, v.z)
+
+func _move_with_push(delta: float) -> void:
+	var walk := velocity
+	velocity = walk + _push
+	move_and_slide()
+	if _push != Vector3.ZERO: # sem empurrão, o que o move_and_slide devolveu vale (desliza na parede)
+		velocity = walk
+		_push = _push.move_toward(Vector3.ZERO, PUSH_DECAY * delta)
+	global_position.y = 0.0
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not dead and not controls_locked and event.is_action_pressed("weapon_next"):
