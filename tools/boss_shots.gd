@@ -3,12 +3,17 @@ extends SceneTree
 # Uso: godot --path . -s res://tools/boss_shots.gd -- <pasta_saida> <cena>   (precisa de janela)
 #      godot --headless --path . -s res://tools/boss_shots.gd -- comparar <a.png> <b.png>
 # Cenas: chao (o piso de cima, parado, para conferir que ele não mudou),
-#        limpo (o mesmo piso depois de a terra abrir e sumir: tem de sair igual).
+#        limpo (o mesmo piso depois de a terra abrir e sumir: tem de sair igual),
+#        terra (6 momentos da terra se abrindo), luta (rugido, investida, tonto, caído, cratera),
+#        anim <nome> (quadros de lado a cada 0,2 s de uma animação dele).
+# Rodar as cenas do jogo com --fixed-fps 60, para os momentos saírem sempre iguais.
 
 const SIZE := Vector2i(1600, 900)
 const FLOOR_AT := Vector3(6, 0, 6)
 const FLOOR_HEIGHT := 14.0
 const FLOOR_HOUR := 3
+const GROUND_TIMES: Array[float] = [0.3, 0.7, 0.95, 1.4, 2.6, 4.5] # segundos depois de a terra começar
+const ARRIVAL_SEED := 11 # o boss nasce sempre no mesmo lugar nas fotos
 
 var out_dir := "user://"
 var main: Node
@@ -25,12 +30,25 @@ func _initialize() -> void:
 	DirAccess.make_dir_recursive_absolute(out_dir)
 	root.size = SIZE
 	await process_frame
+	if scene == "anim":
+		await _anim(args[2] if args.size() > 2 else "Walk")
+		print("fotos salvas em ", out_dir)
+		quit()
+		return
 	main = load("res://scenes/main.tscn").instantiate()
 	main.best_path = "user://teste_fotos.txt" # nunca o recorde de verdade
 	root.add_child(main)
 	current_scene = main
 	await process_frame
 	main.pending = 0
+	if scene == "terra" or scene == "luta": # com a câmera do jogo
+		if scene == "terra":
+			await _ground_scene()
+		else:
+			await _fight_scene()
+		print("fotos salvas em ", out_dir)
+		quit()
+		return
 	cam = Camera3D.new()
 	cam.fov = 40.0
 	cam.far = 200.0
@@ -66,6 +84,116 @@ func _floor() -> void:
 	cam.global_position = FLOOR_AT + Vector3(0, FLOOR_HEIGHT, 0)
 	cam.rotation_degrees = Vector3(-90, 0, 0)
 	await _save("chao", 30)
+
+# ---------------- o jogo de verdade ----------------
+
+func _start_fight() -> void:
+	main.start_boss_test(3)
+	main.boss_fight._rng.seed = ARRIVAL_SEED
+	_place(Vector3.ZERO)
+
+## Põe o soldado ali, olhando para cima da tela, já com a câmera em cima.
+func _place(at: Vector3) -> void:
+	main.player.global_position = at
+	main._cam_pos = at
+	main.auto_aim = at + Vector3(0, Player.GUN_HEIGHT, -8)
+
+## Passa n quadros sem deixar o soldado morrer (o modo imortal escreveria na tela).
+func _run(n: int) -> void:
+	for i in n:
+		main.player.health = main.player.max_health
+		await process_frame
+
+func _shot(shot: String) -> void:
+	await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_png(out_dir.path_join(shot + ".png"))
+
+func _ground_scene() -> void:
+	_start_fight()
+	while main.boss_fight.ground == null:
+		await _run(1)
+	var done := 0
+	for i in GROUND_TIMES.size():
+		var frame := roundi(GROUND_TIMES[i] * 60.0)
+		await _run(frame - done)
+		done = frame
+		await _shot("terra_%d" % (i + 1))
+
+func _fight_scene() -> void:
+	_start_fight()
+	while main.boss_fight.boss == null:
+		await _run(1)
+	var boss: Abominacao = main.boss_fight.boss
+	boss.charge_cd = 99.0
+	await _run(216) # a cratera assentada, sem ele na frente
+	boss.set_physics_process(false)
+	boss.visible = false
+	_place(main.boss_fight.ground.global_position + Vector3(1.5, 0, 3.0))
+	await _run(30)
+	await _shot("cratera")
+	boss.visible = true
+	boss.set_physics_process(true)
+
+	_place(Vector3(2, 0, 2))
+	boss.global_position = Vector3(-2.5, 0, -2.5)
+	boss.start_walking()
+	boss.charge_cd = 99.0
+	await _run(60)
+	boss._start_warn()
+	await _run(30)
+	await _shot("rugido")
+	await _run(52)
+	await _shot("investida")
+
+	_place(Vector3(5, 0, -11)) # o carro fica atrás do soldado: a investida termina nele
+	boss._end_charge("walk")
+	boss.charge_cd = 99.0
+	boss.global_position = Vector3(5, 0, -6)
+	await _run(20)
+	boss._start_warn()
+	for i in 300:
+		if boss.is_dazed():
+			break
+		await _run(1)
+	await _run(36)
+	await _shot("tonto")
+
+	_place(Vector3(0, 0, -3))
+	boss.global_position = Vector3(-1.5, 0, -7)
+	boss.take_damage(99999.0, Vector3.FORWARD, boss.global_position + Vector3(0, 1.5, 0))
+	await _run(int(boss._length("Death") * 60.0) + 30)
+	await _shot("caido")
+
+# ---------------- animação de lado ----------------
+
+func _anim(n: String) -> void:
+	var stage := Node3D.new()
+	root.add_child(stage)
+	var env := WorldEnvironment.new()
+	env.environment = Environment.new()
+	env.environment.background_mode = Environment.BG_COLOR
+	env.environment.background_color = Color(0.35, 0.36, 0.38)
+	env.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.environment.ambient_light_color = Color(0.6, 0.6, 0.6)
+	stage.add_child(env)
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-45, 40, 0)
+	stage.add_child(sun)
+	var model := AbominacaoLook.build()
+	stage.add_child(model)
+	var side := Camera3D.new()
+	side.fov = 35.0
+	stage.add_child(side)
+	side.look_at_from_position(Vector3(7, 1.5, 0), Vector3(0, 1.35, 0))
+	var player: AnimationPlayer = model.find_children("*", "AnimationPlayer", true, false)[0]
+	var full := AbominacaoLook.anim_name(n)
+	player.play(full)
+	player.speed_scale = 0.0
+	var i := 0
+	while i * 0.2 < player.get_animation(full).length:
+		player.seek(i * 0.2, true)
+		await _save("%s_%02d" % [n.to_lower(), i], 2)
+		i += 1
 
 func _save(shot: String, frames: int) -> void:
 	for i in frames:
