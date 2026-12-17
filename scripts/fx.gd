@@ -12,11 +12,9 @@ signal impact_spawned(pos: Vector3)
 var _decals: Array[Node3D] = []
 var _blood_tex: Array[Texture2D] = []
 var _scorch_tex: Texture2D
+var blasts: BlastCloud # as explosões de granada
 var _flash_mat: StandardMaterial3D
 var _blood_mat: StandardMaterial3D
-var _fire_mat: StandardMaterial3D
-var _smoke_mat: StandardMaterial3D
-var _spark_mat: StandardMaterial3D
 var _streak_mat: StandardMaterial3D
 var _streak_ramp: Gradient
 var _dust_mat: StandardMaterial3D
@@ -40,14 +38,6 @@ func _ready() -> void:
 	_blood_mat = StandardMaterial3D.new()
 	_blood_mat.albedo_color = Color(0.5, 0.0, 0.02)
 	_blood_mat.roughness = 0.4
-	_fire_mat = _unshaded(Color(1.0, 0.55, 0.15), 2.2)
-	_fire_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_smoke_mat = StandardMaterial3D.new()
-	_smoke_mat.albedo_color = Color(0.18, 0.18, 0.2, 0.7)
-	_smoke_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_smoke_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_smoke_mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	_smoke_mat.vertex_color_use_as_albedo = true
 	var g := Gradient.new()
 	g.set_color(0, Color(1, 1, 1, 1))
 	g.set_color(1, Color(1, 1, 1, 0))
@@ -58,11 +48,12 @@ func _ready() -> void:
 	gt.fill_to = Vector2(1.0, 0.5)
 	gt.width = 64
 	gt.height = 64
-	_smoke_mat.albedo_texture = gt
 	_soft_tex = gt
 	_flash_mat.albedo_texture = gt
 	_flash_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_spark_mat = _unshaded(Color(1.0, 0.8, 0.4), 6.0)
+	blasts = BlastCloud.new()
+	blasts.name = "Blasts"
+	add_child(blasts)
 
 ## A bolinha macia da fumaça (a poeira da terra que se abre usa a mesma).
 func soft_texture() -> Texture2D:
@@ -410,79 +401,7 @@ func dirt_burst(pos: Vector3) -> void:
 
 # ---------- explosão ----------
 
+## Fogo, fumaça, clarão e faíscas saem da nuvem das explosões; no chão fica a mancha.
 func explosion(pos: Vector3) -> void:
-	var l := OmniLight3D.new()
-	l.light_color = Color(1.0, 0.6, 0.25)
-	l.light_energy = 10.0
-	l.omni_range = 12.0
-	add_child(l)
-	l.global_position = pos + Vector3(0, 1.0, 0)
-	var tl := l.create_tween()
-	tl.tween_property(l, "light_energy", 0.0, 0.45)
-	tl.tween_callback(l.queue_free)
-
-	var ball := MeshInstance3D.new()
-	var sm := SphereMesh.new()
-	sm.radius = 1.0
-	sm.height = 2.0
-	ball.mesh = sm
-	var fm: StandardMaterial3D = _fire_mat.duplicate()
-	ball.material_override = fm
-	ball.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(ball)
-	ball.global_position = pos + Vector3(0, 0.5, 0)
-	ball.scale = Vector3.ONE * 0.3
-	var tb := ball.create_tween().set_parallel(true)
-	tb.tween_property(ball, "scale", Vector3.ONE * 2.2, 0.2).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
-	tb.tween_property(fm, "albedo_color:a", 0.0, 0.28)
-	tb.chain().tween_callback(ball.queue_free)
-
-	var smoke := CPUParticles3D.new()
-	var qm := QuadMesh.new()
-	qm.size = Vector2(1.4, 1.4)
-	smoke.mesh = qm
-	smoke.material_override = _smoke_mat
-	smoke.one_shot = true
-	smoke.explosiveness = 0.85
-	smoke.amount = 26
-	smoke.lifetime = 2.2
-	smoke.direction = Vector3.UP
-	smoke.spread = 80.0
-	smoke.initial_velocity_min = 1.0
-	smoke.initial_velocity_max = 4.0
-	smoke.gravity = Vector3(0, 0.6, 0)
-	smoke.damping_min = 1.5
-	smoke.damping_max = 2.5
-	smoke.scale_amount_min = 0.8
-	smoke.scale_amount_max = 2.2
-	var grad := Gradient.new()
-	grad.set_color(0, Color(0.25, 0.22, 0.2, 0.8))
-	grad.set_color(1, Color(0.15, 0.15, 0.17, 0.0))
-	smoke.color_ramp = grad
-	smoke.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	smoke.position = pos + Vector3(0, 0.6, 0) # a posição vai ANTES de entrar na cena: senão as partículas nascem no centro do mapa
-	add_child(smoke)
-	smoke.emitting = true
-	_auto_free(smoke, 2.6)
-
-	var sp := CPUParticles3D.new()
-	var bm := BoxMesh.new()
-	bm.size = Vector3(0.05, 0.05, 0.22)
-	sp.mesh = bm
-	sp.material_override = _spark_mat
-	sp.one_shot = true
-	sp.explosiveness = 1.0
-	sp.amount = 40
-	sp.lifetime = 0.7
-	sp.direction = Vector3.UP
-	sp.spread = 90.0
-	sp.initial_velocity_min = 6.0
-	sp.initial_velocity_max = 14.0
-	sp.gravity = Vector3(0, -16, 0)
-	sp.particle_flag_align_y = true
-	sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	sp.position = pos + Vector3(0, 0.3, 0) # a posição vai ANTES de entrar na cena: senão as partículas nascem no centro do mapa
-	add_child(sp)
-	sp.emitting = true
-	_auto_free(sp, 1.0)
+	blasts.spawn(pos)
 	scorch(pos)

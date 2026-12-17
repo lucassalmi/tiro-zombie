@@ -1,0 +1,166 @@
+// Todas as explosões de granada num desenho só. Cada quadrinho é uma instância; INSTANCE_CUSTOM traz:
+// x = quando nasceu (relógio da nuvem, em segundos), y = sorteio da partícula, z = tipo
+// (0 fumaça, 1 fogo, 2 clarão, 3 faísca), w = sorteio da explosão. A idade sai de u_now, escrito pelo
+// jogo, para a explosão congelar na pausa. Cor já multiplicada pela cobertura: alfa 0 soma luz (fogo),
+// alfa maior que 0 cobre o que está atrás (fumaça).
+shader_type spatial;
+render_mode unshaded, blend_premul_alpha, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled, skip_vertex_transform;
+
+uniform float u_now = 0.0;
+uniform vec3 u_ambient = vec3(0.17, 0.20, 0.27);
+uniform sampler2D u_noise : filter_linear_mipmap, repeat_enable;
+
+varying flat float v_kind;
+varying float v_alpha; // opacidade da fumaça / entrada do fogo / força do clarão e da faísca
+varying float v_heat;  // fumaça: brilho laranja por dentro; fogo: temperatura
+varying vec3 v_tint;   // cor da fumaça e da fuligem
+varying vec2 v_nuv;
+varying float v_up; // altura do canto do quadrinho na tela: o topo da fumaça pega mais luz
+
+float rnd(float s, float k) {
+	return fract(sin(s * 91.345 + k * 47.853) * 43758.5453);
+}
+
+vec3 fire_ramp(float t) {
+	t = clamp(t, 0.0, 1.0);
+	vec3 c = mix(vec3(0.03, 0.01, 0.005), vec3(0.40, 0.05, 0.01), smoothstep(0.0, 0.25, t));
+	c = mix(c, vec3(1.25, 0.30, 0.02), smoothstep(0.25, 0.55, t));
+	c = mix(c, vec3(1.9, 0.75, 0.08), smoothstep(0.55, 0.85, t));
+	c = mix(c, vec3(2.8, 1.9, 0.6), smoothstep(0.85, 1.0, t));
+	return c;
+}
+
+void vertex() {
+	float birth = INSTANCE_CUSTOM.x;
+	float seed = INSTANCE_CUSTOM.y;
+	float kind = INSTANCE_CUSTOM.z;
+	float bseed = INSTANCE_CUSTOM.w;
+	float t = u_now - birth;
+	vec3 origin = MODEL_MATRIX[3].xyz;
+
+	float h1 = rnd(seed, 1.0);
+	float h2 = rnd(seed, 2.0);
+	float h3 = rnd(seed, 3.0);
+	float h4 = rnd(seed, 4.0);
+	float h5 = rnd(seed, 5.0);
+	float h6 = rnd(seed, 6.0);
+	float h7 = rnd(seed, 7.0);
+	float h8 = rnd(seed, 8.0);
+	float ang = h1 * TAU;
+	vec3 radial = vec3(cos(ang), 0.0, sin(ang));
+
+	vec3 p = origin;
+	vec3 vel = vec3(0.0);
+	float size = 0.0;
+	float life = 1.0;
+	float rot = 0.0;
+	v_alpha = 0.0;
+	v_heat = 0.0;
+	v_tint = vec3(0.11, 0.092, 0.08) * clamp(u_ambient * 1.3 + 0.25, vec3(0.35), vec3(1.0));
+
+	if (kind < 0.5) {
+		// fumaça: sai um pouco depois do fogo, sobe e se espalha
+		t -= 0.12 * h8;
+		float tc = max(t, 0.0);
+		life = mix(2.4, 3.4, h5);
+		float r = mix(0.2, 2.1, h2) * (1.0 - exp(-tc / 0.35));
+		vec3 drift = vec3(cos(bseed * TAU), 0.0, sin(bseed * TAU)) * 0.25 * tc;
+		float y = 0.4 + mix(0.5, 1.5, h3) * (1.0 - exp(-tc / 0.5)) + 0.35 * tc;
+		p += radial * r + vec3(0.0, y, 0.0) + drift;
+		size = mix(1.6, 2.4, h4) * (0.45 + 0.55 * (1.0 - exp(-tc / 0.4))) + 0.3 * tc;
+		rot = h6 * TAU + (h7 - 0.5) * 0.8 * tc;
+		v_alpha = smoothstep(0.0, 0.2, t) * (1.0 - smoothstep(0.5 * life, life, t)) * 0.9;
+		v_heat = 1.6 * exp(-tc * 2.0) * (1.0 - 0.6 * h2);
+	} else if (kind < 1.5) {
+		// fogo
+		float tc = max(t, 0.0);
+		life = mix(0.65, 1.15, h5);
+		float r = mix(0.2, 1.5, h2) * (1.0 - exp(-tc / 0.12));
+		float y = 0.5 + mix(0.2, 1.0, h3) * (1.0 - exp(-tc / 0.15)) + 0.8 * tc;
+		p += radial * r + vec3(0.0, y, 0.0);
+		size = mix(1.0, 1.8, h4) * (0.5 + 0.8 * (1.0 - exp(-tc / 0.1))) * (1.0 - 0.35 * clamp(tc / life, 0.0, 1.0));
+		rot = h6 * TAU + (h7 - 0.5) * 2.0 * tc;
+		v_alpha = smoothstep(0.0, 0.03, t);
+		v_heat = clamp(1.0 - tc / life, 0.0, 1.0) * mix(1.0, 0.8, h2);
+	} else if (kind < 2.5) {
+		// clarão do meio
+		life = 0.14;
+		float k = clamp(t / life, 0.0, 1.0);
+		p += vec3(0.0, 0.6, 0.0);
+		size = mix(3.6, 5.0, k);
+		v_alpha = (1.0 - k) * (1.0 - k);
+	} else {
+		// faísca
+		life = mix(0.3, 0.6, h5);
+		float tc = max(t, 0.0);
+		vec3 dir = normalize(vec3(radial.x, mix(0.35, 1.0, h3), radial.z));
+		vec3 v0 = dir * mix(5.0, 11.0, h2);
+		vel = v0 + vec3(0.0, -16.0, 0.0) * tc;
+		p += vec3(0.0, 0.3, 0.0) + v0 * tc + vec3(0.0, -8.0, 0.0) * tc * tc;
+		p.y = max(p.y, origin.y + 0.05);
+		v_alpha = pow(clamp(1.0 - tc / life, 0.0, 1.0), 1.5);
+	}
+
+	bool alive = t >= 0.0 && t < life;
+	v_kind = kind;
+	v_nuv = UV * 0.6 + vec2(h7, h8) + vec2(0.0, -max(t, 0.0) * 0.12);
+
+	vec3 vp = (VIEW_MATRIX * vec4(p, 1.0)).xyz;
+	vec2 c = VERTEX.xy; // QuadMesh 1x1: cantos em +-0,5
+	vec2 off;
+	if (kind > 2.5) {
+		vec2 vv = (mat3(VIEW_MATRIX) * vel).xy;
+		float len = length(vv);
+		vec2 ax = len > 0.001 ? vv / len : vec2(0.0, 1.0);
+		vec2 px = vec2(-ax.y, ax.x);
+		off = ax * c.y * (0.08 + len * 0.035) + px * c.x * 0.07;
+	} else {
+		float cr = cos(rot);
+		float sr = sin(rot);
+		off = vec2(c.x * cr - c.y * sr, c.x * sr + c.y * cr) * size;
+	}
+	if (!alive) {
+		off = vec2(0.0); // quadrinho sem área: não desenha nada
+	}
+	v_up = c.y; // cima da tela = luz
+	VERTEX = vp + vec3(off, 0.0);
+	NORMAL = vec3(0.0, 0.0, 1.0);
+}
+
+void fragment() {
+	vec2 c = UV * 2.0 - 1.0;
+	float r = length(c);
+	vec3 col = vec3(0.0);
+	float a = 0.0;
+
+	if (v_kind > 2.5) {
+		float m = (1.0 - smoothstep(0.0, 1.0, abs(c.x))) * (1.0 - smoothstep(0.6, 1.0, abs(c.y)));
+		col = vec3(5.0, 3.6, 1.6) * m * v_alpha;
+	} else if (v_kind > 1.5) {
+		float m = pow(max(1.0 - r, 0.0), 2.2);
+		col = vec3(4.0, 3.0, 1.7) * m * v_alpha;
+	} else if (v_kind > 0.5) {
+		// fogo: soma luz e, ao esfriar, escurece em fuligem
+		float n = texture(u_noise, v_nuv).r;
+		float d = r + (n - 0.5) * 0.7;
+		float m = 1.0 - smoothstep(0.35, 1.0, d);
+		float temp = v_heat - (1.0 - m) * 0.3;
+		a = m * pow(1.0 - v_heat, 1.5) * 0.55 * v_alpha;
+		col = fire_ramp(temp) * m * v_alpha * 0.8 + v_tint * 0.4 * a;
+	} else {
+		// fumaça: cobre o que está atrás, com um brilho laranja enquanto o fogo dura
+		float n = texture(u_noise, v_nuv).r;
+		float n2 = texture(u_noise, v_nuv * 2.1 + vec2(0.37, 0.11)).r;
+		float d = r + (n - 0.5) * 0.55 + (n2 - 0.5) * 0.25;
+		float m = 1.0 - smoothstep(0.45, 1.0, d);
+		a = m * v_alpha;
+		vec3 base = v_tint * (0.55 + 0.9 * n2) * (1.0 + 0.7 * v_up) + vec3(1.0, 0.35, 0.05) * v_heat * clamp(1.0 - d, 0.0, 1.0);
+		col = base * a;
+	}
+
+	if (a < 0.003 && (col.r + col.g + col.b) < 0.01) {
+		discard;
+	}
+	ALBEDO = col;
+	ALPHA = a;
+}
