@@ -52,7 +52,7 @@ func _initialize() -> void:
 				# deslocamento do Hips (em andamento = frente)
 				for t in an.get_track_count():
 					var path2 := String(an.track_get_path(t))
-					if path2.ends_with("mixamorig_Hips") and an.track_get_type(t) == Animation.TYPE_POSITION_3D:
+					if path2.ends_with("Hips") and an.track_get_type(t) == Animation.TYPE_POSITION_3D:
 						var p0: Vector3 = an.position_track_interpolate(t, 0.0)
 						var p1: Vector3 = an.position_track_interpolate(t, an.length)
 						lines.append("    Hips pos início=%s fim=%s delta=%s" % [p0, p1, p1 - p0])
