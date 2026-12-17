@@ -70,7 +70,7 @@ func _initialize() -> void:
 	var shot := fx.get_children().filter(func(c: Node) -> bool: return c is Tracer and c.is_active())
 	check(shot.size() >= 1, "tiro do soldado cria um traço ativo")
 	if shot.size() >= 1:
-		check((shot[0] as Tracer).style == main.player.weapon, "o traço tem o estilo da arma (%s)" % main.player.weapon)
+		check((shot[0] as Tracer).style == Weapons.TABLE[main.player.weapon]["tracer"], "o traço tem o estilo da arma (%s)" % main.player.weapon)
 
 	main.queue_free()
 	await process_frame

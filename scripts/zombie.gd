@@ -235,13 +235,13 @@ func _face_target(delta: float, rate: float, look_dir := Vector3.ZERO) -> void:
 	var yaw := atan2(-to.x, -to.z)
 	rotation.y = lerp_angle(rotation.y, yaw, 1.0 - exp(-delta * rate))
 
-func take_damage(amount: float, dir: Vector3, at: Vector3) -> void:
+func take_damage(amount: float, dir: Vector3, at: Vector3, knock := 1.6) -> void:
 	if state == "dead" or state == "crawl":
 		return
 	hp -= amount
 	main.fx.blood_hit(at, dir, 10)
 	main.sfx.play("hit", -12.0)
-	_knock += dir * 1.6
+	_knock += dir * knock
 	if randf() < 0.45:
 		_stagger = 0.22
 	if hp <= 0.0:

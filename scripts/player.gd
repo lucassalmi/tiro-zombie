@@ -15,6 +15,12 @@ const SLIDE_TIME := 0.8
 const ACCEL := 45.0
 const GUN_HEIGHT := 1.35
 const PHASE_HEAL := 30.0 # vida extra na pausa entre fases
+const SHOT_RANGE := 70.0
+const PELLET_JITTER := 0.3 # graus de tremor de cada bago no leque
+const TRACED_PELLETS := [0, 4, 7] # só estes bagos deixam traço
+const PUMP_ANIM := 0.42 # a bombeada depois do tiro (casa com o som: puxa perto de 0,18 s, volta perto de 0,38 s)
+const PUMP_SOUND_AT := 0.08
+const PUMP_VOLUME := -4.0
 
 const WEAPONS := Weapons.TABLE
 
@@ -48,6 +54,8 @@ var _threw := false
 var _sprint_lock := false
 var _since_hurt := 99.0
 var spread_bonus := 0.0
+var _pump_t := 0.0 # quanto falta da bombeada
+var _pump_sounded := false
 
 func _ready() -> void:
 	collision_layer = 2
@@ -215,6 +223,7 @@ func _physics_process(delta: float) -> void:
 	rotation.y = lerp_angle(rotation.y, want_yaw, 1.0 - exp(-delta * (10.0 if state == "sprint" else 22.0)))
 
 	# ----- tiro -----
+	_tick_pump(delta)
 	_fire_cd -= delta
 	spread_bonus = move_toward(spread_bonus, 0.0, delta * 8.0)
 	var w: Dictionary = WEAPONS[weapon]
@@ -238,6 +247,7 @@ func _physics_process(delta: float) -> void:
 	else:
 		rig.state = state
 	rig.throw_progress = clamp(_throw_t / 0.5, 0.0, 1.0)
+	rig.pump = pump_progress()
 	rig.update_rig(delta)
 	flashlight.visible = state == "aim" or state == "throw"
 
@@ -250,6 +260,7 @@ func _switch(w: String) -> void:
 		return
 	weapon = w
 	_reload_t = 0.0
+	_pump_t = 0.0
 	_fire_cd = 0.25
 	rig.set_weapon(w)
 	main.sfx.play("click", -12.0)
@@ -262,6 +273,7 @@ func give_primary(id: String) -> bool:
 	ammo[id] = WEAPONS[id]["mag"]
 	reserve[id] = max_reserve[id]
 	_reload_t = 0.0
+	_pump_t = 0.0
 	weapon = id # direto: o _switch recusa durante a granada
 	rig.set_weapon(id)
 	_fire_cd = 0.25
@@ -298,39 +310,79 @@ func _shoot() -> void:
 	_fire_cd = w["rate"]
 	ammo[weapon] -= 1
 	var muzzle := rig.get_muzzle_transform()
+	_fire_pellets(w, muzzle.origin)
+	main.fx.muzzle_flash(muzzle)
+	main.sfx.play(w["sound"], w["volume"])
+	main.shake(w["shake"])
+	rig.recoil = min(rig.recoil + w["recoil"], 1.0)
+	fired.emit()
+	if ammo[weapon] <= 0:
+		_start_reload() # recarga vazia já termina com a bomba
+	elif w["pump_after_shot"]:
+		_pump_t = PUMP_ANIM
+		_pump_sounded = false
+
+## Um projétil, ou o leque de bagos da escopeta. Cada infectado leva um golpe só, com a soma.
+func _fire_pellets(w: Dictionary, muzzle: Vector3) -> void:
 	var origin := global_position + Vector3(0, GUN_HEIGHT, 0)
+	var aim := _aimed_dir(origin, w["spread"])
+	var pellets: int = w["pellets"]
+	var hits := {} # infectado -> {dmg, dir, at}
+	for i in pellets:
+		var dir := aim
+		if pellets > 1:
+			var fan: float = w["pellet_spread"]
+			var deg := lerpf(-fan, fan, float(i) / (pellets - 1)) + randf_range(-PELLET_JITTER, PELLET_JITTER)
+			dir = aim.rotated(Vector3.UP, deg_to_rad(deg))
+		_cast(w, origin, dir, muzzle, pellets == 1 or i in TRACED_PELLETS, hits)
+	for body in hits:
+		var h: Dictionary = hits[body]
+		body.take_damage(h["dmg"], h["dir"], h["at"], w["knock"])
+	if not hits.is_empty():
+		hit_enemy.emit()
+
+## Para a mira, com a dispersão da arma (maior andando e atirando em rajada).
+func _aimed_dir(origin: Vector3, spread: float) -> Vector3:
 	var to_aim := aim_point - origin
 	to_aim.y = 0.0
 	var dir := to_aim.normalized() if to_aim.length() > 0.5 else -global_transform.basis.z
 	var moving := Vector2(velocity.x, velocity.z).length() > 1.0
-	var spread_deg: float = w["spread"] * (1.6 if moving else 1.0) + spread_bonus
-	dir = dir.rotated(Vector3.UP, deg_to_rad(randf_range(-spread_deg, spread_deg)))
+	var spread_deg := spread * (1.6 if moving else 1.0) + spread_bonus
 	spread_bonus = min(spread_bonus + 0.8, 5.0)
-	var space := get_world_3d().direct_space_state
-	var q := PhysicsRayQueryParameters3D.create(origin, origin + dir * 70.0, 1 | 4)
+	return dir.rotated(Vector3.UP, deg_to_rad(randf_range(-spread_deg, spread_deg)))
+
+## Acha o que o projétil acerta: soma o dano no infectado; a parede ganha faísca.
+func _cast(w: Dictionary, origin: Vector3, dir: Vector3, muzzle: Vector3, traced: bool, hits: Dictionary) -> void:
+	var end := origin + dir * SHOT_RANGE
+	var q := PhysicsRayQueryParameters3D.create(origin, end, 1 | 4)
 	q.exclude = [get_rid()]
-	var hit := space.intersect_ray(q)
-	var end := origin + dir * 70.0
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
 	var wall_normal := Vector3.ZERO
 	var surface := "metal"
 	if hit:
 		end = hit["position"]
 		var col: Object = hit["collider"]
 		if col and col.has_method("take_damage"):
-			col.take_damage(w["dmg"], dir, end)
-			hit_enemy.emit()
+			if not hits.has(col):
+				hits[col] = {"dmg": 0.0, "dir": dir, "at": end}
+			hits[col]["dmg"] += w["dmg"] * Weapons.falloff(w, origin.distance_to(end))
 		else:
 			wall_normal = hit["normal"]
 			if col and col.has_meta("surface"):
 				surface = col.get_meta("surface")
-	main.fx.tracer(Tracer.safe_start(muzzle.origin, end, dir), end, w["tracer"], wall_normal, surface)
-	main.fx.muzzle_flash(muzzle)
-	main.sfx.play(w["sound"], -3.0 if weapon == "rifle" else 0.0)
-	main.shake(0.12 if weapon == "rifle" else 0.16)
-	rig.recoil = min(rig.recoil + w["recoil"], 1.0)
-	fired.emit()
-	if ammo[weapon] <= 0:
-		_start_reload()
+	if traced:
+		main.fx.tracer(Tracer.safe_start(muzzle, end, dir), end, w["tracer"], wall_normal, surface)
+
+func pump_progress() -> float:
+	return 0.0 if _pump_t <= 0.0 else 1.0 - _pump_t / PUMP_ANIM
+
+func _tick_pump(delta: float) -> void:
+	if _pump_t <= 0.0:
+		return
+	_pump_t = maxf(0.0, _pump_t - delta)
+	if not _pump_sounded and PUMP_ANIM - _pump_t >= PUMP_SOUND_AT:
+		_pump_sounded = true
+		main.sfx.play("pump", PUMP_VOLUME)
 
 func _release_grenade() -> void:
 	grenades -= 1

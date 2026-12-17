@@ -129,6 +129,7 @@ var state := "aim"
 var move_local := Vector2.ZERO  ## direção de movimento no espaço do rig (x=direita, y=frente)
 var move_speed := 0.0
 var recoil := 0.0
+var pump := 0.0 # bombeada depois do tiro, de 0 a 1 (quem preenche é o Player)
 var throw_progress := 0.0
 var _throw_w := 0.0 # 0 = mão esquerda na arma, 1 = na granada (passa de uma à outra sem saltar)
 var _left_reach: Node3D # alvo do punho esquerdo: na arma, na granada ou no caminho
