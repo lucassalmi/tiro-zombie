@@ -1,78 +1,117 @@
 extends SceneTree
-# Prints dos zumbis: os 4 modelos de frente e de lado, e uma cena do jogo (câmera de cima).
-# Uso: godot --path . -s res://tools/zombie_shots.gd -- <pasta_saida>   (precisa de janela)
+# Prints dos 4 zumbis na hora de uma fase: de perto, o rosto do magro, andando e rastejando.
+# Uso: godot --path . -s res://tools/zombie_shots.gd -- <pasta_saida> <fase>   (precisa de janela)
 
 var out_dir := "user://"
+var phase := 2
+var main: Node
 
 func _shot(name: String) -> void:
-	root.get_texture().get_image().save_png(out_dir.path_join(name + ".png"))
+	root.get_texture().get_image().save_png(out_dir.path_join("%s_%d.png" % [name, phase]))
 	print("salvo ", name)
+
+## Espera em tempo de jogo, com o soldado sempre de vida cheia.
+func _wait(seconds: float) -> void:
+	for i in int(seconds * 60.0):
+		main.player.health = main.player.max_health
+		await physics_frame
+
+func _frames(n: int) -> void:
+	for i in n:
+		await process_frame
+
+func _zombie(look: String, pos: Vector3) -> Zombie:
+	var z := Zombie.new()
+	z.setup(main, main.player, 0.0)
+	z.runner = look == ZombieLook.RUNNER_MODEL
+	z.look = look
+	z.speed = 3.6 if z.runner else 1.8
+	z.position = pos
+	main.zombies_node.add_child(z)
+	return z
 
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
 	if args.size() > 0:
 		out_dir = args[0]
+	if args.size() > 1:
+		phase = int(args[1])
 	DirAccess.make_dir_recursive_absolute(out_dir)
 	await process_frame
-	var main: Node = load("res://scenes/main.tscn").instantiate()
+	main = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	current_scene = main
 	await process_frame
 	main.pending = 0
+	main.arena.lighting.set_hour(phase)
+	main.player.global_position = Vector3.ZERO
 	main.player.health = main.player.max_health
-	# 1) frente: os 4 modelos lado a lado, parados, com luz própria
+	main.hud.visible = false
+
+	# 1) perto: os 4 modelos lado a lado, parados, com luz própria
 	var base := Vector3(0, 0, -20)
 	var holder := Node3D.new()
 	main.world.add_child(holder)
 	var light := OmniLight3D.new()
 	light.omni_range = 14.0
-	light.light_energy = 2.5
+	light.light_energy = 2.0
 	light.light_cull_mask = 0xFFFFF
 	holder.add_child(light)
 	light.global_position = base + Vector3(0, 4, 5)
 	var names: Array = ZombieLook.MODELS.keys()
+	var magro: Node3D
 	for i in names.size():
 		var look := ZombieLook.build(names[i])
 		holder.add_child(look)
 		look.global_position = base + Vector3((i - 1.5) * 1.5, 0, 0)
 		var ap := look.find_children("*", "AnimationPlayer", true, false)[0] as AnimationPlayer
 		ap.play(ZombieLook.anim_name("Idle"))
-		ap.advance(1.0)
+		ap.seek(1.0, true)
+		if names[i] == ZombieLook.RUNNER_MODEL:
+			magro = look
+			ZombieEyeBeam.set_on(look, true)
 	var cam := Camera3D.new()
 	cam.fov = 40.0
 	main.world.add_child(cam)
 	cam.global_position = base + Vector3(0, 1.5, 7.0)
-	cam.look_at(base + Vector3(0, 0.9, 0))
+	cam.look_at(base + Vector3(0, 0.95, 0))
 	cam.make_current()
-	main.hud.visible = false
-	for i in 8:
-		await process_frame
-	_shot("modelos_frente")
-	cam.global_position = base + Vector3(9, 1.4, 4.0)
-	cam.look_at(base + Vector3(0, 0.9, 0))
-	for i in 5:
-		await process_frame
-	_shot("modelos_lado")
+	await _frames(10)
+	_shot("perto")
+
+	# 2) olhos: o rosto do magro, de três quartos (de frente o feixe aponta para a lente e some)
+	var skel := magro.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
+	var head := (skel.global_transform * skel.get_bone_global_pose(skel.find_bone(ZombieLook.HEAD))).origin
+	var eyes := head + Vector3(0, 0.12, 0.08)
+	cam.near = 0.05
+	cam.fov = 30.0
+	cam.global_position = eyes + Vector3(0.45, 0.02, 0.66)
+	cam.look_at(eyes)
+	await _frames(10)
+	_shot("olhos")
 	holder.queue_free()
 	cam.queue_free()
-	# 2) jogo: 2 corredores e 2 que andam em volta do soldado, câmera do jogo
-	main.player.global_position = Vector3(0, 0, 0)
-	main.hud.visible = true
-	main.auto_aim = Vector3(0, 1.35, 10)
-	for i in 4:
-		var z := Zombie.new()
-		z.setup(main, main.player, 0.0)
-		z.runner = i < 2
-		z._pick_look()
-		z.speed = 3.6 if z.runner else 1.8
-		z.position = Vector3(-6.0 + i * 4.0, 0, -7.0 - (i % 2) * 2.0)
-		main.zombies_node.add_child(z)
-	for i in 150:
-		main.player.health = main.player.max_health
-		await process_frame
-	_shot("jogo_cima")
-	for i in 90:
-		main.player.health = main.player.max_health
-		await process_frame
-	_shot("jogo_cima_2")
+	main.cam.make_current()
+
+	# 3) andando: 2 magros correndo e um de cada um dos outros, vindo para o soldado
+	main.auto_aim = Vector3(0, 1.35, -10)
+	var looks := ["magro", "homem", "mulher", "hazmat", "magro"]
+	var horde: Array[Zombie] = []
+	for i in looks.size():
+		horde.append(_zombie(looks[i], Vector3((i - 2) * 2.2, 0, -7.0 - (i % 2) * 1.5)))
+	await _wait(0.8 + 1.0)
+	_shot("andando")
+	for z in horde:
+		z.queue_free()
+	await _wait(0.5)
+
+	# 4) rastejando: um de cada modelo, morto por granada
+	var crowd: Array[Zombie] = []
+	for i in names.size():
+		crowd.append(_zombie(names[i], Vector3((i - 1.5) * 2.0, 0, -5.0)))
+	await _wait(1.0)
+	for z in crowd:
+		z.explode_damage(9999.0, Vector3(0, 0, -1))
+	await _wait(1.0)
+	_shot("rastejando")
 	quit()

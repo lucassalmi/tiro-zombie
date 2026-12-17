@@ -3,10 +3,10 @@ extends RefCounted
 ## Feixe vermelho curtinho saindo dos olhos do magro (o corredor). Aceso enquanto persegue ou rasteja.
 
 const NODE_NAME := "FeixeOlhos"
-# Onde ficam os olhos, em frações da altura do corpo (medidas no modelo enviado ao Mixamo).
-const EYE_HEIGHT := 0.940
-const EYE_SIDE := 0.0204 # para cada lado
-const EYE_FORWARD := 0.048 # à frente do centro do corpo
+# Onde ficam os olhos, em frações da altura do corpo (medidas pelos pixels acesos de pele_brilho.png).
+const EYE_HEIGHT := 0.954
+const EYE_SIDE := 0.0198 # para cada lado
+const EYE_FORWARD := 0.052 # a face do olho, à frente do centro do corpo
 # O cone, em metros do mundo.
 const LENGTH := 0.02 # 2 cm (pedido do Lucas em 17/12)
 const TIP_RADIUS := 0.002
