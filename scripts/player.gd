@@ -44,6 +44,7 @@ var max_reserve := {}
 var grenades := 3
 var aim_point := Vector3.ZERO
 var dead := false
+var god := false # TEMPORÁRIO (pedido do Lucas, 17/12): modo imortal da tecla I; tirar depois
 ## Travado pela abertura: sem andar, atirar, recarregar, trocar arma, granada nem deslizar.
 var controls_locked := false
 
@@ -160,6 +161,8 @@ func _physics_process(delta: float) -> void:
 		_switch(primary)
 	if not locked and main.dev_run and Input.is_action_just_pressed("weapon_debug"): # só para testar (Jogar fase.bat)
 		give_primary(Weapons.next_primary(primary))
+	if Input.is_action_just_pressed("god_mode"):
+		toggle_god()
 	if not locked and Input.is_action_just_pressed("reload"):
 		_start_reload()
 	_tick_reload(delta)
@@ -424,8 +427,14 @@ func _release_grenade() -> void:
 	main.spawn_grenade(start, v)
 	main.sfx.play("whoosh", -18.0)
 
+## TEMPORÁRIO (pedido do Lucas, 17/12): modo imortal para testar as fases. Tirar depois, junto com
+## a tecla god_mode (game_input.gd), o aviso no canto da vida (hud_corners.gd) e o test_god_mode.gd.
+func toggle_god() -> void:
+	god = not god
+	main.hud.notify("IMORTAL LIGADO" if god else "IMORTAL DESLIGADO")
+
 func take_damage(amount: float) -> void:
-	if dead:
+	if dead or god:
 		return
 	health -= amount
 	_since_hurt = 0.0
