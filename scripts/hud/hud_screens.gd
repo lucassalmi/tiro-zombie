@@ -1,6 +1,6 @@
 class_name HudScreens
 extends RefCounted
-## Telas do HUD: lista de teclas (começo da partida), pausa e morte.
+## Telas do HUD: lista de teclas (começo da partida), pausa, morte e vitória.
 
 const SPORE_LINE := "CADA INFECTADO MORTO SOLTA ESPOROS: +2"
 const CONTROLS := [
@@ -14,9 +14,6 @@ const CONTROLS := [
 	["G / BOTÃO DIR", "GRANADA"],
 	["ESC", "PAUSA"],
 ]
-
-static func death_lines(max_infected: int, kills: int, best: int) -> Array[String]:
-	return ["MÁXIMO DE INFECTADOS  %d" % max_infected, "MORTES  %d" % kills, "RECORDE  %d" % best]
 
 static func time_text(sec: float) -> String:
 	var total := int(sec)
@@ -42,6 +39,8 @@ static func draw(hud: Hud) -> void:
 	var player: Player = hud.player
 	if player.dead:
 		_draw_death(hud, vs, s)
+	elif hud.main.campaign.state == "won":
+		_draw_victory(hud, vs, s)
 	elif hud.get_tree().paused:
 		_draw_pause(hud, vs, s)
 	elif hud.logic.controls_t > 0.0:
@@ -84,19 +83,33 @@ static func _draw_pause(hud: Hud, vs: Vector2, s: float) -> void:
 		y += 24.0 * s
 
 static func _draw_death(hud: Hud, vs: Vector2, s: float) -> void:
-	var st := HudStyle.stencil()
-	var lb := HudStyle.label()
-	hud.draw_rect(Rect2(Vector2.ZERO, vs), Color(0, 0, 0, 0.55))
-	HudStyle.text(hud, st, Vector2(0, vs.y * 0.4), "VOCÊ MORREU", roundi(54.0 * s), HudStyle.RED, HORIZONTAL_ALIGNMENT_CENTER, vs.x)
 	var main: Node = hud.main
 	var camp: Campaign = main.campaign
-	HudStyle.text(hud, st, Vector2(0, vs.y * 0.4 + 40.0 * s), death_subtitle(camp.phase, camp.remaining()), roundi(22.0 * s), HudStyle.YELLOW, HORIZONTAL_ALIGNMENT_CENTER, vs.x)
-	var y := vs.y * 0.4 + 96.0 * s
+	_draw_end_title(hud, vs, s, "VOCÊ MORREU", HudStyle.RED)
+	HudStyle.text(hud, HudStyle.stencil(), Vector2(0, vs.y * 0.4 + 40.0 * s), death_subtitle(camp.phase, camp.remaining()), roundi(22.0 * s), HudStyle.YELLOW, HORIZONTAL_ALIGNMENT_CENTER, vs.x)
+	var lines := phase_death_lines(main.kills, camp.time, main.record_now())
+	_draw_end_lines(hud, vs, s, vs.y * 0.4 + 96.0 * s, lines, "ENTER PARA RECOMEÇAR")
+
+## Vitória provisória, até existir o resgate de helicóptero.
+static func _draw_victory(hud: Hud, vs: Vector2, s: float) -> void:
+	var main: Node = hud.main
+	_draw_end_title(hud, vs, s, "VOCÊ SOBREVIVEU", HudStyle.YELLOW)
+	var lines := victory_lines(main.kills, main.campaign.time)
+	_draw_end_lines(hud, vs, s, vs.y * 0.4 + 56.0 * s, lines, "ENTER PARA JOGAR DE NOVO")
+
+static func _draw_end_title(hud: Hud, vs: Vector2, s: float, title: String, col: Color) -> void:
+	hud.draw_rect(Rect2(Vector2.ZERO, vs), Color(0, 0, 0, 0.55))
+	HudStyle.text(hud, HudStyle.stencil(), Vector2(0, vs.y * 0.4), title, roundi(54.0 * s), col, HORIZONTAL_ALIGNMENT_CENTER, vs.x)
+
+## Linhas "NOME  valor" (nome à esquerda do meio, valor à direita) e o rodapé.
+static func _draw_end_lines(hud: Hud, vs: Vector2, s: float, y: float, lines: Array[String], footer: String) -> void:
+	var st := HudStyle.stencil()
+	var lb := HudStyle.label()
 	var mid := vs.x * 0.5
-	for line in phase_death_lines(main.kills, camp.time, main.record_now()):
+	for line in lines:
 		var parts := line.rsplit("  ", true, 1)
 		var nw := _w(lb, parts[0], roundi(16.0 * s))
 		HudStyle.text(hud, lb, Vector2(mid - 14.0 * s - nw, y), parts[0], roundi(16.0 * s), HudStyle.CREAM)
 		HudStyle.text(hud, st, Vector2(mid + 14.0 * s, y + 3.0 * s), parts[1], roundi(22.0 * s), HudStyle.YELLOW)
 		y += 36.0 * s
-	HudStyle.text(hud, lb, Vector2(0, y + 18.0 * s), "ENTER PARA RECOMEÇAR", roundi(14.0 * s), Color(HudStyle.CREAM.r, HudStyle.CREAM.g, HudStyle.CREAM.b, 0.7), HORIZONTAL_ALIGNMENT_CENTER, vs.x)
+	HudStyle.text(hud, lb, Vector2(0, y + 18.0 * s), footer, roundi(14.0 * s), Color(HudStyle.CREAM.r, HudStyle.CREAM.g, HudStyle.CREAM.b, 0.7), HORIZONTAL_ALIGNMENT_CENTER, vs.x)

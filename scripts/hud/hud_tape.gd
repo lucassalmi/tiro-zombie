@@ -1,6 +1,6 @@
 class_name HudTape
 extends RefCounted
-## Topo do HUD: fita de quarentena rasgada com INFECTADOS e MORTES, +N com esporos
+## Topo do HUD: fita de quarentena rasgada com "FASE N // INFECTADOS 036/070", esporos a cada morte
 ## e a faixa de mensagens logo abaixo.
 
 const TILT_DEG := -1.5
@@ -29,6 +29,7 @@ static func draw(hud: Hud) -> void:
 	var s := HudStyle.scale_for(vs)
 	var logic: HudLogic = hud.logic
 	var main: Node = hud.main
+	var camp: Campaign = main.campaign
 	var r := tape_rect(vs)
 	var c := r.get_center()
 	var now := Time.get_ticks_msec() / 1000.0
@@ -56,56 +57,47 @@ static func draw(hud: Hud) -> void:
 	var st := HudStyle.stencil()
 	var lb := HudStyle.label()
 	var base_y := 10.0 * s # linha de base dos números, em relação ao centro
-	if logic.new_record_t > 0.0:
-		var size := roundi(24.0 * s)
-		HudStyle.text(hud, st, Vector2(-_w(st, "NOVO RECORDE", size) * 0.5, base_y), "NOVO RECORDE", size, HudStyle.INK)
+	if logic.banner_t > 0.0:
+		var size := roundi(30.0 * s)
+		var banner := "FASE %d" % camp.phase
+		HudStyle.text(hud, st, Vector2(-_w(st, banner, size) * 0.5, base_y), banner, size, HudStyle.INK)
 	else:
-		var infected: int = main.infected_count()
-		var n_inf := "%03d" % infected
-		var n_kill := "%03d" % main.kills
+		var t_phase := "FASE %d" % camp.phase
+		var n_kill := "%03d" % camp.phase_kills
+		var t_goal := "/%03d" % camp.goal()
 		var big := roundi(30.0 * s)
 		var small := roundi(18.0 * s)
 		var lab := roundi(12.0 * s)
 		var mid := roundi(14.0 * s)
-		var gap2 := 10.0 * s
-		var w_lab1 := _w(lb, "INFECTADOS", lab)
-		var w_n1 := _w(st, n_inf, big)
-		var w_sep := _w(st, "//", mid)
-		var w_lab2 := _w(lb, "MORTES", lab)
-		var w_n2 := _w(st, n_kill, small)
-		var total := w_lab1 + w_n1 + w_sep + w_lab2 + w_n2 + gap2 * 5
-		var x := -total * 0.5
-		HudStyle.text(hud, lb, Vector2(x, base_y - 2.0 * s), "INFECTADOS", lab, Color(HudStyle.INK.r, HudStyle.INK.g, HudStyle.INK.b, 0.75))
-		x += w_lab1 + gap2
-		# número grande: pulo na morte e pulsar quando tem infectados demais
-		var p := logic.pulse(infected)
+		var sp := 10.0 * s # os espaços daqui têm que somar o mesmo que em row_width
+		var ink := Color(HudStyle.INK.r, HudStyle.INK.g, HudStyle.INK.b, 0.75)
+		var x := -row_width(vs, camp.phase, camp.phase_kills, camp.goal()) * 0.5
+		HudStyle.text(hud, lb, Vector2(x, base_y - 2.0 * s), t_phase, lab, ink)
+		x += _w(lb, t_phase, lab) + sp
+		HudStyle.text(hud, st, Vector2(x, base_y), "//", mid, Color(HudStyle.INK.r, HudStyle.INK.g, HudStyle.INK.b, 0.5))
+		x += _w(st, "//", mid) + sp
+		HudStyle.text(hud, lb, Vector2(x, base_y - 2.0 * s), "INFECTADOS", lab, ink)
+		x += _w(lb, "INFECTADOS", lab) + sp
+		# número grande: pulo na morte e pulsar quando tem infectado vivo demais na arena
+		var p := logic.pulse(main.alive_count())
 		var mult := 1.0 + 0.25 * (logic.pop_t / HudLogic.POP_TIME)
 		var col := HudStyle.DARK_RED
 		if p > 0.0:
 			var wave := sin(now * TAU * (1.0 + 2.0 * p))
 			mult *= 1.0 + 0.08 * wave * p
 			col = HudStyle.DARK_RED.lerp(HudStyle.RED, p * (0.5 + 0.5 * wave))
+		var w_n := _w(st, n_kill, big)
 		var bsize := roundi(30.0 * s * mult)
-		var bw := _w(st, n_inf, bsize)
-		HudStyle.text(hud, st, Vector2(x + (w_n1 - bw) * 0.5, base_y + (bsize - big) * 0.0), n_inf, bsize, col)
-		x += w_n1 + gap2
-		HudStyle.text(hud, st, Vector2(x, base_y), "//", mid, Color(HudStyle.INK.r, HudStyle.INK.g, HudStyle.INK.b, 0.5))
-		x += w_sep + gap2
-		HudStyle.text(hud, lb, Vector2(x, base_y - 2.0 * s), "MORTES", lab, Color(HudStyle.INK.r, HudStyle.INK.g, HudStyle.INK.b, 0.75))
-		x += w_lab2 + gap2
-		HudStyle.text(hud, st, Vector2(x, base_y), n_kill, small, HudStyle.INK)
+		HudStyle.text(hud, st, Vector2(x + (w_n - _w(st, n_kill, bsize)) * 0.5, base_y), n_kill, bsize, col)
+		x += w_n + 2.0 * s
+		HudStyle.text(hud, st, Vector2(x, base_y), t_goal, small, HudStyle.INK)
 	hud.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
-	# ---- +N com esporos ----
+	# ---- esporos da morte ----
 	if logic.gain_t > 0.0:
 		var k := 1.0 - logic.gain_t / HudLogic.GAIN_TIME
 		var a := clampf(logic.gain_t / 0.3, 0.0, 1.0)
-		var y0 := r.end.y + 34.0 * s
-		var y := y0 - 26.0 * s * k
-		var gs := roundi(22.0 * s)
-		var txt := "+%d" % logic.gain
-		var tw := _w(st, txt, gs)
-		HudStyle.text(hud, st, Vector2(c.x - tw * 0.5, y), txt, gs, Color(HudStyle.RED.r, HudStyle.RED.g, HudStyle.RED.b, a))
+		var y := r.end.y + 34.0 * s - 26.0 * s * k
 		var rng := RandomNumberGenerator.new()
 		rng.seed = logic.spore_seed
 		for i in 5:
@@ -116,7 +108,6 @@ static func draw(hud: Hud) -> void:
 			hud.draw_circle(pos, 2.5 * s, Color(HudStyle.SPORE.r, HudStyle.SPORE.g, HudStyle.SPORE.b, a))
 
 	# ---- faixa de mensagens (uma por vez) ----
-	var camp: Campaign = main.campaign
 	var break_left := camp.break_t if camp.state == "break" else 0.0
 	var line: String = logic.phase_strip(camp.phase, camp.remaining(), camp.goal(), main.best_phase, break_left)
 	if line != "":

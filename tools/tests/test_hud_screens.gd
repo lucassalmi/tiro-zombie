@@ -8,15 +8,12 @@ func _initialize() -> void:
 	for row in HudScreens.CONTROLS:
 		all.append(row[0])
 		all.append(row[1])
-	for line in HudScreens.death_lines(1, 2, 3):
-		all.append(line)
 	for line in HudScreens.phase_death_lines(1, 2.0, 3) + HudScreens.victory_lines(1, 2.0):
 		all.append(line)
 	all.append(HudScreens.death_subtitle(2, 1))
 	all.append(HudScreens.death_subtitle(2, 5))
 	for t in all:
 		check(not String(t).to_upper().contains("ZUMBI"), "sem a palavra zumbi: " + t)
-	check(HudScreens.death_lines(87, 41, 112) == ["MÁXIMO DE INFECTADOS  87", "MORTES  41", "RECORDE  112"], "linhas da tela de morte")
 
 	check(HudScreens.time_text(0.0) == "0:00", "tempo zero")
 	check(HudScreens.time_text(61.9) == "1:01", "1 min e 1 s")

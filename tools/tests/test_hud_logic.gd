@@ -33,32 +33,11 @@ func _initialize() -> void:
 	check(l.pulse(90) == 1.0, "pulse(90) == 1")
 	check(l.pulse(500) == 1.0, "pulse(500) == 1")
 
-	# --- mensagens e recorde ---
+	# --- mensagens ---
 	l = HudLogic.new()
-	l.show_message("+1 GRANADA")
-	check(l.strip_text(105, 112) == "+1 GRANADA", "a mensagem aparece na faixa")
-	l.tick(1.9)
-	check(l.strip_text(105, 112) == "RECORDE 112 · FALTAM 8", "sem mensagem, a faixa mostra o recorde perto (%s)" % l.strip_text(105, 112))
 	l.show_message("RÁDIO", HudStyle.CREAM, 4.0)
 	check(l.message_t == 4.0 and l.message_color == HudStyle.CREAM, "mensagem com duração e cor próprias")
-	check(l.record_hint(102, 112) == "", "longe do recorde: nada")
-	check(l.record_hint(103, 112) == "RECORDE 112 · FALTAM 10", "faltam 10")
-	check(l.record_hint(112, 112) == "RECORDE 112 · FALTA 1", "falta 1")
-	check(l.record_hint(113, 112) == "", "passou do recorde: nada")
-	check(l.record_hint(5, 0) == "", "sem recorde: nada")
-
-	# --- novo recorde ---
-	l = HudLogic.new()
-	l.update_record(112, 112)
-	check(l.new_record_t == 0.0, "empatar não é novo recorde")
-	l.update_record(113, 112)
-	check(l.new_record_t == HudLogic.NEW_RECORD_TIME, "passar o recorde liga NOVO RECORDE")
-	l.tick(0.5)
-	l.update_record(114, 112)
-	check(near(l.new_record_t, 1.5), "NOVO RECORDE não reinicia na mesma partida")
-	l = HudLogic.new()
-	l.update_record(5, 0)
-	check(l.new_record_t == 0.0, "sem recorde anterior não há NOVO RECORDE")
+	check(not ("new_record_t" in HudLogic.new()), "o recorde de mortes saiu")
 
 	# --- troca de arma ---
 	l = HudLogic.new()

@@ -10,7 +10,6 @@ const PULSE_START := 30
 const PULSE_MAX := 90
 const MESSAGE_TIME := 1.8
 const RECORD_NEAR := 10
-const NEW_RECORD_TIME := 2.0
 const WEAPON_FLASH_TIME := 0.6
 const CONTROLS_TIME := 7.0
 const STAMINA_RISE := 0.15
@@ -29,14 +28,12 @@ var spore_seed := 0
 var message := ""
 var message_color := HudStyle.YELLOW
 var message_t := 0.0
-var new_record_t := 0.0
 var weapon_flash_t := 0.0
 var controls_t := 0.0
 var stamina_alpha := 0.0
 var banner_t := 0.0 # faixa grande "FASE N" na fita
 
 var _since_kill := 99.0
-var _record_done := false
 var _weapon := ""
 var _full_t := 0.0
 
@@ -44,7 +41,6 @@ func tick(delta: float) -> void:
 	pop_t = maxf(0.0, pop_t - delta)
 	gain_t = maxf(0.0, gain_t - delta)
 	message_t = maxf(0.0, message_t - delta)
-	new_record_t = maxf(0.0, new_record_t - delta)
 	weapon_flash_t = maxf(0.0, weapon_flash_t - delta)
 	controls_t = maxf(0.0, controls_t - delta)
 	banner_t = maxf(0.0, banner_t - delta)
@@ -69,21 +65,6 @@ func show_message(t: String, col: Color = HudStyle.YELLOW, duration: float = MES
 	message = t
 	message_color = col
 	message_t = duration
-
-func record_hint(kills: int, best: int) -> String:
-	if best <= 0:
-		return ""
-	var faltam := best + 1 - kills
-	if faltam < 1 or faltam > RECORD_NEAR:
-		return ""
-	if faltam == 1:
-		return "RECORDE %d · FALTA 1" % best
-	return "RECORDE %d · FALTAM %d" % [best, faltam]
-
-func strip_text(kills: int, best: int) -> String:
-	if message_t > 0.0:
-		return message
-	return record_hint(kills, best)
 
 func show_banner(duration: float) -> void:
 	banner_t = duration
@@ -111,12 +92,6 @@ func phase_strip(phase: int, remaining: int, goal: int, best: int, break_left: f
 	if break_left > 0.0:
 		return "META %d · COMEÇA EM %d" % [goal, ceili(break_left)]
 	return phase_hint(phase, remaining, best)
-
-## Uma vez por partida, ao passar o recorde.
-func update_record(kills: int, best: int) -> void:
-	if not _record_done and best > 0 and kills > best:
-		_record_done = true
-		new_record_t = NEW_RECORD_TIME
 
 ## Pisca só quando muda de uma arma já conhecida.
 func update_weapon(w: String) -> void:
