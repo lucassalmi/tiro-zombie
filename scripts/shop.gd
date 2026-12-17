@@ -7,6 +7,7 @@ const MIN_WAIT := 1.5 # depois do último infectado, antes de abrir
 const WAIT_MARGIN := 0.5
 const MAX_WAIT := Zombie.CRAWL_TIME + Zombie.CRAWL_SINK_TIME + WAIT_MARGIN # a metade rastejando some antes disso
 const START_OWNED: Array[String] = ["rifle"]
+const ICON_DIR := "res://assets/ui/guns/" # fotos feitas pelo tools/shop_icons.gd
 
 const TITLE := "ARSENAL DO POSTO"
 const MONEY_LABEL := "DINHEIRO"
@@ -84,6 +85,9 @@ func pay_pistol_upgrade(level: int, shop_phase: int) -> bool:
 
 static func ready_to_open(waited: float, crawlers: int) -> bool:
 	return waited >= MIN_WAIT and (crawlers == 0 or waited >= MAX_WAIT)
+
+static func icon_path(id: String) -> String:
+	return ICON_DIR + id + ".png"
 
 ## "$14.500": ponto nos milhares.
 static func money_text(v: int) -> String:
