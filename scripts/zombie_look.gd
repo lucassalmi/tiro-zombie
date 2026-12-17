@@ -172,8 +172,10 @@ static func _get_library() -> AnimationLibrary:
 		var sc := (load(ANIM_DIR + ANIMS[game_name] + ".fbx") as PackedScene).instantiate()
 		var src := sc.find_children("*", "AnimationPlayer", true, false)[0] as AnimationPlayer
 		var a := src.get_animation(MIXAMO_ANIM).duplicate() as Animation
+		var shift := _armature_shift(a, (sc.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D).motion_scale)
 		sc.free()
 		_drop_other_tracks(a)
+		_shift_hips(a, shift)
 		if game_name == "Crawl":
 			_lock_hips(a)
 		a.loop_mode = Animation.LOOP_LINEAR if game_name in LOOPED else Animation.LOOP_NONE
@@ -189,18 +191,42 @@ static func _get_library() -> AnimationLibrary:
 	_library.add_animation("CrawlHalf", half)
 	return _library
 
-## O arquivo do Mixamo traz uma faixa do nó do esqueleto antigo, que os modelos não têm.
+## O arquivo do Mixamo guarda o quadril fora do centro e desfaz isso com uma faixa do nó do esqueleto antigo,
+## que os modelos não têm. Devolve essa correção na unidade das faixas de posição (a do motion_scale).
+## Sem ela o corpo aparece uns 65 cm à frente do ponto do zumbi, onde o tiro acerta.
+static func _armature_shift(a: Animation, motion_scale: float) -> Vector3:
+	for t in a.get_track_count():
+		if a.track_get_type(t) == Animation.TYPE_POSITION_3D and not String(a.track_get_path(t)).begins_with(SKELETON_PATH + ":") and a.track_get_key_count(t) > 0:
+			var v: Vector3 = a.track_get_key_value(t, 0)
+			return Vector3(v.x, 0.0, v.z) / motion_scale
+	return Vector3.ZERO
+
 static func _drop_other_tracks(a: Animation) -> void:
 	for t in range(a.get_track_count() - 1, -1, -1):
 		if not String(a.track_get_path(t)).begins_with(SKELETON_PATH + ":"):
 			a.remove_track(t)
 
-## O Mixamo deixa o corpo andar para a frente no Crawl; o jogo move o corpo por código, então trava a posição do quadril.
-static func _lock_hips(a: Animation) -> void:
+## A faixa que move o quadril, ou -1.
+static func _hips_track(a: Animation) -> int:
 	var path := NodePath(SKELETON_PATH + ":" + HIPS)
 	for t in a.get_track_count():
 		if a.track_get_path(t) == path and a.track_get_type(t) == Animation.TYPE_POSITION_3D and a.track_get_key_count(t) > 0:
-			var first: Vector3 = a.track_get_key_value(t, 0)
-			for k in a.track_get_key_count(t):
-				var v: Vector3 = a.track_get_key_value(t, k)
-				a.track_set_key_value(t, k, Vector3(first.x, v.y, first.z))
+			return t
+	return -1
+
+static func _shift_hips(a: Animation, shift: Vector3) -> void:
+	var t := _hips_track(a)
+	if t < 0:
+		return
+	for k in a.track_get_key_count(t):
+		a.track_set_key_value(t, k, (a.track_get_key_value(t, k) as Vector3) + shift)
+
+## O Mixamo deixa o corpo andar para a frente no Crawl; o jogo move o corpo por código, então trava a posição do quadril.
+static func _lock_hips(a: Animation) -> void:
+	var t := _hips_track(a)
+	if t < 0:
+		return
+	var first: Vector3 = a.track_get_key_value(t, 0)
+	for k in a.track_get_key_count(t):
+		var v: Vector3 = a.track_get_key_value(t, k)
+		a.track_set_key_value(t, k, Vector3(first.x, v.y, first.z))

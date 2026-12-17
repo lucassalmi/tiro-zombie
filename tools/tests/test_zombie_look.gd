@@ -4,6 +4,8 @@ extends "res://tools/tests/test_base.gd"
 const ANIM_NAMES := ["Walk", "Run", "Idle", "Punch", "HitReact", "Death", "Crawl", "CrawlHalf"]
 const MAX_SPREAD_DEG := 20.0 # quanto braço e perna podem diferir entre um modelo e outro
 const MIN_UPRIGHT := 0.4 # a cabeça fica acima do quadril pelo menos essa fração do tronco (o zumbi anda curvado)
+const MAX_HIPS_OFF := 0.38 # o raio da área que o tiro acerta: o quadril nunca sai dela (o andar balança uns 30 cm)
+const MAX_HIPS_MEAN := 0.18 # e, na média da animação, o corpo fica centrado nela
 
 var _models := {} # nome -> Node3D montado, na raiz
 
@@ -212,12 +214,28 @@ func _check_front(n: String) -> void:
 	var ap := _player(model)
 	ap.play(ZombieLook.anim_name("Idle"))
 	ap.seek(0.5, true)
-	# em relação ao quadril: a animação parada joga o corpo todo uns 20 cm para o lado
-	var middle := _bone(model, "Hips").x
-	var left := _bone(model, "LeftUpperArm").x - middle
-	var right := _bone(model, "RightUpperArm").x - middle
+	var left := _bone(model, "LeftUpperArm").x
+	var right := _bone(model, "RightUpperArm").x
 	check(left < 0.0 and right > 0.0, "%s: olha para a frente (braço esquerdo %.2f, direito %.2f)" % [n, left, right])
 	holder.free()
+
+## O corpo que se vê fica em cima do ponto do zumbi, que é onde o tiro acerta, o soco conta e o sangue sai.
+## A morte anda para trás de propósito: dela só o começo é conferido.
+func _check_over_hitbox(n: String) -> void:
+	var model: Node3D = _models[n]
+	var bad := {}
+	for anim in ["Idle", "Walk", "Run", "Punch", "HitReact", "CrawlHalf", "Death"]:
+		var samples := 1 if anim == "Death" else 16
+		var worst := 0.0
+		var mean := Vector2.ZERO
+		for i in samples:
+			_pose(model, anim, float(i) / samples)
+			var off := _bone(model, "Hips") - model.global_position
+			worst = maxf(worst, Vector2(off.x, off.z).length())
+			mean += Vector2(off.x, off.z) / samples
+		if worst > MAX_HIPS_OFF or mean.length() > MAX_HIPS_MEAN:
+			bad[anim] = "pior %.2f, média %.2f" % [worst, mean.length()]
+	check(bad.is_empty(), "%s: corpo em cima de onde o tiro acerta (fora: %s)" % [n, str(bad)])
 
 func _initialize() -> void:
 	await process_frame
@@ -240,6 +258,7 @@ func _initialize() -> void:
 		_check_motion(n)
 		_check_feet(n)
 		_check_not_twisted(n)
+		_check_over_hitbox(n)
 	_check_same_motion()
 	for n in _models:
 		_check_front(n)
