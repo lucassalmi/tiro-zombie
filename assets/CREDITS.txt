@@ -54,8 +54,10 @@ Arquivos (nome no jogo : origem):
 - pump_3.ogg : jeseid77 "Various Shotgun Pumps" (trecho em 5,14 s) - https://freesound.org/s/86246/ - Sampling+ 1.0
 - shell_1.ogg : CombatSFX4You "Shotgun Shell Insert.wav" (0,32 a 0,72 s) - https://freesound.org/s/563650/ - CC BY-NC 3.0
 - click_1.ogg : Kenney Impact Sounds: impactMetal_light_002
-- explosion_1.ogg : Free Firearm Sound Library: Model 12/K_17P.wav (desacelerado) + Kenney Sci-fi lowFrequency_explosion_000
-- explosion_2.ogg : Free Firearm Sound Library: Mossberg/N_30P.wav (desacelerado) + Kenney Sci-fi lowFrequency_explosion_001
+- dry_fire_1.ogg : flubek "outofammo" (cortado de 0,14 a 0,38 s) - https://freesound.org/s/547711/ - licença: a confirmar com o Lucas
+- ammo_pickup_1.ogg : zivs "ammo pickup 2" - https://freesound.org/s/433771/ - licença: a confirmar com o Lucas
+- explosion_1.ogg : robinhood76 "10121 grenade mid-distant explosion" (cortado em 2,3 s) - https://freesound.org/s/569685/ - licença: a confirmar com o Lucas
+- explosion_2.ogg : o mesmo, 6% mais grave (variação)
 - groan_1.ogg : OpenGameArt Zombies Sound Pack (artisticdude): zombie-16.wav
 - groan_2.ogg : OpenGameArt Zombies Sound Pack (artisticdude): zombie-17.wav
 - groan_3.ogg : OpenGameArt Zombies Sound Pack (artisticdude): zombie-18.wav

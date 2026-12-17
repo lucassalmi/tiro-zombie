@@ -2,6 +2,9 @@ class_name Pickup
 extends Node3D
 ## Item no chão (munição ou granada). Pega encostando.
 
+const AMMO_SOUND_DB := -6.0
+const GRENADE_SOUND_DB := -9.0
+
 var kind := "ammo"
 var main: Node
 var player: Player
@@ -53,8 +56,9 @@ func _process(delta: float) -> void:
 	if player and not player.dead and player.global_position.distance_to(global_position) < 1.3:
 		if kind == "ammo":
 			main.notify(Weapons.drop_text(player.primary, player.add_primary_ammo()))
+			main.sfx.play("ammo_pickup", AMMO_SOUND_DB)
 		else:
 			player.grenades = min(player.grenades + 1, 6)
 			main.notify("+1 GRANADA")
-		main.sfx.play("pickup", -9.0)
+			main.sfx.play("pickup", GRENADE_SOUND_DB)
 		queue_free()

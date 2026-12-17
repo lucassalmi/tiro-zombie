@@ -22,6 +22,7 @@ const PUMP_ANIM := 0.42 # a bombeada depois do tiro (casa com o som: puxa perto 
 const PUMP_SOUND_AT := 0.08
 const PUMP_VOLUME := -4.0
 const RELOAD_VOLUME := -4.0
+const DRY_FIRE_DB := -9.0 # gatilho com o pente vazio
 
 const WEAPONS := Weapons.TABLE
 
@@ -234,7 +235,7 @@ func _physics_process(delta: float) -> void:
 			_interrupt_reload()
 		elif ammo[weapon] <= 0:
 			if Input.is_action_just_pressed("shoot"):
-				main.sfx.play("click", -9.0)
+				main.sfx.play("dry_fire" if Weapons.is_primary(weapon) else "click", DRY_FIRE_DB)
 				_start_reload()
 		elif _fire_cd <= 0.0:
 			_shoot()

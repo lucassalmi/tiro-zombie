@@ -8,7 +8,7 @@ const MIN_VARIATIONS := {
 	"zombie_hurt": 3, "zombie_death": 3,
 	"radio_click": 2, "radio_hiss": 1, "radio_crackle": 4, "radio_squelch": 3,
 	"ak": 3, "shotgun": 3, "shotgun_combat": 3, "bullpup": 2, "bullpup_big": 2,
-	"mag_out": 1, "mag_in": 1, "bolt": 1, "pistol_mag_out": 1, "pistol_mag_in": 1, "pistol_bolt": 1, "pump": 3, "shell": 1,
+	"mag_out": 1, "mag_in": 1, "bolt": 1, "pistol_mag_out": 1, "pistol_mag_in": 1, "pistol_bolt": 1, "pump": 3, "shell": 1, "dry_fire": 1, "ammo_pickup": 1,
 }
 
 func _initialize() -> void:
@@ -53,7 +53,7 @@ func _initialize() -> void:
 
 	# sons das armas novas: automáticas curtas, escopeta um pouco maior, mecânica bem curta
 	var max_len := {"ak": 1.0, "bullpup": 1.0, "bullpup_big": 1.0, "shotgun": 1.6, "shotgun_combat": 1.6}
-	for nm in ["mag_out", "mag_in", "bolt", "pistol_mag_out", "pistol_mag_in", "pistol_bolt", "pump", "shell"]:
+	for nm in ["mag_out", "mag_in", "bolt", "pistol_mag_out", "pistol_mag_in", "pistol_bolt", "pump", "shell", "dry_fire", "ammo_pickup"]:
 		max_len[nm] = 0.6
 	for f in files:
 		if not f.ends_with(".ogg"):
@@ -64,6 +64,13 @@ func _initialize() -> void:
 			check(ws != null, "carrega " + f)
 			if ws != null:
 				check(ws.get_length() <= max_len[nm], "%s dura no máximo %.1f s (dura %.2f s)" % [f, max_len[nm], ws.get_length()])
+	# a explosão da granada é a nova, mais longa (2,3 s e a variação 6% mais grave)
+	for f in files:
+		if f.begins_with("explosion_") and f.ends_with(".ogg"):
+			var ex := load(DIR.path_join(f)) as AudioStream
+			check(ex != null, "carrega " + f)
+			if ex != null:
+				check(ex.get_length() >= 2.2 and ex.get_length() <= 2.6, "%s dura de 2,2 a 2,6 s (dura %.2f s)" % [f, ex.get_length()])
 	for id in Weapons.TABLE:
 		var snd: String = Weapons.TABLE[id]["sound"]
 		check(found.get(snd, 0) >= 1, "a arma %s tem o som '%s'" % [id, snd])
