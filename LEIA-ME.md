@@ -1,7 +1,7 @@
 # Tiro Zombie (protótipo)
 
 Shooter top-down 3D de horda de zumbis, feito no **Godot 4.7**.
-Campanha de 7 fases: cada fase tem um total de infectados, e **cada um que você mata chama mais 2** até o total da fase sair. Morreu, volta **uma fase** (morreu na 6, joga a 5 inteira, começando pela loja dela, com o dinheiro e as armas que tinha lá; na fase 1, repete a 1).
+Campanha de 7 fases: cada fase tem um total de infectados, e **cada um que você mata chama mais 2** até o total da fase sair. A fase 3 fecha com o primeiro chefe, **o Abominação**. Morreu, volta **uma fase** (morreu na 6, joga a 5 inteira, começando pela loja dela, com o dinheiro e as armas que tinha lá; na fase 1, repete a 1).
 
 ## Como jogar
 - Precisa do **Godot 4.7** instalado (use a mesma versão em todos os PCs pra não bagunçar os arquivos do projeto):
@@ -9,6 +9,7 @@ Campanha de 7 fases: cada fase tem um total de infectados, e **cada um que você
 - Clique duas vezes em `Jogar.bat` (ou abra o projeto no Godot com `Abrir no Godot.bat` e aperte F5).
 - Para testar uma fase direto: clique duas vezes em `Jogar fase.bat` e digite o número (não conta para o recorde).
 - No `Jogar fase.bat`, a tecla T troca a arma principal (só para testar).
+- No `Jogar fase.bat`, digite **3b** para começar já no chefe (o Abominação), com a AK.
 - A partir da fase 2, o Jogar fase.bat começa na loja, com o dinheiro das fases anteriores.
 - Os `.bat` acham o Godot sozinhos (`tools/achar-godot.bat`): procuram a instalação do winget, a pasta Downloads e o PATH.
   Se o seu Godot estiver em outro lugar, crie a variável de ambiente `GODOT_EXE` com o caminho do `.exe`.
@@ -48,8 +49,13 @@ Campanha de 7 fases: cada fase tem um total de infectados, e **cada um que você
 - `scripts/zombie_eye_beam.gd` → feixe vermelho dos olhos do magro
 - `scripts/zombie_head_raise.gd` → o magro levanta o rosto enquanto o feixe está aceso, para os olhos aparecerem de cima
 - `scripts/hud.gd` + `scripts/hud/` → HUD "quarentena": `hud_style.gd` (cores e letra), `hud_logic.gd` (tempos e estados), `hud_tape.gd` (fita do topo), `hud_aim.gd` (mira e fôlego), `hud_corners.gd` (vida e arma), `hud_screens.gd` (teclas, pausa, morte)
+- `scripts/boss/` → o chefe: `abominacao.gd` (o que ele faz e a vida dele), `abominacao_look.gd` (modelo e animações), `boss_fight.gd` (a chegada e a luta) e `boss_screen.gd` (se ele está na tela)
+- `scripts/fx/` → a terra se abrindo: `ground_break.gd` (o andamento), `ground_break_shapes.gd` (placas e rachaduras) e `ground_break_materials.gd` (os desenhos)
+- `scripts/chase_path.gd` → o caminho até o soldado, usado pelos zumbis e pelo chefe
+- `scripts/hud/hud_boss_bar.gd` → a barra de vida do chefe
 - `scripts/fx.gd`, `scripts/sfx.gd` → efeitos e sons (os arquivos de som ficam em `assets/sounds`)
 - `tools/` → testes automáticos (bot que joga sozinho e tira prints)
+- `tools/boss_shots.gd` → fotos do chefe e da terra se abrindo
 - `assets/ui/guns/` → fotos das armas que aparecem na loja (feitas por `tools/shop_icons.gd`)
 - `assets/models/arena/` → modelos da arena (caminhonete, container, caminhão, árvores...)
 - `assets/models/posto/` → modelos do posto (Sketchfab; autores e licenças no `assets/CREDITS.txt`)
