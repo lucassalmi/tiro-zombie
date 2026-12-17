@@ -35,6 +35,10 @@ func _close_phase(n: int, z: Zombie) -> void:
 	main.campaign.phase_kills = Phases.get_phase(n)["goal"] - 1
 	main._on_zombie_killed(z)
 
+func _real_record() -> String:
+	var path: String = load("res://scripts/main.gd").BEST_PATH
+	return FileAccess.get_file_as_string(path) if FileAccess.file_exists(path) else "(sem arquivo)"
+
 func _record_text() -> String:
 	return FileAccess.get_file_as_string(RECORD) if FileAccess.file_exists(RECORD) else ""
 
@@ -49,6 +53,7 @@ func _delete_record() -> void:
 
 func _initialize() -> void:
 	await process_frame
+	var real_before := _real_record()
 	_delete_record()
 	_test_args()
 	await _new_main()
@@ -60,6 +65,7 @@ func _initialize() -> void:
 	await process_frame
 	await _test_dead_soldier_and_restart()
 	_delete_record()
+	check(_real_record() == real_before, "o teste não mexe no recorde de verdade")
 	finish()
 
 func _test_args() -> void:
@@ -202,6 +208,11 @@ func _test_dead_soldier_and_restart() -> void:
 
 	await _new_main()
 	current_scene = main
+	# a cena recarregada é a "atual" e grava recorde: troca o arquivo antes do _ready dela
+	var redirect := func(n: Node):
+		if n.scene_file_path == "res://scenes/main.tscn":
+			n.best_path = RECORD
+	node_added.connect(redirect)
 	z = await _wait_zombie()
 	main.start_phase(7)
 	z = await _wait_zombie()
@@ -216,5 +227,7 @@ func _test_dead_soldier_and_restart() -> void:
 	check(not is_instance_valid(old) and current_scene != null, "Enter recomeça depois de ganhar")
 	if current_scene != null:
 		check(current_scene.campaign.phase == 1, "recomeça na fase 1")
+		check(current_scene.record_enabled and _record_text() == "1", "a partida aberta pelo jogo grava o recorde")
 		current_scene.queue_free()
+	node_added.disconnect(redirect)
 	await process_frame
