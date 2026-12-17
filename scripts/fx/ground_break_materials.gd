@@ -13,11 +13,14 @@ uniform float fade = 1.0;
 void fragment() {
 	vec4 m = texture(mask, UV);
 	float shown = 1.0 - smoothstep(grow - 0.04, grow, m.g);
-	ALBEDO = mix(vec3(0.040, 0.034, 0.026), vec3(0.003), smoothstep(0.35, 1.0, m.r));
+	float core = clamp(m.r * 1.4, 0.0, 1.0);
+	float lip = smoothstep(0.05, 0.75, m.b);
+	vec3 soil = mix(vec3(0.030, 0.026, 0.020), vec3(0.135, 0.115, 0.085), smoothstep(0.35, 0.65, m.b) * (1.0 - smoothstep(0.75, 1.0, m.b)));
+	ALBEDO = mix(soil, mix(vec3(0.025, 0.020, 0.015), vec3(0.002), smoothstep(0.5, 1.0, m.r)), core);
 	NORMAL_MAP = texture(relief, UV).rgb;
 	ROUGHNESS = 1.0;
-	SPECULAR = 0.1;
-	ALPHA = clamp(m.r * 1.4, 0.0, 1.0) * shown * fade;
+	SPECULAR = 0.05;
+	ALPHA = max(core, lip * 0.7) * shown * fade;
 }
 """
 
@@ -41,9 +44,9 @@ void vertex() {
 }
 void fragment() {
 	vec3 o = wpos - center;
-	float ang = atan(o.z, o.x);
-	float edge = radius * (0.80 + 0.20 * vnoise(vec2(ang * 3.0 + seed, seed))) * fade;
 	float r = length(o.xz);
+	vec2 dirn = o.xz / max(r, 1e-4); // o ruído pela direção não tem emenda
+	float edge = radius * (0.74 + 0.26 * vnoise(dirn * 2.8 + seed)) * fade;
 	if (r > edge) { discard; }
 	vec3 rd = normalize(wpos - CAMERA_POSITION_WORLD);
 	// raio da câmera até a parede (um cilindro que desce) ou até o fundo
@@ -57,11 +60,12 @@ void fragment() {
 		float n = vnoise(h.xz * 7.0 + seed) * 0.6 + vnoise(h.xz * 19.0) * 0.4;
 		col = mix(vec3(0.020, 0.018, 0.016), vec3(0.085, 0.074, 0.060), smoothstep(0.35, 0.75, n));
 	} else { // terra em camadas na parede
-		float n = vnoise(vec2(atan(h.z, h.x) * edge * 6.0, h.y * 11.0) + seed);
+		float n = vnoise(vec2((h.x + h.z) * 6.0, h.y * 11.0) + seed);
 		col = mix(vec3(0.030, 0.023, 0.016), vec3(0.080, 0.062, 0.043), n);
 		col = mix(col, vec3(0.045, 0.048, 0.055), step(-0.12, h.y)); // a capa de asfalto
 	}
 	col *= mix(1.0, 0.05, clamp(-h.y / 1.6, 0.0, 1.0));
+	col *= mix(0.45, 1.0, smoothstep(0.1, 0.9, r / max(edge, 0.001))); // concha: o meio é mais fundo
 	col = mix(col, vec3(0.050, 0.042, 0.030), smoothstep(0.85, 1.0, r / max(edge, 0.001)) * 0.7);
 	ALBEDO = col;
 	ROUGHNESS = 1.0;

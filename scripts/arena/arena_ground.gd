@@ -83,8 +83,9 @@ void fragment() {
 	float lane_z = step(abs(p.y), LANE_HALF_WIDTH) * step(fract(p.x / LANE_DASH), 0.55);
 	float worn = smoothstep(0.35, 0.75, vnoise(p * 3.1));
 	col = mix(col, PAINT * 0.5, max(lane_x, lane_z) * worn * 0.8 * (1.0 - pmask));
-	if (rest_xz && model_up < 0.7) { // a borda quebrada da placa: asfalto partido e terra
-		col = mix(SOIL, ASPHALT * 0.55, vnoise(vec2(p.x + wpos.y, p.y - wpos.y) * 7.0));
+	if (rest_xz && model_up < 0.7) { // a borda quebrada da placa é mais clara; o avesso é terra
+		float broken = vnoise(vec2(p.x + wpos.y, p.y - wpos.y) * 7.0);
+		col = model_up < -0.7 ? mix(SOIL * 0.8, SOIL * 1.6, broken) : mix(SOIL * 2.0, ASPHALT * 1.5, broken);
 	}
 	ALBEDO = col;
 	ROUGHNESS = 0.9;

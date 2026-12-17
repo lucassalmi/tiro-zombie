@@ -8,6 +8,7 @@ const NODE := "res://scripts/fx/ground_break.gd"
 const SHAPES := "res://scripts/fx/ground_break_shapes.gd"
 const AT := Vector3(6, 0, 6)
 const HEIGHT := 2.7
+const HOLE := 1.14 # raio do buraco
 
 var main: Node
 var shapes: GDScript
@@ -46,34 +47,41 @@ func _area(poly: PackedVector2Array) -> float:
 		sum += poly[i].cross(poly[(i + 1) % poly.size()])
 	return absf(sum) / 2.0
 
+## As placas são o anel quebrado em volta do buraco: nenhuma tampa o meio.
 func _test_slabs() -> void:
-	var circle := 32 * 0.5 * 1.75 * 1.75 * sin(TAU / 32)
+	var ring := PI * (1.75 * 1.75 - HOLE * HOLE)
 	var bad_count := 0
 	var tiny := 0
 	var out := 0
-	var worst := 0.0
+	var cover := 0
+	var least := 1e9
+	var most := 0.0
 	for s in 20:
 		var rng := RandomNumberGenerator.new()
 		rng.seed = s
 		var n := 7 + s % 3
-		var slabs: Array = shapes.slab_polygons(1.75, n, rng)
+		var slabs: Array = shapes.slab_polygons(1.75, n, rng, HOLE)
 		bad_count += int(slabs.size() != n)
 		var total := 0.0
 		for poly in slabs:
 			tiny += int(_area(poly) < 0.05)
+			tiny += int(Geometry2D.triangulate_polygon(poly).is_empty())
 			total += _area(poly)
 			for p in poly:
 				out += int(p.length() > 1.76)
-		worst = maxf(worst, absf(total - circle) / circle)
+				cover += int(p.length() < HOLE * 0.8)
+		least = minf(least, total / ring)
+		most = maxf(most, total / ring)
 	check(bad_count == 0, "o número de placas pedido sempre sai (%d erros)" % bad_count)
-	check(tiny == 0, "nenhuma placa minúscula (%d)" % tiny)
+	check(tiny == 0, "nenhuma placa minúscula nem embolada (%d)" % tiny)
 	check(out == 0, "nenhuma placa passa do raio (%d pontos)" % out)
-	check(worst <= 0.03, "as placas cobrem o círculo sem se sobrepor (pior: %.1f%%)" % (worst * 100.0))
+	check(cover == 0, "nenhuma placa tampa o buraco (%d pontos no meio)" % cover)
+	check(least > 0.7 and most < 1.2, "as placas enchem o anel (a borda é quebrada de propósito) (%.2f a %.2f)" % [least, most])
 
 func _test_slab_mesh() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 3
-	var poly: PackedVector2Array = shapes.slab_polygons(1.75, 8, rng)[2]
+	var poly: PackedVector2Array = shapes.slab_polygons(1.75, 8, rng, HOLE)[2]
 	var mesh: ArrayMesh = shapes.slab_mesh(poly, AT, 0.12)
 	var arrays := mesh.surface_get_arrays(0)
 	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
@@ -193,6 +201,13 @@ func _test_in_game() -> void:
 		low = minf(low, _highest(s))
 	check(high < 0.3, "na cratera nenhuma placa passa de 30 cm (%.2f)" % high)
 	check(low > 0.0, "e todas continuam à vista (%.3f)" % low)
+	var hole: float = node_script.PIT_RADIUS_PER_SLAB * radius
+	var closest := 1e9
+	for s in slabs:
+		for v in (s.mesh as ArrayMesh).surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+			var w: Vector3 = s.global_transform * v
+			closest = minf(closest, Vector2(w.x - AT.x, w.z - AT.z).length())
+	check(closest > hole * 0.7, "o buraco fica aberto, à vista (placa mais perto do meio: %.2f de %.2f)" % [closest, hole])
 	ground.clear()
 	check(ground.stage == "fading", "ao fechar a fase, começa a sumir")
 	await _frames(int(node_script.FADE_TIME / DT) + 2)

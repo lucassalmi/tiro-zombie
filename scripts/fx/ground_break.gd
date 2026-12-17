@@ -7,7 +7,7 @@ signal burst
 
 const SLAB_RADIUS_PER_HEIGHT := 0.65
 const CRACK_REACH_PER_HEIGHT := 1.3
-const PIT_RADIUS_PER_SLAB := 0.75
+const PIT_RADIUS_PER_SLAB := 0.65
 const SLAB_COUNT_MIN := 7
 const SLAB_COUNT_MAX := 9
 const SLAB_THICKNESS := 0.12
@@ -26,12 +26,15 @@ const PIT_DEPTH_CRATER := 0.3
 const FADE_TIME := 2.0
 const CHUNK_COUNT := 60
 const DUST_COUNT := 90
+const RUBBLE_COUNT := 46 # entulho que fica em volta do buraco
+const SETTLE_KEEP := 0.6 # quanto do tombo a placa guarda na cratera
 
 const REFERENCE_HEIGHT := 2.7 # os tamanhos das partículas foram afinados para o Abominação
 const CRACKS_Y := 0.004 # camadas, de baixo para cima: rachaduras, buraco, placas
 const PIT_Y := 0.006
 const SLAB_TOP_Y := 0.012
-const DUST_COLOR := Color(0.34, 0.29, 0.23, 0.6)
+const DUST_COLOR := Color(0.34, 0.40, 0.30, 0.65) # puxado para o verde: a luz da noite é arroxeada
+const RUBBLE_COLOR := Color(0.19, 0.18, 0.16) # asfalto quebrado, mais claro que o de cima
 
 var stage := "crack" # "crack" | "open" | "crater" | "fading"
 
@@ -41,6 +44,7 @@ var _size := 1.0 # altura / REFERENCE_HEIGHT
 var _slab_radius := 0.0
 var _depth := 0.0
 var _slabs: Array[Dictionary] = []
+var _rubble: Array[MeshInstance3D] = []
 var _cracks: ShaderMaterial
 var _pit: ShaderMaterial
 var _pit_node: MeshInstance3D
@@ -58,6 +62,7 @@ func start(p_main: Node, center: Vector3, height: float, rng_seed: int) -> void:
 	_build_cracks(paths, reach)
 	_build_pit()
 	_build_slabs()
+	_build_rubble()
 	_seep = _crack_dust(paths)
 	_main.arena.vegetation.hide_grass_near(global_position, _slab_radius + 0.2)
 	_main.sfx.play_at("ground_rumble", global_position, 2.0, 0.05)
@@ -112,6 +117,8 @@ func _burst() -> void:
 	_set_depth(PIT_DEPTH_OPEN)
 	for s in _slabs:
 		(s["node"] as Node3D).visible = true
+	for rock in _rubble:
+		rock.visible = true
 	_throw_chunks()
 	_throw_dust()
 	_main.sfx.play_at("ground_burst", global_position, 4.0, 0.05)
@@ -124,6 +131,8 @@ func _tick_fade() -> void:
 	_pit.set_shader_parameter("fade", 1.0 - k)
 	for s in _slabs:
 		(s["node"] as Node3D).position.y = float(s["faded_from"]) - k * 0.5
+	for rock in _rubble:
+		rock.scale = Vector3.ONE * maxf(0.01, 1.0 - k)
 	if k >= 1.0:
 		_main.arena.vegetation.restore_grass()
 		queue_free()
@@ -173,7 +182,8 @@ func _flat_mesh(mesh: Mesh, material: Material, y: float) -> MeshInstance3D:
 
 ## As placas começam no lugar (escondidas) e usam o próprio material do chão.
 func _build_slabs() -> void:
-	var polys := GroundBreakShapes.slab_polygons(_slab_radius, _rng.randi_range(SLAB_COUNT_MIN, SLAB_COUNT_MAX), _rng)
+	var count := _rng.randi_range(SLAB_COUNT_MIN, SLAB_COUNT_MAX)
+	var polys := GroundBreakShapes.slab_polygons(_slab_radius, count, _rng, PIT_RADIUS_PER_SLAB * _slab_radius)
 	for poly in polys:
 		var mi := MeshInstance3D.new()
 		mi.mesh = GroundBreakShapes.slab_mesh(poly, global_position, SLAB_THICKNESS)
@@ -190,12 +200,30 @@ func _build_slabs() -> void:
 		var d := Vector3(out.x, 0.0, out.y)
 		var rest := Vector3(mid.x, SLAB_TOP_Y - SLAB_THICKNESS / 2.0, mid.y)
 		var tilt := deg_to_rad(_rng.randf_range(SLAB_TILT_MIN_DEG, SLAB_TILT_MAX_DEG))
-		var settled := minf(tilt * 0.4, asin(clampf((SETTLED_MAX_HEIGHT - 0.08) / maxf(inner, 0.01), 0.0, 1.0)))
+		var settled := minf(tilt * SETTLE_KEEP, asin(clampf((SETTLED_MAX_HEIGHT - 0.08) / maxf(inner, 0.01), 0.0, 1.0)))
 		mi.position = rest
 		mi.visible = false
 		add_child(mi)
 		_slabs.append({"node": mi, "rest": rest, "pivot": Vector3(d.x * edge, SLAB_TOP_Y, d.z * edge),
 			"axis": Vector3.UP.cross(d).normalized(), "out": d, "tilt": tilt, "settled": settled, "faded_from": rest.y})
+
+## Pedras paradas na borda do buraco e espalhadas em volta (só enfeite, sem colisão).
+func _build_rubble() -> void:
+	var meshes: Array[ArrayMesh] = [_rock_mesh(0.06 * _size), _rock_mesh(0.1 * _size), _rock_mesh(0.17 * _size)]
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = RUBBLE_COLOR
+	mat.roughness = 0.95
+	var pit := PIT_RADIUS_PER_SLAB * _slab_radius
+	for i in RUBBLE_COUNT:
+		var rock := MeshInstance3D.new()
+		rock.mesh = meshes[i % meshes.size()]
+		rock.material_override = mat
+		var spot := Vector2.from_angle(_rng.randf() * TAU) * lerpf(pit * 1.02, _slab_radius * 1.45, pow(_rng.randf(), 1.6))
+		rock.position = Vector3(spot.x, 0.02 * _size, spot.y)
+		rock.rotation = Vector3(_rng.randf(), _rng.randf() * TAU, _rng.randf())
+		rock.visible = false
+		add_child(rock)
+		_rubble.append(rock)
 
 # ---------------- partículas ----------------
 
@@ -286,7 +314,7 @@ func _dust(amount: int, lifetime: float, explosiveness: float, quad: float) -> C
 	return p
 
 func _throw_dust() -> void:
-	var p := _dust(DUST_COUNT, 2.6, 0.8, 0.9 * _size)
+	var p := _dust(DUST_COUNT, 2.6, 0.8, 1.1 * _size)
 	p.position.y = 0.2
 	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
 	p.emission_sphere_radius = _slab_radius * 0.8
