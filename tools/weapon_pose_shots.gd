@@ -1,0 +1,97 @@
+extends SceneTree
+# Prints das 7 armas na mão do soldado, para conferir a pegada.
+# Uso: godot --path . -s res://tools/weapon_pose_shots.gd -- <pasta_saida>   (precisa de janela)
+# Gera armas_side.png, armas_front34.png, armas_top.png e armas_jogo.png: uma linha por arma,
+# nos estados mirando, correndo, deslizando e arremessando granada.
+
+const STATES := [["aim", 0.0], ["sprint", 7.0], ["slide", 0.0], ["throw", 0.0]]
+const GAP_X := 1.8 # entre os estados
+const SHEET_WIDTH := 11.0 # metros que o print mostra na horizontal, no mínimo
+const SHEET := Vector2i(2100, 2800) # tamanho do print, maior que a tela
+## vista: [direção da câmera, giro do soldado (graus)]
+const VIEWS := {
+	"side": [Vector3(0, 0.35, 1), -90.0],
+	"front34": [Vector3(-0.5, 0.45, 1), -90.0],
+	"top": [Vector3(0, 1, 0.02), -90.0],
+	"jogo": [Vector3(0, 14.5, 8), 0.0],
+}
+
+var rigs: Array = []
+var view_port: SubViewport
+
+func _initialize() -> void:
+	var args := OS.get_cmdline_user_args()
+	var out_dir: String = args[0] if args.size() > 0 else "user://"
+	DirAccess.make_dir_recursive_absolute(out_dir)
+	await process_frame
+	var world := Node3D.new()
+	view_port = SubViewport.new()
+	view_port.size = SHEET
+	view_port.own_world_3d = true
+	view_port.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	root.add_child(view_port)
+	view_port.add_child(world)
+	_add_light(world)
+	var cam := Camera3D.new()
+	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+	world.add_child(cam)
+	cam.current = true
+	for view in VIEWS:
+		await _shoot(world, cam, view, out_dir)
+	print("prints salvos em ", out_dir)
+	quit()
+
+func _add_light(world: Node3D) -> void:
+	var env := WorldEnvironment.new()
+	var e := Environment.new()
+	e.background_mode = Environment.BG_COLOR
+	e.background_color = Color(0.55, 0.58, 0.62)
+	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	e.ambient_light_color = Color(0.85, 0.85, 0.85)
+	env.environment = e
+	world.add_child(env)
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-50, 30, 0)
+	world.add_child(sun)
+
+func _shoot(world: Node3D, cam: Camera3D, view: String, out_dir: String) -> void:
+	var group := Node3D.new()
+	world.add_child(group)
+	rigs.clear()
+	var dir: Vector3 = (VIEWS[view][0] as Vector3).normalized()
+	var turn: float = VIEWS[view][1]
+	var up := Vector3.FORWARD if view == "top" else Vector3.UP
+	cam.look_at_from_position(dir * 40.0, Vector3.ZERO, up)
+	# grade no plano da tela: colunas = estados, linhas = armas
+	var right := cam.global_transform.basis.x
+	var screen_up := cam.global_transform.basis.y
+	var ids := Weapons.TABLE.keys()
+	var row_h := 1.55 if view == "top" or view == "jogo" else 1.95
+	for row in ids.size():
+		for col in STATES.size():
+			var at := right * (col - 1.5) * GAP_X - screen_up * (row - 3) * row_h
+			var rig := SoldierRig.new()
+			rig.weapon = ids[row]
+			group.add_child(rig)
+			rig.position = at - Vector3(0, 1.1, 0)
+			rig.rotation_degrees.y = turn
+			rig.state = STATES[col][0]
+			rig.move_speed = STATES[col][1]
+			rig.move_local = Vector2(0, 1)
+			rig.throw_progress = 0.2
+			rigs.append(rig)
+		var label := Label3D.new()
+		label.text = "%s\n%s" % [ids[row], "mirando, correndo,\ndeslizando, granada" if row == 0 else ""]
+		label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		label.no_depth_test = true
+		label.pixel_size = 0.006
+		label.position = right * -2.35 * GAP_X - screen_up * (row - 3) * row_h
+		group.add_child(label)
+	# cabe a altura das 7 linhas e a largura com os nomes à esquerda
+	cam.size = maxf(row_h * ids.size() + 0.4, SHEET_WIDTH * SHEET.y / SHEET.x)
+	for i in 45:
+		for rig in rigs:
+			rig.update_rig(1.0 / 60.0)
+		await process_frame
+	view_port.get_texture().get_image().save_png(out_dir.path_join("armas_%s.png" % view))
+	group.free()

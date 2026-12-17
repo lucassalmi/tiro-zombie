@@ -15,7 +15,7 @@ const TABLE: Dictionary = {
 		"recoil": 0.55, "shake": 0.16, "knock": 1.6, "tracer": "pistol", "sound": "pistol", "volume": 0.0,
 		"max_reserve": -1, "start_reserve": -1, "drop": 0, "pump_after_shot": false, "snd_prefix": "pistol_",
 		"reload": 1.1, "bolt_time": 0.3,
-		"length": 0.3, "muzzle_y": 0.58, "fix_rot": Vector3.ZERO, "fix_pos": Vector3.ZERO, "offset": Vector3.ZERO, "hands": {},
+		"length": 0.3, "muzzle_y": 0.58, "fix_rot": Vector3.ZERO, "fix_pos": Vector3.ZERO, "offset": Vector3.ZERO, "hands": {"left": Vector3(-0.05, -0.06, 0.05), "mag": Vector3(0.0, -0.06, 0.01), "bolt": Vector3(0.0, 0.1, 0.03)},
 	},
 	"rifle": {
 		"name": "M4", "kind": "rifle", "hold": "rifle", "model": "res://assets/models/guns/rifle.fbx",
@@ -23,7 +23,7 @@ const TABLE: Dictionary = {
 		"recoil": 0.32, "shake": 0.12, "knock": 1.6, "tracer": "rifle", "sound": "rifle", "volume": -3.0,
 		"max_reserve": 300, "start_reserve": 180, "drop": 30, "pump_after_shot": false, "snd_prefix": "",
 		"reload": 1.9, "bolt_time": 0.4,
-		"length": 1.0, "muzzle_y": 0.64, "fix_rot": Vector3.ZERO, "fix_pos": Vector3.ZERO, "offset": Vector3.ZERO, "hands": {},
+		"length": 1.0, "muzzle_y": 0.64, "fix_rot": Vector3.ZERO, "fix_pos": Vector3.ZERO, "offset": Vector3.ZERO, "hands": {"left": Vector3(-0.02, -0.05, -0.335165), "mag": Vector3(0.0, 0.03, -0.17), "bolt": Vector3(0.0, 0.14, -0.02)},
 	},
 	"ak": {
 		"name": "AK-47", "kind": "rifle", "hold": "rifle", "model": "res://assets/models/guns/ak.fbx",
@@ -31,7 +31,7 @@ const TABLE: Dictionary = {
 		"recoil": 0.42, "shake": 0.14, "knock": 1.8, "tracer": "rifle", "sound": "ak", "volume": -3.0,
 		"max_reserve": 300, "start_reserve": 300, "drop": 30, "pump_after_shot": false, "snd_prefix": "",
 		"reload": 2.1, "bolt_time": 0.45,
-		"length": 1.05, "muzzle_y": 0.6, "fix_rot": Vector3.ZERO, "fix_pos": Vector3.ZERO, "offset": Vector3.ZERO, "hands": {},
+		"length": 1.05, "muzzle_y": 0.583, "fix_rot": Vector3.ZERO, "fix_pos": Vector3(-0.077, 0.0, 0.0), "offset": Vector3(0.0, 0.0, -0.02), "hands": {"left": Vector3(-0.02, -0.05, -0.3), "mag": Vector3(0.0, 0.03, -0.17), "bolt": Vector3(0.0, 0.12, -0.1)},
 	},
 	"bullpup": {
 		"name": "BULLPUP", "kind": "rifle", "hold": "rifle", "model": "res://assets/models/guns/bullpup.fbx",
@@ -39,7 +39,7 @@ const TABLE: Dictionary = {
 		"recoil": 0.3, "shake": 0.12, "knock": 1.6, "tracer": "rifle", "sound": "bullpup", "volume": -3.0,
 		"max_reserve": 320, "start_reserve": 320, "drop": 30, "pump_after_shot": false, "snd_prefix": "",
 		"reload": 2.2, "bolt_time": 0.4,
-		"length": 0.83, "muzzle_y": 0.6, "fix_rot": Vector3.ZERO, "fix_pos": Vector3.ZERO, "offset": Vector3.ZERO, "hands": {},
+		"length": 0.83, "muzzle_y": 0.776, "fix_rot": Vector3.ZERO, "fix_pos": Vector3.ZERO, "offset": Vector3(0.0, 0.0, -0.01), "hands": {"left": Vector3(-0.02, -0.04, -0.27), "mag": Vector3(0.0, 0.03, 0.18), "bolt": Vector3(0.0, 0.13, -0.2)},
 	},
 	"bullpup_big": {
 		"name": "BULLPUP GRANDE", "kind": "rifle", "hold": "rifle", "model": "res://assets/models/guns/bullpup_big.fbx",
@@ -47,7 +47,7 @@ const TABLE: Dictionary = {
 		"recoil": 0.36, "shake": 0.13, "knock": 1.8, "tracer": "rifle", "sound": "bullpup_big", "volume": -3.0,
 		"max_reserve": 360, "start_reserve": 360, "drop": 30, "pump_after_shot": false, "snd_prefix": "",
 		"reload": 2.5, "bolt_time": 0.45,
-		"length": 1.01, "muzzle_y": 0.6, "fix_rot": Vector3.ZERO, "fix_pos": Vector3.ZERO, "offset": Vector3.ZERO, "hands": {},
+		"length": 1.01, "muzzle_y": 0.817, "fix_rot": Vector3.ZERO, "fix_pos": Vector3(-0.05, 0.0, 0.0), "offset": Vector3(-0.08, 0.0, -0.14), "hands": {"left": Vector3(-0.02, -0.03, -0.24), "mag": Vector3(0.0, 0.05, 0.18), "bolt": Vector3(0.0, 0.14, -0.2)},
 	},
 	"shotgun": {
 		"name": "ESCOPETA", "kind": "shotgun", "hold": "rifle", "model": "res://assets/models/guns/shotgun.fbx",
@@ -55,7 +55,7 @@ const TABLE: Dictionary = {
 		"recoil": 0.8, "shake": 0.22, "knock": 3.0, "tracer": "pellet", "sound": "shotgun", "volume": 0.0,
 		"max_reserve": 48, "start_reserve": 48, "drop": 8, "pump_after_shot": true, "snd_prefix": "",
 		"shell_time": 0.45, "pump_time": 0.4, "falloff_start": 10.0, "falloff_end": 20.0, "falloff_min": 0.6,
-		"length": 1.01, "muzzle_y": 0.6, "fix_rot": Vector3.ZERO, "fix_pos": Vector3.ZERO, "offset": Vector3.ZERO, "hands": {},
+		"length": 1.01, "muzzle_y": 0.08, "fix_rot": Vector3.ZERO, "fix_pos": Vector3(-0.15, -0.18, 0.0), "offset": Vector3.ZERO, "hands": {"left": Vector3(-0.02, -0.08, -0.32), "port": Vector3(0.0, -0.02, -0.12)},
 	},
 	"shotgun_combat": {
 		"name": "ESCOPETA DE COMBATE", "kind": "shotgun", "hold": "rifle", "model": "res://assets/models/guns/shotgun_combat.fbx",
@@ -63,7 +63,7 @@ const TABLE: Dictionary = {
 		"recoil": 0.7, "shake": 0.2, "knock": 2.4, "tracer": "pellet", "sound": "shotgun_combat", "volume": 0.0,
 		"max_reserve": 64, "start_reserve": 64, "drop": 10, "pump_after_shot": false, "snd_prefix": "",
 		"shell_time": 0.38, "pump_time": 0.35, "falloff_start": 10.0, "falloff_end": 20.0, "falloff_min": 0.6,
-		"length": 0.86, "muzzle_y": 0.6, "fix_rot": Vector3.ZERO, "fix_pos": Vector3.ZERO, "offset": Vector3.ZERO, "hands": {},
+		"length": 0.86, "muzzle_y": 0.26, "fix_rot": Vector3.ZERO, "fix_pos": Vector3(0.02, -0.155, 0.0), "offset": Vector3(-0.04, -0.04, 0.17), "hands": {"left": Vector3(-0.02, -0.07, -0.51), "port": Vector3(0.0, 0.0, -0.2)},
 	},
 }
 

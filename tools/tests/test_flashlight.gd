@@ -15,6 +15,8 @@ func _initialize() -> void:
 	check(player.flashlight.shadow_enabled, "lanterna continua com sombra")
 	check(player.flashlight.shadow_caster_mask & Player.PLAYER_RENDER_LAYER == 0, "sombra da lanterna ignora o soldado")
 	check(player.flashlight.shadow_caster_mask & 2 != 0, "zumbis continuam fazendo sombra na lanterna")
+	check(player.flashlight.light_cull_mask & Player.PLAYER_RENDER_LAYER == 0, "lanterna não acende o soldado nem a arma")
+	check(player.flashlight.light_cull_mask & 2 != 0, "lanterna continua acendendo os infectados")
 	main.fx.blood_decal(Vector3(3, 0, 3), 1.0)
 	var decal: Decal = main.fx.get_children().filter(func(c: Node) -> bool: return c is Decal).back()
 	check(decal.cull_mask & Player.PLAYER_RENDER_LAYER == 0, "poça de sangue não pinta o soldado")

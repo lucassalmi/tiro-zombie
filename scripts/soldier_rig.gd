@@ -6,6 +6,8 @@ extends Node3D
 
 ## Qual soldado o jogo usa. Para ter outro soldado: acrescentar um perfil em PROFILES e em SLIDE_POSES e trocar esta constante.
 const SOLDIER_PROFILE := "mixamo"
+## Onde fica a mão direita na arma (o cabo), no espaço do gun_pivot. Cada arma é encaixada aqui pelo "fix_pos".
+const GRIP_HAND := Vector3(0.0, -0.035, 0.07)
 ## Nomes de osso e de animação de cada soldado. O resto do código só usa as chaves (hips, chest, upper_arm_r...).
 const PROFILES := {
 	"mixamo": {
@@ -27,13 +29,8 @@ const MIXAMO_LIB := "m"
 const MIXAMO_CLIP := "mixamo_com" # nome que o Mixamo dá à animação dentro de cada arquivo
 const LOOPED_ANIMS := ["Idle", "Idle_Gun", "Idle_Gun_Pointing", "Run", "Run_Back", "Run_Left", "Run_Right", "Run_Shoot", "Walk", "Roll"]
 static var _mixamo_library: AnimationLibrary
-const GUNS := {
-	# fix_rot (graus) / fix_pos: ajuste do modelo se ele não vier com o cano em +X; muzzle_y: altura do cano no modelo (antes de escalar).
-	"pistol": {"path": "res://assets/models/guns/pistol.fbx", "length": 0.30, "fix_rot": Vector3.ZERO, "fix_pos": Vector3.ZERO, "muzzle_y": 0.58},
-	"rifle": {"path": "res://assets/models/guns/rifle.fbx", "length": 1.0, "fix_rot": Vector3.ZERO, "fix_pos": Vector3.ZERO, "muzzle_y": 0.64},
-}
-
-## Poses da arma relativas ao peito (pos em metros, rot em graus: x=pitch(+ cano pra cima), y=yaw(+ esquerda), z=roll)
+## Poses da arma relativas ao peito (pos em metros, rot em graus: x=pitch(+ cano pra cima), y=yaw(+ esquerda), z=roll).
+## A chave é o "hold" da arma em Weapons.TABLE; cada arma soma o seu "offset".
 const POSES := {
 	"rifle": {
 		"aim": {"pos": Vector3(0.16, 0.06, -0.32), "rot": Vector3(0, 0, 0)},
@@ -125,19 +122,20 @@ func _ready() -> void:
 	gun_pivot = Node3D.new()
 	gun_pivot.name = "GunPivot"
 	add_child(gun_pivot)
-	for k in GUNS:
-		var g: Node3D = load(GUNS[k]["path"]).instantiate()
-		var fix := Transform3D(Basis.from_euler(GUNS[k]["fix_rot"] * (PI / 180.0)), GUNS[k]["fix_pos"])
+	for k in Weapons.TABLE:
+		var w: Dictionary = Weapons.TABLE[k]
+		var g: Node3D = load(w["model"]).instantiate()
+		var fix := Transform3D(Basis.from_euler(w["fix_rot"] * (PI / 180.0)), w["fix_pos"])
 		g.transform = fix
 		var box := fix * _local_aabb(g)
-		var s: float = GUNS[k]["length"] / box.size.x
+		var s: float = w["length"] / box.size.x
 		var holder := Node3D.new()
 		holder.name = k
 		holder.rotation_degrees.y = 90.0 # +X do modelo vira -Z
 		holder.scale = Vector3.ONE * s
 		holder.add_child(g)
 		gun_pivot.add_child(holder)
-		gun_models[k] = {"node": holder, "front": box.end.x * s, "back": -box.position.x * s, "top": box.end.y * s, "muzzle_y": GUNS[k]["muzzle_y"] * s}
+		gun_models[k] = {"node": holder, "front": box.end.x * s, "back": -box.position.x * s, "top": box.end.y * s, "muzzle_y": w["muzzle_y"] * s}
 	muzzle = Node3D.new()
 	muzzle.name = "Muzzle"
 	gun_pivot.add_child(muzzle)
@@ -188,8 +186,8 @@ func _ready() -> void:
 	ik.set_pole_node(1, ik.get_path_to(l_pole))
 
 	set_weapon(weapon)
-	var p: Dictionary = POSES[weapon]["aim"]
-	_pose_pos = p["pos"]
+	var p: Dictionary = POSES[_hold()]["aim"]
+	_pose_pos = p["pos"] + Weapons.TABLE[weapon]["offset"]
 	_pose_rot = p["rot"]
 
 ## Clareia o material do modelo (multiplica a cor da textura e dá um brilho próprio pequeno).
@@ -240,11 +238,16 @@ func set_weapon(w: String) -> void:
 		gun_models[k]["node"].visible = (k == w)
 	var info: Dictionary = gun_models[w]
 	muzzle.position = Vector3(0, info["muzzle_y"], -info["front"])
-	r_target.position = Vector3(0.0, -0.035, 0.07)
-	if w == "rifle":
-		l_target.position = Vector3(-0.02, -0.05, -info["front"] * 0.48)
-	else:
-		l_target.position = Vector3(-0.05, -0.06, 0.05)
+	r_target.position = GRIP_HAND
+	l_target.position = Weapons.TABLE[w]["hands"]["left"]
+
+## Jeito de segurar da arma atual ("rifle" ou "pistol").
+func _hold() -> String:
+	return Weapons.TABLE[weapon]["hold"]
+
+## Ponto da mão (Weapons.TABLE "hands") no espaço do soldado, na pose deste quadro.
+func hand_point(point: String) -> Vector3:
+	return gun_pivot.transform * (Weapons.TABLE[weapon]["hands"][point] as Vector3)
 
 func play(n: String, blend := 0.15, speed := 1.0) -> void:
 	var full := _an(n)
@@ -297,8 +300,9 @@ func update_rig(delta: float) -> void:
 	var key := state
 	if key == "dead":
 		key = "aim"
-	var target: Dictionary = POSES[weapon].get(key, POSES[weapon]["aim"])
-	var tp: Vector3 = target["pos"]
+	var poses: Dictionary = POSES[_hold()]
+	var target: Dictionary = poses.get(key, poses["aim"])
+	var tp: Vector3 = target["pos"] + Weapons.TABLE[weapon]["offset"]
 	var tr: Vector3 = target["rot"]
 	if state == "reload":
 		_reload_t += delta
@@ -320,7 +324,7 @@ func update_rig(delta: float) -> void:
 	# polos dos cotovelos (pra fora e pra baixo)
 	r_pole.position = Vector3(0.7, chest.y - 0.5, 0.25)
 	l_pole.position = Vector3(-0.7, chest.y - 0.5, 0.25)
-	if weapon == "pistol" and state == "aim":
+	if _hold() == "pistol" and state == "aim":
 		r_pole.position = Vector3(0.6, chest.y - 0.6, 0.0)
 		l_pole.position = Vector3(-0.6, chest.y - 0.6, 0.0)
 
