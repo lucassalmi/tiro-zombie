@@ -24,10 +24,11 @@ const MIXAMO_ANIM := "mixamo_com" # nome que o Mixamo dá à animação dentro d
 const SKELETON_PATH := "%GeneralSkeleton"
 const HIPS := "Hips"
 const HEAD := "Head"
+const NECK := "Neck"
 const LEG_BONES := ["LeftUpperLeg", "RightUpperLeg"]
 const HIDDEN_LEG_SCALE := 0.01 # escala das coxas em CrawlHalf (some com as pernas)
 const FLAT_ROUGHNESS := 0.6 # parte sem textura de aspereza (o cabelo do magro)
-const EYE_GLOW := 4.0 # força do brilho dos olhos do magro
+const EYE_GLOW := 8.0 # força do brilho dos olhos do magro (com 4 quase não se via da câmera de cima)
 ## Altura do quadril / altura do corpo no zumbi para o qual RUN_ANIM_SPEED e WALK_ANIM_SPEED foram acertados.
 const REF_HIPS_RATIO := 0.453
 const RENDER_LAYER := 2 # a lanterna só ilumina esta camada

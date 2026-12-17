@@ -80,8 +80,8 @@ func _initialize() -> void:
 	_shot("perto")
 
 	# 2) olhos: o rosto do magro, de três quartos (de frente o feixe aponta para a lente e some)
-	var skel := magro.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
-	var head := (skel.global_transform * skel.get_bone_global_pose(skel.find_bone(ZombieLook.HEAD))).origin
+	# o nó do feixe segue a cabeça já levantada (ler o osso daria a pose sem o ajuste)
+	var head := (magro.find_child(ZombieEyeBeam.NODE_NAME, true, false) as Node3D).global_position
 	var eyes := head + Vector3(0, 0.12, 0.08)
 	cam.near = 0.05
 	cam.fov = 30.0

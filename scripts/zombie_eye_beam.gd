@@ -1,6 +1,7 @@
 class_name ZombieEyeBeam
 extends RefCounted
-## Feixe vermelho curtinho saindo dos olhos do magro (o corredor). Aceso enquanto persegue ou rasteja.
+## Feixe vermelho curtinho saindo dos olhos do magro (o corredor). Aceso enquanto persegue ou rasteja;
+## aceso, ele também levanta o rosto (ZombieHeadRaise), para a câmera de cima ver os olhos.
 
 const NODE_NAME := "FeixeOlhos"
 # Onde ficam os olhos, em frações da altura do corpo (medidas pelos pixels acesos de pele_brilho.png).
@@ -32,7 +33,7 @@ void fragment() {
 
 static var _mesh: CylinderMesh
 
-## Prende o feixe (apagado) no osso da cabeça. Chame depois de pôr a escala no modelo.
+## Prende o feixe (apagado) no osso da cabeça e põe o ajuste que levanta o rosto. Chame depois de pôr a escala no modelo.
 static func attach(model_root: Node3D, skeleton: Skeleton3D) -> Node3D:
 	var holder := BoneAttachment3D.new()
 	holder.name = NODE_NAME
@@ -62,12 +63,18 @@ static func attach(model_root: Node3D, skeleton: Skeleton3D) -> Node3D:
 		cone.layers = ZombieLook.RENDER_LAYER
 		cone.transform = head_rest.affine_inverse() * Transform3D(basis, eye + forward * (LENGTH * 0.5 / scale))
 		holder.add_child(cone)
+	var lift := ZombieHeadRaise.new()
+	lift.name = ZombieHeadRaise.NODE_NAME
+	skeleton.add_child(lift)
 	return holder
 
 static func set_on(model_root: Node3D, on: bool) -> void:
 	var beam := model_root.find_child(NODE_NAME, true, false) as Node3D
 	if beam != null:
 		beam.visible = on
+	var lift := model_root.find_child(ZombieHeadRaise.NODE_NAME, true, false) as ZombieHeadRaise
+	if lift != null:
+		lift.on = on
 
 ## Malha e material são um só para todos os magros.
 static func _cone() -> CylinderMesh:

@@ -1,8 +1,50 @@
 extends "res://tools/tests/test_base.gd"
-## O feixe curtinho dos olhos do magro: montagem, lugar nos olhos e quando liga e desliga no jogo.
+## O feixe curtinho dos olhos do magro: montagem, lugar nos olhos, a cabeça erguida (para a câmera de
+## cima ver os olhos) e quando liga e desliga no jogo.
 ## Rodar com: --fixed-fps 60
 
 var main: Node
+
+## A câmera do jogo só vê o rosto se ele estiver inclinado para baixo menos que isto.
+const CAMERA_SEES := 29.0
+
+## Quantos graus o rosto está virado para o chão (negativo = para cima), lido no osso em que o feixe está preso.
+func _face_down(model: Node3D) -> float:
+	var skel := model.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
+	var rest := skel.get_bone_global_rest(skel.find_bone(ZombieLook.HEAD)).basis.orthonormalized()
+	var face := _beam(model).global_basis.orthonormalized() * (rest.inverse() * Vector3(0, 0, 1))
+	return rad_to_deg(asin(clampf(-face.y, -1.0, 1.0)))
+
+## Menor e maior inclinação do rosto ao longo de uns quadros, com a animação correndo.
+func _watch(model: Node3D, frames: int) -> Vector2:
+	var seen := Vector2(999.0, -999.0)
+	for i in frames:
+		await process_frame
+		var down := _face_down(model)
+		seen = Vector2(minf(seen.x, down), maxf(seen.y, down))
+	return seen
+
+func _check_head() -> void:
+	var model := ZombieLook.build("magro")
+	get_root().add_child(model)
+	var ap := model.find_children("*", "AnimationPlayer", true, false)[0] as AnimationPlayer
+	ap.play(ZombieLook.anim_name("Run"))
+	var seen: Vector2 = await _watch(model, 60)
+	check(seen.x > CAMERA_SEES, "apagado, o magro corre de cabeça baixa, como na animação (%.0f a %.0f)" % [seen.x, seen.y])
+	ZombieEyeBeam.set_on(model, true)
+	await _watch(model, 30)
+	seen = await _watch(model, 90)
+	check(seen.x > -10.0 and seen.y < 8.0, "aceso, ele corre olhando para a frente (%.0f a %.0f)" % [seen.x, seen.y])
+	ap.play(ZombieLook.anim_name("Punch"))
+	await _watch(model, 20)
+	seen = await _watch(model, 90)
+	check(seen.x > -20.0 and seen.y < CAMERA_SEES, "no soco o rosto continua à vista, sem virar para o céu (%.0f a %.0f)" % [seen.x, seen.y])
+	ap.play(ZombieLook.anim_name("Run"))
+	ZombieEyeBeam.set_on(model, false)
+	await _watch(model, 30)
+	seen = await _watch(model, 60)
+	check(seen.x > CAMERA_SEES, "apagou, a cabeça volta à animação (%.0f a %.0f)" % [seen.x, seen.y])
+	model.free()
 
 func _beam(n: Node3D) -> Node3D:
 	return n.find_child(ZombieEyeBeam.NODE_NAME, true, false) as Node3D
@@ -129,8 +171,12 @@ func _check_in_game() -> void:
 
 	var shot := _magro(Vector3(0, 0, -12))
 	check(shot.state == "rise" and not _lit(shot), "saindo do chão: apagado")
-	await _tick(60)
+	await _tick(10)
+	check(_face_down(shot.model) > CAMERA_SEES, "saindo do chão: cabeça como na animação (%.0f)" % _face_down(shot.model))
+	await _tick(50)
 	check(shot.state == "chase" and _lit(shot), "perseguindo: aceso")
+	await _tick(20)
+	check(_face_down(shot.model) < CAMERA_SEES, "perseguindo: rosto à vista da câmera (%.0f)" % _face_down(shot.model))
 	shot.take_damage(9999.0, Vector3(0, 0, 1), shot.global_position + Vector3(0, 1, 0))
 	check(shot.state == "dead" and not _lit(shot), "morto a tiro: apagado")
 
@@ -138,13 +184,20 @@ func _check_in_game() -> void:
 	await _tick(80)
 	blown.explode_damage(9999.0, Vector3(0, 0, 1))
 	check(blown.state == "crawl" and _lit(blown), "a metade rastejando continua com o feixe")
-	await _tick(int((Zombie.CRAWL_TIME + 0.2) * 60.0))
+	await _tick(20)
+	var worst := -999.0
+	for i in 90: # uma volta inteira da animação de rastejar
+		await _tick(1)
+		worst = maxf(worst, _face_down(blown.model))
+	check(worst < CAMERA_SEES, "rastejando: continua olhando para você (pior momento %.0f)" % worst)
+	await _tick(int((Zombie.CRAWL_TIME + 0.2) * 60.0) - 110)
 	check(is_instance_valid(blown) and not _lit(blown), "quando a metade começa a afundar, apaga")
 
 func _initialize() -> void:
 	await process_frame
 	_check_built()
 	await _check_place()
+	await _check_head()
 	await _check_in_game()
 	main.queue_free()
 	await process_frame
