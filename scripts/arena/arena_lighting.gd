@@ -1,20 +1,15 @@
 class_name ArenaLighting
 extends Node3D
-## Luz da arena: ambiente noturno, lua com sombra, as 5 luzes laranja do meio, postes (um deles falha) e partículas leves.
+## Luz da arena: céu e sol (a lua, de noite) da hora do dia (DayCycle), as 5 luzes laranja do meio,
+## postes (um deles falha) e partículas leves.
 
-const BACKGROUND := Color(0.02, 0.025, 0.035)
-const AMBIENT_COLOR := Color(0.38, 0.44, 0.58)
-const AMBIENT_ENERGY := 0.46
 const GLOW_INTENSITY := 0.45
 const GLOW_HDR_THRESHOLD := 1.2
 const SSAO_RADIUS := 1.2
 const SSAO_INTENSITY := 1.5
-const MOON_COLOR := Color(0.62, 0.72, 0.95)
-const MOON_ENERGY := 0.5
-const MOON_ROTATION := Vector3(-58, -35, 0)
-const MOON_SHADOW_DISTANCE := 45.0
-const FOG_COLOR := Color(0.045, 0.060, 0.085) # azulado da noite
-const FOG_DENSITY := 0.008
+const SUN_SHADOW_DISTANCE := 45.0
+const LAMP_OFF := 0.01 # abaixo disto a luz do meio some de vez
+const FIREFLY_MIN_LAMPS := 0.5 # os vaga-lumes só aparecem com as luzes mais acesas que apagadas
 const LAMP_HEIGHT := 5.5
 const LAMP_COLOR := Color(1.0, 0.62, 0.3)
 const LAMP_ENERGY := 1.6
@@ -52,8 +47,19 @@ const LEAF_COLOR := Color(0.30, 0.22, 0.10)
 const LEAF_SIZE := 0.16
 const LEAF_WIND := Vector3(1.6, 0.0, 0.5) # sem componente vertical: as folhas flutuam e atravessam a arena
 
+var env: Environment
+var sun: DirectionalLight3D
+var center_lights: Array[OmniLight3D] = []
 var post_lights: Array[OmniLight3D] = []
 var flicker_light: OmniLight3D
+var wall_material: StandardMaterial3D # a Arena entrega antes do build
+var lamps := 1.0 # o quanto as luzes estão acesas agora (0 a 1)
+var current: Dictionary # a hora que está na tela
+var _fireflies: Array[CPUParticles3D] = []
+var _from: Dictionary
+var _to: Dictionary
+var _change_t := 0.0
+var _change_duration := 0.0 # 0 = sem troca de hora em andamento
 var _flicker_next := 0.0
 var _flicker_end := 0.0
 var _flicker_low := 1.0
@@ -61,12 +67,9 @@ var _clock := 0.0
 
 func build() -> void:
 	var we := WorldEnvironment.new()
-	var env := Environment.new()
+	env = Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = BACKGROUND
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = AMBIENT_COLOR
-	env.ambient_light_energy = AMBIENT_ENERGY
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	env.tonemap_exposure = 1.0
 	env.glow_enabled = true
@@ -77,33 +80,29 @@ func build() -> void:
 	env.ssao_radius = SSAO_RADIUS
 	env.ssao_intensity = SSAO_INTENSITY
 	env.fog_enabled = true
-	env.fog_light_color = FOG_COLOR
-	env.fog_density = FOG_DENSITY
 	we.environment = env
 	add_child(we)
 
-	var moon := DirectionalLight3D.new()
-	moon.light_color = MOON_COLOR
-	moon.light_energy = MOON_ENERGY
-	moon.rotation_degrees = MOON_ROTATION
-	moon.shadow_enabled = true
-	moon.directional_shadow_max_distance = MOON_SHADOW_DISTANCE
-	add_child(moon)
+	sun = DirectionalLight3D.new()
+	sun.shadow_enabled = true
+	sun.directional_shadow_max_distance = SUN_SHADOW_DISTANCE
+	add_child(sun)
 
 	for i in ArenaLayout.CENTER_LIGHTS.size():
 		var p: Vector3 = ArenaLayout.CENTER_LIGHTS[i]
 		var l := OmniLight3D.new()
 		l.light_color = LAMP_COLOR
-		l.light_energy = LAMP_ENERGY
 		l.omni_range = LAMP_RANGE
 		l.omni_attenuation = LAMP_ATTENUATION
 		l.shadow_enabled = false
 		l.position = p + Vector3(0, LAMP_HEIGHT, 0)
 		l.name = "CenterLight%d" % i
 		add_child(l)
+		center_lights.append(l)
 	_build_post_lights()
 	_build_particles()
 	_flicker_next = randf_range(FLICKER_GAP_MIN, FLICKER_GAP_MAX)
+	set_hour(DayCycle.DEFAULT_PHASE)
 
 func _build_post_lights() -> void:
 	for i in ArenaLayout.POSTS.size():
@@ -113,7 +112,6 @@ func _build_post_lights() -> void:
 		var l := OmniLight3D.new()
 		l.name = "PostLight%d" % i
 		l.light_color = POST_LIGHT_COLOR
-		l.light_energy = POST_LIGHT_ENERGY
 		l.omni_range = POST_LIGHT_RANGE
 		l.omni_attenuation = POST_LIGHT_ATTENUATION
 		l.shadow_enabled = false
@@ -123,9 +121,59 @@ func _build_post_lights() -> void:
 		if row["flicker"]:
 			flicker_light = l
 
+## Põe uma hora do dia na tela.
+func apply(h: Dictionary) -> void:
+	current = h
+	lamps = h["lamps"]
+	env.background_color = h["sky"]
+	env.ambient_light_color = h["ambient"]
+	env.ambient_light_energy = h["ambient_energy"]
+	env.fog_light_color = h["fog"]
+	env.fog_density = h["fog_density"]
+	sun.light_color = h["sun_color"]
+	sun.light_energy = h["sun_energy"]
+	sun.rotation_degrees = h["sun_rot"]
+	if wall_material != null:
+		wall_material.albedo_color = h["wall_tint"]
+	for l in center_lights:
+		l.light_energy = LAMP_ENERGY * lamps
+		l.visible = lamps > LAMP_OFF
+	for l in post_lights:
+		l.light_energy = POST_LIGHT_ENERGY * lamps
+	for f in _fireflies:
+		f.emitting = lamps >= FIREFLY_MIN_LAMPS
+
+## A hora da fase, na hora (cancela uma troca em andamento).
+func set_hour(phase: int) -> void:
+	_change_duration = 0.0
+	apply(DayCycle.hour(phase))
+
+## Troca aos poucos, do que está na tela até a hora da fase.
+func go_to_hour(phase: int, duration: float) -> void:
+	_from = current
+	_to = DayCycle.hour(phase)
+	_change_t = 0.0
+	_change_duration = duration
+
+func is_changing() -> bool:
+	return _change_duration > 0.0
+
 func _process(delta: float) -> void:
-	if flicker_light == null:
+	if is_changing():
+		_advance_change(delta)
+	if flicker_light != null:
+		_flicker(delta)
+
+func _advance_change(delta: float) -> void:
+	_change_t += delta
+	if _change_t >= _change_duration:
+		_change_duration = 0.0
+		apply(_to)
 		return
+	apply(DayCycle.blend(_from, _to, smoothstep(0.0, 1.0, _change_t / _change_duration)))
+
+## O poste que falha; com as luzes apagadas, fica apagado.
+func _flicker(delta: float) -> void:
 	_clock += delta
 	var buzz := 1.0 + sin(_clock * FLICKER_BUZZ_SPEED) * FLICKER_BUZZ
 	if _clock >= _flicker_next and _clock >= _flicker_end:
@@ -133,7 +181,7 @@ func _process(delta: float) -> void:
 		_flicker_next = _flicker_end + randf_range(FLICKER_GAP_MIN, FLICKER_GAP_MAX)
 		_flicker_low = randf_range(0.0, FLICKER_LOW_MAX)
 	var factor := _flicker_low if _clock < _flicker_end else 1.0
-	flicker_light.light_energy = POST_LIGHT_ENERGY * factor * buzz
+	flicker_light.light_energy = POST_LIGHT_ENERGY * lamps * factor * buzz
 
 func _particle_material(color: Color) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
@@ -172,6 +220,7 @@ func _build_particles() -> void:
 		var f := _emitter("Fireflies%d" % i, FIREFLY_PER_LIGHT, 7.0, FIREFLY_AREA, FIREFLY_SIZE, FIREFLY_COLOR, c + Vector3(0, FIREFLY_HEIGHT, 0))
 		f.initial_velocity_min = 0.1
 		f.initial_velocity_max = 0.35
+		_fireflies.append(f)
 	# poeira no ar, subindo devagar
 	var d := _emitter("Dust", DUST_AMOUNT, 10.0, DUST_AREA, DUST_SIZE, DUST_COLOR, Vector3(0, DUST_AREA.y, 0))
 	d.initial_velocity_min = 0.02

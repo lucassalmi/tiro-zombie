@@ -40,7 +40,7 @@ func _initialize() -> void:
 	main.world.add_child(cam)
 	cam.make_current()
 	await _shoot_ammo_box(main, cam) # com a luz do jogo: é o brilho que precisa aparecer
-	_late_afternoon(main)
+	main.arena.lighting.set_hour(1) # fim de tarde: as peças aparecem ("jogo.png" fica com a noite)
 	cam.fov = TOP_FOV
 	cam.global_position = Vector3(0, TOP_HEIGHT, 0)
 	cam.rotation_degrees = Vector3(-90, 0, 0)
@@ -62,20 +62,6 @@ func _shoot_ammo_box(main: Node, cam: Camera3D) -> void:
 	cam.look_at_from_position(AMMO_AT + Vector3(1.3, 1.5, 1.6), AMMO_AT + Vector3(0, 0.4, 0))
 	await _save("municao", 40)
 	drop.queue_free()
-
-## Luz de fim de tarde (a da fase 1) para as peças aparecerem; "jogo.png" fica com a luz que o jogo tem.
-func _late_afternoon(main: Node) -> void:
-	var lighting: Node = main.arena.lighting
-	var env: Environment = (lighting.find_children("*", "WorldEnvironment", true, false)[0] as WorldEnvironment).environment
-	env.background_color = Color(0.55, 0.45, 0.35)
-	env.ambient_light_color = Color(0.75, 0.68, 0.60)
-	env.ambient_light_energy = 0.70
-	env.fog_light_color = Color(0.50, 0.42, 0.35)
-	env.fog_density = 0.006
-	var sun := lighting.find_children("*", "DirectionalLight3D", true, false)[0] as DirectionalLight3D
-	sun.light_color = Color(1.0, 0.78, 0.55)
-	sun.light_energy = 1.3
-	sun.rotation_degrees = Vector3(-24, 60, 0)
 
 func _save(shot: String, frames: int) -> void:
 	for i in frames:

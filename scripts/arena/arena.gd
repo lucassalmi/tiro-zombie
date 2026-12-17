@@ -5,7 +5,6 @@ extends Node3D
 const WALL_ROUGHNESS := 0.9
 const WALL_TEX := "res://assets/textures/wall/"
 const WALL_TEX_METERS := 4.0 # tamanho real de uma repetição da textura
-const WALL_TINT := Color(1.0, 1.05, 1.2)
 const STRIPE_COLOR := Color(0.85, 0.6, 0.12)
 const STRIPE_HEIGHT := 0.12
 const STRIPE_SINK := 0.015 # a faixa fica 1,5 cm abaixo do topo do muro (evita piscar)
@@ -17,6 +16,7 @@ var lighting: ArenaLighting
 var navigation: ArenaNavigation
 var decor: Node3D
 var vegetation: ArenaVegetation
+var _wall_material: StandardMaterial3D # a luz muda a cor dele conforme a hora do dia
 
 func build() -> void:
 	ground = ArenaGround.new()
@@ -34,12 +34,12 @@ func build() -> void:
 	navigation.bake_now()
 	lighting = ArenaLighting.new()
 	lighting.name = "Lighting"
+	lighting.wall_material = _wall_material
 	add_child(lighting)
 	lighting.build()
 
 func _build_walls() -> void:
 	var wall_mat := StandardMaterial3D.new()
-	wall_mat.albedo_color = WALL_TINT # a cor da pedra escurecida: o muro é de noite
 	wall_mat.albedo_texture = load(WALL_TEX + "color.jpg")
 	wall_mat.normal_enabled = true
 	wall_mat.normal_texture = load(WALL_TEX + "normal.jpg") # formato OpenGL (o do Godot)
@@ -50,6 +50,7 @@ func _build_walls() -> void:
 	wall_mat.uv1_triplanar = true
 	wall_mat.uv1_world_triplanar = true
 	wall_mat.uv1_scale = Vector3.ONE / WALL_TEX_METERS
+	_wall_material = wall_mat
 	var stripe_mat := StandardMaterial3D.new()
 	stripe_mat.albedo_color = STRIPE_COLOR
 	var h := ArenaLayout.WALL_HEIGHT
