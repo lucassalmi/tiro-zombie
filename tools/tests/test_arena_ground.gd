@@ -129,6 +129,14 @@ func _initialize() -> void:
 				same = false
 	check(same, "manchas do shader iguais às da tabela, item por item")
 
+	# a terra se abrindo reaproveita este desenho nas placas, preso à posição de onde saíram
+	check(gmat != null and gmat.shader.code.contains("instance uniform bool rest_xz"), "o chão aceita a posição de origem")
+	check(arena.ground.get("material") == gmat, "o material do chão fica à mão")
+	var own := 0
+	for mi in arena.ground.find_children("*", "MeshInstance3D", true, false):
+		own += int((mi as MeshInstance3D).get_instance_shader_parameter("rest_xz") == true)
+	check(own == 0, "o chão da arena não usa a posição de origem")
+
 	main.queue_free()
 	await process_frame
 	finish()

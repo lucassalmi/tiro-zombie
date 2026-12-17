@@ -28,6 +28,9 @@ const TREE_OUTER_LIMIT := 56.0
 const TREE_SCALE_MIN := 0.85
 const TREE_SCALE_MAX := 1.3
 
+# o mato do chão, para poder esconder num círculo e devolver (sem janela o MultiMesh não guarda, então guardamos aqui)
+var _tufts: Array[Dictionary] = [] # {mm, i, xf, at, hidden}
+
 ## Posições do mato dentro da arena (sempre as mesmas): parte solta, parte em manchas, parte junto dos muros.
 static func grass_positions() -> Array[Vector3]:
 	var rng := RandomNumberGenerator.new()
@@ -199,13 +202,37 @@ func _add_plants(positions: Array[Vector3], smin: float, smax: float, rng: Rando
 		for i in mine.size():
 			var s := rng.randf_range(smin, smax)
 			var basis := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * s)
-			mm.set_instance_transform(i, Transform3D(basis, mine[i]) * (found["xf"] as Transform3D))
+			var xf := Transform3D(basis, mine[i]) * (found["xf"] as Transform3D)
+			mm.set_instance_transform(i, xf)
+			if roof < 0.0:
+				_tufts.append({"mm": mm, "i": i, "xf": xf, "at": mine[i], "hidden": false})
 		var node := MultiMeshInstance3D.new()
 		node.multimesh = mm
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if roof >= 0.0:
 			node.set_meta("teto", roof)
 		add_child(node)
+
+## Some com o mato do chão num círculo (a terra se abrindo); devolve quantos sumiram.
+func hide_grass_near(center: Vector3, radius: float) -> int:
+	var n := 0
+	for t in _tufts:
+		var at: Vector3 = t["at"]
+		if t["hidden"] or Vector2(at.x - center.x, at.z - center.z).length() >= radius:
+			continue
+		(t["mm"] as MultiMesh).set_instance_transform(t["i"], Transform3D(Basis.from_scale(Vector3.ZERO), at))
+		t["hidden"] = true
+		n += 1
+	return n
+
+func hidden_grass() -> int:
+	return _tufts.reduce(func(sum: int, t: Dictionary) -> int: return sum + int(t["hidden"]), 0)
+
+func restore_grass() -> void:
+	for t in _tufts:
+		if t["hidden"]:
+			(t["mm"] as MultiMesh).set_instance_transform(t["i"], t["xf"])
+			t["hidden"] = false
 
 func _build_trees() -> void:
 	var rng := RandomNumberGenerator.new()

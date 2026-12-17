@@ -16,7 +16,9 @@ const MAX_PATCHES := 40 # tamanho do array de manchas no shader (a tabela tem qu
 const SHADER := """
 shader_type spatial;
 render_mode diffuse_burley;
+instance uniform bool rest_xz = false; // placa que saiu do chão: o desenho vem de onde ela estava (UV2)
 varying vec3 wpos;
+varying float model_up;
 const vec3 ASPHALT = vec3(0.060, 0.064, 0.074);
 const vec3 GRASS = vec3(0.035, 0.080, 0.040);
 const vec3 GRASS_FLOOR = vec3(0.075, 0.150, 0.060); // grama das manchas grandes (mais clara, aparece no escuro)
@@ -49,9 +51,12 @@ float crack_edge(vec2 p) {
 	}
 	return d2 - d1;
 }
-void vertex() { wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+void vertex() {
+	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	model_up = NORMAL.y;
+}
 void fragment() {
-	vec2 p = wpos.xz;
+	vec2 p = rest_xz ? UV2 : wpos.xz;
 	float grain = vnoise(p * 2.7) * 0.5 + vnoise(p * 9.0) * 0.5;
 	vec3 col = ASPHALT * (0.75 + 0.5 * grain);
 	// manchas escuras grandes (óleo, remendos)
@@ -78,6 +83,9 @@ void fragment() {
 	float lane_z = step(abs(p.y), LANE_HALF_WIDTH) * step(fract(p.x / LANE_DASH), 0.55);
 	float worn = smoothstep(0.35, 0.75, vnoise(p * 3.1));
 	col = mix(col, PAINT * 0.5, max(lane_x, lane_z) * worn * 0.8 * (1.0 - pmask));
+	if (rest_xz && model_up < 0.7) { // a borda quebrada da placa: asfalto partido e terra
+		col = mix(SOIL, ASPHALT * 0.55, vnoise(vec2(p.x + wpos.y, p.y - wpos.y) * 7.0));
+	}
 	ALBEDO = col;
 	ROUGHNESS = 0.9;
 }
@@ -106,6 +114,8 @@ void fragment() {
 }
 """
 
+var material: ShaderMaterial # o desenho do chão de dentro (as placas da terra que se abre usam o mesmo)
+
 func build() -> void:
 	var half := ArenaLayout.HALF_SIZE
 	var floor_body := StaticBody3D.new()
@@ -126,6 +136,7 @@ func build() -> void:
 	sh.code = SHADER.replace("%MAXP%", str(MAX_PATCHES)).replace("%JITTER%", str(PATCH_EDGE_JITTER))
 	var smat := ShaderMaterial.new()
 	smat.shader = sh
+	material = smat
 	var patches := PackedVector4Array()
 	patches.resize(MAX_PATCHES)
 	for i in ArenaLayout.GRASS_PATCHES.size():

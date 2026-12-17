@@ -64,6 +64,10 @@ func _ready() -> void:
 	_flash_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_spark_mat = _unshaded(Color(1.0, 0.8, 0.4), 6.0)
 
+## A bolinha macia da fumaça (a poeira da terra que se abre usa a mesma).
+func soft_texture() -> Texture2D:
+	return _soft_tex
+
 func _unshaded(c: Color, emission := 1.0) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
