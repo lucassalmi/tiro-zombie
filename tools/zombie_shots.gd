@@ -1,5 +1,5 @@
 extends SceneTree
-# Prints do zumbi novo: as 9 combinações de pele x roupa de frente, e uma cena do jogo (câmera de cima).
+# Prints dos zumbis: os 4 modelos de frente e de lado, e uma cena do jogo (câmera de cima).
 # Uso: godot --path . -s res://tools/zombie_shots.gd -- <pasta_saida>   (precisa de janela)
 
 var out_dir := "user://"
@@ -20,7 +20,7 @@ func _initialize() -> void:
 	await process_frame
 	main.pending = 0
 	main.player.health = main.player.max_health
-	# 1) frente: 3 peles (colunas) x 3 roupas (linhas), parados, com luz própria
+	# 1) frente: os 4 modelos lado a lado, parados, com luz própria
 	var base := Vector3(0, 0, -20)
 	var holder := Node3D.new()
 	main.world.add_child(holder)
@@ -30,31 +30,29 @@ func _initialize() -> void:
 	light.light_cull_mask = 0xFFFFF
 	holder.add_child(light)
 	light.global_position = base + Vector3(0, 4, 5)
-	var looks: Array = []
-	for r in 3:
-		for c in 3:
-			var look := ZombieLook.build(ZombieLook.SKINS[c], ZombieLook.CLOTHES[r])
-			holder.add_child(look)
-			look.global_position = base + Vector3((c - 1) * 1.6, 0, (r - 1) * 2.0)
-			var ap := look.find_children("*", "AnimationPlayer", true, false)[0] as AnimationPlayer
-			ap.play(ZombieLook.anim_name("Idle"))
-			ap.advance(1.0)
-			looks.append(look)
+	var names: Array = ZombieLook.MODELS.keys()
+	for i in names.size():
+		var look := ZombieLook.build(names[i])
+		holder.add_child(look)
+		look.global_position = base + Vector3((i - 1.5) * 1.5, 0, 0)
+		var ap := look.find_children("*", "AnimationPlayer", true, false)[0] as AnimationPlayer
+		ap.play(ZombieLook.anim_name("Idle"))
+		ap.advance(1.0)
 	var cam := Camera3D.new()
 	cam.fov = 40.0
 	main.world.add_child(cam)
-	cam.global_position = base + Vector3(0, 2.6, 10.0)
+	cam.global_position = base + Vector3(0, 1.5, 7.0)
 	cam.look_at(base + Vector3(0, 0.9, 0))
 	cam.make_current()
 	main.hud.visible = false
 	for i in 8:
 		await process_frame
-	_shot("variacoes_frente")
+	_shot("modelos_frente")
 	cam.global_position = base + Vector3(9, 1.4, 4.0)
 	cam.look_at(base + Vector3(0, 0.9, 0))
 	for i in 5:
 		await process_frame
-	_shot("variacoes_lado")
+	_shot("modelos_lado")
 	holder.queue_free()
 	cam.queue_free()
 	# 2) jogo: 2 corredores e 2 que andam em volta do soldado, câmera do jogo

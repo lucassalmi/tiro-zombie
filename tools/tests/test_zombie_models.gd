@@ -84,6 +84,11 @@ func _check_credits() -> void:
 	for author in AUTHORS:
 		check(credits.contains(author), "créditos: %s" % author)
 
+func _check_old_zombie_gone() -> void:
+	check(not ResourceLoader.exists("res://assets/models/zombie2/zombie.fbx"), "o zumbi antigo saiu do jogo")
+	var credits := FileAccess.get_file_as_string("res://assets/CREDITS.txt").to_lower()
+	check(not credits.contains("zombie2") and not credits.contains("cgtrader"), "créditos sem o zumbi antigo")
+
 func _initialize() -> void:
 	await process_frame
 	for n in NAMES:
@@ -92,4 +97,5 @@ func _initialize() -> void:
 		_check_anim(n)
 	_check_textures()
 	_check_credits()
+	_check_old_zombie_gone()
 	finish()

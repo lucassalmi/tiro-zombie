@@ -10,7 +10,7 @@ const CRAWL_SPEED := 0.6 # m/s
 const CRAWL_SINK_TIME := 1.5 # depois de parar, afunda no chão e some
 const CRAWL_BLOOD_HEIGHT := 0.9 # altura do jato de sangue na cintura
 const RISE_DEPTH := 1.9 # começa tanto abaixo do chão e sobe
-const RUN_ANIM_SPEED := 3.0 # velocidade (m/s) em que a animação de correr não escorrega os pés
+const RUN_ANIM_SPEED := 3.0 # velocidade (m/s) em que a animação de correr não escorrega os pés, no zumbi de referência; o _stride corrige para cada modelo
 const WALK_ANIM_SPEED := 1.1 # idem para a de andar
 const PUNCH_ANIM_SPEED := 2.0 # o soco do Mixamo é longo; acelera para o golpe cair em ~0,35 s
 const ATTACK_RANGE := 1.35
@@ -23,8 +23,7 @@ var target: Player
 var hp := 100.0
 var speed := 2.0
 var runner := false
-var skin := "" # pele do zumbi (olho azul = corredor)
-var cloth := ""
+var look := "" # modelo do zumbi (o magro é quem corre)
 var state := "rise"
 
 var model: Node3D
@@ -35,6 +34,7 @@ var _attack_hit := false
 var _stagger := 0.0
 var _knock := Vector3.ZERO
 var _cur := ""
+var _stride := 1.0 # passada do modelo em relação ao de referência (ZombieLook.stride)
 var _groan_t := 0.0
 var _hurt_cd := 0.0
 var _agent: NavigationAgent3D
@@ -61,12 +61,11 @@ func setup_phase(p_main: Node, p_target: Player, stats: Dictionary) -> void:
 	hp = stats["hp"]
 	_pick_look()
 
-## Pele e roupa vêm de um sorteador próprio, para não mexer no sorteio de runner/speed/hp.
+## O modelo vem de um sorteador próprio, para não mexer no sorteio de runner/speed/hp.
 func _pick_look() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
-	skin = ZombieLook.pick_skin(runner, rng)
-	cloth = ZombieLook.CLOTHES[rng.randi() % ZombieLook.CLOTHES.size()]
+	look = ZombieLook.pick_model(runner, rng)
 
 func _ready() -> void:
 	add_to_group("zombies")
@@ -86,9 +85,10 @@ func _ready() -> void:
 	shape.shape = cap
 	shape.position.y = 0.92
 	add_child(shape)
-	if skin == "":
+	if look == "":
 		_pick_look()
-	model = ZombieLook.build(skin, cloth)
+	model = ZombieLook.build(look)
+	_stride = ZombieLook.stride(look)
 	add_child(model)
 	model.rotation_degrees.y = 180.0
 	anim = model.find_children("*", "AnimationPlayer", true, false)[0]
@@ -178,10 +178,10 @@ func _physics_process(delta: float) -> void:
 		anim.speed_scale = 1.6
 	elif runner:
 		_play("Run", 0.2)
-		anim.speed_scale = speed / RUN_ANIM_SPEED
+		anim.speed_scale = speed / (RUN_ANIM_SPEED * _stride)
 	else:
 		_play("Walk", 0.2)
-		anim.speed_scale = speed / WALK_ANIM_SPEED
+		anim.speed_scale = speed / (WALK_ANIM_SPEED * _stride)
 
 ## Direção em que o zumbi anda. Reta até o soldado (como sempre foi); só contorna quando há obstáculo no meio.
 func chase_direction(goal: Vector3) -> Vector3:

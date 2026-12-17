@@ -10,7 +10,10 @@ func _initialize() -> void:
 	await process_frame
 	main.pending = 0
 
-	# (a) corredor = olho azul; quem anda, outra pele
+	# os 4 zumbis ficam prontos ao abrir o jogo, para não engasgar quando cada um aparecer
+	check(ZombieLook._sizes.size() == ZombieLook.MODELS.size() and ZombieLook._library != null, "zumbis preparados ao abrir (%d de 4)" % ZombieLook._sizes.size())
+
+	# (a) corredor = o magro; quem anda, um dos outros três
 	var ok_run := true
 	var seen_runner := false
 	var seen_walker := false
@@ -19,13 +22,12 @@ func _initialize() -> void:
 		t.setup(main, main.player, 0.0)
 		if t.runner:
 			seen_runner = true
-			ok_run = ok_run and t.skin == "body"
+			ok_run = ok_run and t.look == ZombieLook.RUNNER_MODEL
 		else:
 			seen_walker = true
-			ok_run = ok_run and t.skin != "body"
-		check(t.cloth in ZombieLook.CLOTHES, "roupa sorteada é válida")
+			ok_run = ok_run and t.look in ZombieLook.WALKER_MODELS
 		t.free()
-	check(seen_runner and seen_walker and ok_run, "corredor usa body, quem anda usa outra pele")
+	check(seen_runner and seen_walker and ok_run, "corredor é o magro, quem anda é outro modelo")
 
 	# (c) números de jogo iguais
 	check(Zombie.ATTACK_RANGE == 1.35 and Zombie.ATTACK_DAMAGE == 12.0, "alcance e dano do soco iguais")

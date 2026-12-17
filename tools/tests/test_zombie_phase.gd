@@ -39,7 +39,7 @@ func _initialize() -> void:
 		else:
 			walk_ok = walk_ok and z.speed >= 2.0 and z.speed <= 2.7
 		hp_ok = hp_ok and z.hp == 160.0
-		look_ok = look_ok and z.skin != "" and (z.skin == "body") == z.runner
+		look_ok = look_ok and z.look != "" and (z.look == ZombieLook.RUNNER_MODEL) == z.runner
 		z.free()
 	check(runners >= 280 and runners <= 360, "fase 7: entre 70%% e 90%% de corredores (%d de 400)" % runners)
 	check(run_ok, "fase 7: velocidade do corredor entre 3,9 e 4,9")

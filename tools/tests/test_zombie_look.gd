@@ -1,86 +1,248 @@
 extends "res://tools/tests/test_base.gd"
-## Testa o visual do zumbi novo: pele, roupa, altura, animações com nome do jogo e cache de materiais.
+## Testa o visual dos 4 zumbis: sorteio, altura, materiais, animações, pés no chão e nada torto.
 
-func _height(n: Node3D) -> float:
-	var lo := 9999.0
-	var hi := -9999.0
-	for mi in n.find_children("*", "MeshInstance3D", true, false):
-		var m := mi as MeshInstance3D
-		var b := m.global_transform * m.get_aabb()
-		lo = minf(lo, b.position.y)
-		hi = maxf(hi, b.end.y)
-	return hi - lo
+const ANIM_NAMES := ["Walk", "Run", "Idle", "Punch", "HitReact", "Death", "Crawl", "CrawlHalf"]
+const MAX_SPREAD_DEG := 20.0 # quanto braço e perna podem diferir entre um modelo e outro
+const MIN_UPRIGHT := 0.4 # a cabeça fica acima do quadril pelo menos essa fração do tronco (o zumbi anda curvado)
 
-func _bone_angle(sk: Skeleton3D, bone: String) -> float:
-	var i := sk.find_bone(bone)
-	var rest := sk.get_bone_rest(i).basis.get_rotation_quaternion()
-	return rest.angle_to(sk.get_bone_pose_rotation(i))
+var _models := {} # nome -> Node3D montado, na raiz
+
+func _skel(n: Node3D) -> Skeleton3D:
+	return n.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
+
+func _player(n: Node3D) -> AnimationPlayer:
+	return n.find_children("*", "AnimationPlayer", true, false)[0] as AnimationPlayer
+
+func _meshes(n: Node3D) -> Array:
+	return n.find_children("*", "MeshInstance3D", true, false)
+
+## Posição global de um osso na pose de agora.
+func _bone(n: Node3D, bone: String) -> Vector3:
+	var sk := _skel(n)
+	return (sk.global_transform * sk.get_bone_global_pose(sk.find_bone(bone))).origin
+
+## Caixa do corpo que se vê: cada vértice preso aos ossos na pose de agora.
+func _body_box(n: Node3D) -> AABB:
+	var sk := _skel(n)
+	var box := AABB()
+	var first := true
+	for node in _meshes(n):
+		var mi := node as MeshInstance3D
+		var binds: Array[Transform3D] = []
+		for j in mi.skin.get_bind_count():
+			var bone_name := mi.skin.get_bind_name(j)
+			var bone := sk.find_bone(bone_name) if bone_name != &"" else mi.skin.get_bind_bone(j)
+			binds.append(sk.global_transform * sk.get_bone_global_pose(bone) * mi.skin.get_bind_pose(j))
+		for s in mi.mesh.get_surface_count():
+			var a := mi.mesh.surface_get_arrays(s)
+			var verts: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+			var bones: PackedInt32Array = a[Mesh.ARRAY_BONES]
+			var weights: PackedFloat32Array = a[Mesh.ARRAY_WEIGHTS]
+			var per := bones.size() / verts.size()
+			for i in verts.size():
+				var p := Vector3.ZERO
+				for k in per:
+					if weights[i * per + k] > 0.0:
+						p += (binds[bones[i * per + k]] * verts[i]) * weights[i * per + k]
+				box = AABB(p, Vector3.ZERO) if first else box.expand(p)
+				first = false
+	return box
+
+## Toca a animação no instante "t" (fração do comprimento) e aplica a pose na hora.
+func _pose(n: Node3D, anim: String, fraction: float) -> void:
+	var ap := _player(n)
+	var full := ZombieLook.anim_name(anim)
+	ap.play(full)
+	ap.seek(ap.get_animation(full).length * fraction, true)
+
+func _check_pick() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var runners := {}
+	for i in 200:
+		runners[ZombieLook.pick_model(true, rng)] = true
+	check(runners.keys() == ["magro"], "o corredor é sempre o magro (%s)" % str(runners.keys()))
+	var walkers := {}
+	for i in 600:
+		var n := ZombieLook.pick_model(false, rng)
+		walkers[n] = walkers.get(n, 0) + 1
+	check(walkers.size() == 3, "quem anda sorteia entre 3 (%s)" % str(walkers))
+	for n in ZombieLook.WALKER_MODELS:
+		check(walkers.get(n, 0) >= 150 and walkers.get(n, 0) <= 250, "%s sai por igual (%d de 600)" % [n, walkers.get(n, 0)])
+	check(ZombieLook.MODELS.size() == 4, "4 modelos na tabela")
+	for n in [ZombieLook.RUNNER_MODEL] + ZombieLook.WALKER_MODELS:
+		check(ZombieLook.MODELS.has(n), "%s está na tabela" % n)
+
+func _check_materials(n: String) -> void:
+	var row: Dictionary = ZombieLook.MODELS[n]
+	var missing := 0
+	var layer := 0
+	var glow := 0
+	for node in _meshes(_models[n]):
+		var mi := node as MeshInstance3D
+		if mi.layers != ZombieLook.RENDER_LAYER:
+			layer += 1
+		for s in mi.mesh.get_surface_count():
+			var mat := mi.get_surface_override_material(s) as StandardMaterial3D
+			var part: String = row["parts"].get(mi.mesh.surface_get_material(s).resource_name, "")
+			if mat == null or part == "":
+				missing += 1
+				continue
+			check(mat.metallic == 0.0, "%s %s: sem metal" % [n, part])
+			if row["cut"].has(part):
+				var cut: bool = mat.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR and is_equal_approx(mat.alpha_scissor_threshold, row["cut"][part]) and mat.cull_mode == BaseMaterial3D.CULL_DISABLED
+				check(cut, "%s %s: corte de transparência, dos dois lados" % [n, part])
+				var source := Image.load_from_file(ProjectSettings.globalize_path(ZombieLook.MODEL_DIR + "%s/%s_cor.png" % [n, part]))
+				check(source.detect_alpha() != Image.ALPHA_NONE, "%s %s: a textura tem transparência" % [n, part])
+			else:
+				check(mat.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED, "%s %s: opaco" % [n, part])
+			if mat.emission_enabled:
+				glow += 1
+				check(row.get("eyes", "") == part and mat.emission_texture != null and is_equal_approx(mat.emission_energy_multiplier, ZombieLook.EYE_GLOW), "%s %s: só os olhos brilham" % [n, part])
+	check(missing == 0, "%s: toda superfície com material da tabela (%d sem)" % [n, missing])
+	check(layer == 0, "%s: tudo na camada %d (%d fora)" % [n, ZombieLook.RENDER_LAYER, layer])
+	check(glow == (1 if row.has("eyes") else 0), "%s: partes que brilham: %d" % [n, glow])
+
+func _check_shared_materials() -> void:
+	var a := ZombieLook.build("homem")
+	var b := ZombieLook.build("homem")
+	var ma: Material = (_meshes(a)[0] as MeshInstance3D).get_surface_override_material(0)
+	var mb: Material = (_meshes(b)[0] as MeshInstance3D).get_surface_override_material(0)
+	check(ma != null and ma == mb, "dois zumbis do mesmo modelo dividem o material")
+	var skins := {}
+	for n in ["homem", "mulher"]:
+		for node in _meshes(_models[n]):
+			var mi := node as MeshInstance3D
+			for s in mi.mesh.get_surface_count():
+				if mi.mesh.surface_get_material(s).resource_name == "Body":
+					skins[n] = mi.get_surface_override_material(s)
+	check(skins.size() == 2 and skins["homem"] != skins["mulher"], "a pele do homem e a da mulher são materiais diferentes")
+	a.free()
+	b.free()
+
+func _check_library(n: String) -> void:
+	var ap := _player(_models[n])
+	for anim in ANIM_NAMES:
+		check(ap.has_animation(ZombieLook.anim_name(anim)), "%s: tem a animação %s" % [n, anim])
+	for anim in ZombieLook.LOOPED:
+		var a := ap.get_animation(ZombieLook.anim_name(anim))
+		check(a != null and a.loop_mode == Animation.LOOP_LINEAR, "%s: %s em loop" % [n, anim])
+	var outside := 0
+	for anim in ANIM_NAMES:
+		var a := ap.get_animation(ZombieLook.anim_name(anim))
+		for t in a.get_track_count():
+			if not String(a.track_get_path(t)).begins_with(ZombieLook.SKELETON_PATH + ":"):
+				outside += 1
+	check(outside == 0, "%s: nenhuma faixa fora do esqueleto (%d)" % [n, outside])
+
+func _check_motion(n: String) -> void:
+	var model: Node3D = _models[n]
+	var sk := _skel(model)
+	var thigh := sk.find_bone("LeftUpperLeg")
+	_pose(model, "Walk", 0.3)
+	var rest := sk.get_bone_rest(thigh).basis.get_rotation_quaternion()
+	check(rest.angle_to(sk.get_bone_pose_rotation(thigh)) > 0.02, "%s: Walk mexe a coxa" % n)
+	_pose(model, "CrawlHalf", 0.2)
+	check(sk.get_bone_global_pose(thigh).basis.get_scale().x < 0.05, "%s: CrawlHalf some com a perna" % n)
+	var ap := _player(model)
+	var full := ZombieLook.anim_name("Crawl")
+	ap.play(full)
+	ap.seek(0.1, true)
+	var z0 := sk.get_bone_pose_position(sk.find_bone("Hips")).z
+	ap.seek(minf(2.1, ap.get_animation(full).length - 0.05), true)
+	check(absf(sk.get_bone_pose_position(sk.find_bone("Hips")).z - z0) < 0.01, "%s: Crawl não anda sozinho" % n)
+
+func _check_feet(n: String) -> void:
+	var model: Node3D = _models[n]
+	for anim in ["Idle", "Walk", "Run"]:
+		var lows: Array[float] = []
+		for i in 8:
+			_pose(model, anim, i / 8.0)
+			lows.append(minf(_bone(model, "LeftToes").y, _bone(model, "RightToes").y))
+		var lowest: float = lows.min()
+		var highest: float = lows.max()
+		if anim == "Run":
+			check(lows.any(func(y: float) -> bool: return y >= -0.06 and y <= 0.12) and highest < 0.5, "%s %s: pé no chão (%.2f a %.2f)" % [n, anim, lowest, highest])
+		else:
+			check(lowest >= -0.06 and highest <= 0.15, "%s %s: pé no chão (%.2f a %.2f)" % [n, anim, lowest, highest])
+
+func _check_not_twisted(n: String) -> void:
+	var model: Node3D = _models[n]
+	var sk := _skel(model)
+	var torso := (sk.global_transform * sk.get_bone_global_rest(sk.find_bone("Head"))).origin.y - (sk.global_transform * sk.get_bone_global_rest(sk.find_bone("Hips"))).origin.y
+	var bad: Array[String] = []
+	for anim in ["Idle", "Walk", "Run", "Punch"]:
+		for i in 6:
+			_pose(model, anim, i / 6.0)
+			var hips := _bone(model, "Hips")
+			if _bone(model, "Head").y - hips.y <= torso * MIN_UPRIGHT:
+				bad.append("%s %d: cabeça baixa" % [anim, i])
+			for hand in ["LeftHand", "RightHand"]:
+				if _bone(model, hand).distance_to(hips) >= 1.2:
+					bad.append("%s %d: mão longe" % [anim, i])
+			for toe in ["LeftToes", "RightToes"]:
+				if _bone(model, toe).y >= hips.y:
+					bad.append("%s %d: pé acima do quadril" % [anim, i])
+	check(bad.is_empty(), "%s: nada torto (%s)" % [n, ", ".join(bad.slice(0, 4))])
+
+## Braço e perna fazem o mesmo movimento nos 4 (pega braço mais baixo num só modelo).
+func _check_same_motion() -> void:
+	var limbs := [["LeftUpperArm", "LeftHand"], ["LeftUpperLeg", "LeftFoot"]]
+	for anim in ["Walk", "Punch"]:
+		for i in 4:
+			for limb in limbs:
+				var dirs: Array[Vector3] = []
+				for n in _models:
+					var model: Node3D = _models[n]
+					_pose(model, anim, i / 4.0)
+					dirs.append(model.global_transform.basis.inverse() * (_bone(model, limb[1]) - _bone(model, limb[0])))
+				var spread := 0.0
+				for a in dirs:
+					for b in dirs:
+						spread = maxf(spread, rad_to_deg(a.angle_to(b)))
+				check(spread <= MAX_SPREAD_DEG, "%s %d/4, %s: os 4 iguais (diferença %.0f°)" % [anim, i, limb[0], spread])
+
+func _check_front(n: String) -> void:
+	var holder := Node3D.new()
+	get_root().add_child(holder)
+	var model := ZombieLook.build(n)
+	holder.add_child(model)
+	model.rotation_degrees.y = 180.0
+	var ap := _player(model)
+	ap.play(ZombieLook.anim_name("Idle"))
+	ap.seek(0.5, true)
+	# em relação ao quadril: a animação parada joga o corpo todo uns 20 cm para o lado
+	var middle := _bone(model, "Hips").x
+	var left := _bone(model, "LeftUpperArm").x - middle
+	var right := _bone(model, "RightUpperArm").x - middle
+	check(left < 0.0 and right > 0.0, "%s: olha para a frente (braço esquerdo %.2f, direito %.2f)" % [n, left, right])
+	holder.free()
 
 func _initialize() -> void:
 	await process_frame
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 7
-	var got := {}
-	var runner_ok := true
-	for i in 200:
-		got[ZombieLook.pick_skin(false, rng)] = true
-		if ZombieLook.pick_skin(true, rng) != ZombieLook.RUNNER_SKIN:
-			runner_ok = false
-	check(runner_ok and ZombieLook.RUNNER_SKIN == "body", "corredor sempre com a pele body (olho azul)")
-	check(not got.has("body") and got.has("body2") and got.has("body3"), "quem anda sorteia body2 e body3, nunca body")
-
-	var z := ZombieLook.build("body2", "cloth3")
-	get_root().add_child(z)
+	_check_pick()
+	for n in ZombieLook.MODELS:
+		var model := ZombieLook.build(n)
+		get_root().add_child(model)
+		_models[n] = model
 	await process_frame
-	var h := _height(z)
-	check(h >= 1.75 and h <= 1.95, "altura do zumbi entre 1,75 e 1,95 m (%.2f)" % h)
-	var ap := z.find_children("*", "AnimationPlayer", true, false)[0] as AnimationPlayer
-	for n in ["Walk", "Run", "Idle", "Punch", "HitReact", "Death", "Crawl", "CrawlHalf"]:
-		check(ap.has_animation(ZombieLook.anim_name(n)), "tem a animação " + n)
-	for n in ZombieLook.LOOPED:
-		var a := ap.get_animation(ZombieLook.anim_name(n))
-		check(a != null and a.loop_mode == Animation.LOOP_LINEAR, n + " em loop")
-	var sk := z.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
-	ap.play(ZombieLook.anim_name("Walk"))
-	ap.advance(0.3)
-	check(_bone_angle(sk, "mixamorig_LeftUpLeg") > 0.02, "Walk mexe o osso da coxa")
-	ap.play(ZombieLook.anim_name("CrawlHalf"))
-	ap.advance(0.2)
-	var leg := sk.find_bone("mixamorig_LeftUpLeg")
-	check(sk.get_bone_global_pose(leg).basis.get_scale().x < 0.05, "CrawlHalf some com a perna")
-	ap.play(ZombieLook.anim_name("Crawl"))
-	var hips := sk.find_bone("mixamorig_Hips")
-	ap.advance(0.1)
-	var z0 := sk.get_bone_pose_position(hips).z
-	ap.advance(2.0)
-	check(absf(sk.get_bone_pose_position(hips).z - z0) < 0.01, "Crawl não anda para a frente sozinho (corpo no lugar)")
-
-	var a1 := ZombieLook.build("body", "cloth")
-	var a2 := ZombieLook.build("body", "cloth")
-	var b1 := ZombieLook.build("body2", "cloth2")
-	get_root().add_child(a1)
-	get_root().add_child(a2)
-	get_root().add_child(b1)
-	var ma := _skin_mat(a1)
-	check(ma != null and ma == _skin_mat(a2), "mesma combinação divide o mesmo material (cache)")
-	check(_skin_mat(b1) != ma, "pele diferente, material diferente")
-	check(_cloth_mat(b1) != _cloth_mat(a1), "roupa diferente, material diferente")
-	var bad := 0
-	for mi in a1.find_children("*", "MeshInstance3D", true, false):
-		if (mi as MeshInstance3D).layers != 2:
-			bad += 1
-	check(bad == 0, "todas as malhas na camada de render 2 (%d erradas)" % bad)
-	var other_changed := _skin_mat(a2) == ma
-	check(other_changed, "mudar o visual de um não mexe no outro")
-	z.queue_free()
-	a1.queue_free()
-	a2.queue_free()
-	b1.queue_free()
+	for n in _models:
+		var box := _body_box(_models[n])
+		check(box.size.y >= 1.83 and box.size.y <= 1.87, "%s: 1,85 m de altura (%.3f)" % [n, box.size.y])
+		check(box.position.y >= -0.03 and box.position.y <= 0.03, "%s: a sola no chão (%.3f)" % [n, box.position.y])
+		var stride := ZombieLook.stride(n)
+		check(stride >= 0.8 and stride <= 1.45, "%s: passada %.2f" % [n, stride])
+		_check_materials(n)
+		_check_library(n)
+	_check_shared_materials()
+	for n in _models:
+		_check_motion(n)
+		_check_feet(n)
+		_check_not_twisted(n)
+	_check_same_motion()
+	for n in _models:
+		_check_front(n)
+	for n in _models:
+		_models[n].free()
 	await process_frame
 	finish()
-
-func _skin_mat(n: Node3D) -> Material:
-	return (n.find_child(ZombieLook.SKIN_MESH, true, false) as MeshInstance3D).get_surface_override_material(0)
-
-func _cloth_mat(n: Node3D) -> Material:
-	return (n.find_child(ZombieLook.CLOTH_MESHES[0], true, false) as MeshInstance3D).get_surface_override_material(0)

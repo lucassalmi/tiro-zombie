@@ -62,6 +62,7 @@ func _ready() -> void:
 	arena.name = "Arena"
 	world.add_child(arena)
 	arena.build()
+	ZombieLook.prewarm()
 
 	fx = Fx.new()
 	fx.name = "Fx"

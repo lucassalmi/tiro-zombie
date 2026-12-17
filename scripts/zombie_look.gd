@@ -1,100 +1,164 @@
 class_name ZombieLook
 extends RefCounted
-## Visual do zumbi: modelo do kit "Zombies kit" (CGTrader), pele + roupa sorteadas e animações do Mixamo
-## com os nomes do jogo (Walk, Run, Idle, Punch, HitReact, Death, Crawl, CrawlHalf).
-## Materiais e animações são criados uma vez só e compartilhados por todos os zumbis.
+## Visual dos zumbis: 4 modelos do Sketchfab (o magro de olho vermelho é quem corre) com o esqueleto do
+## Mixamo e as animações com os nomes do jogo (Walk, Run, Idle, Punch, HitReact, Death, Crawl, CrawlHalf).
+## Materiais, animações e medidas são feitos uma vez só e divididos por todos os zumbis.
 
-const MODEL := "res://assets/models/zombie2/zombie.fbx"
-const ANIM_DIR := "res://assets/models/zombie2/anims/"
-const TEX_DIR := "res://assets/models/zombie2/tex/"
-const SKINS := ["body", "body2", "body3"]
-const RUNNER_SKIN := "body" # olho azul: quem corre
-const CLOTHES := ["cloth", "cloth2", "cloth3"]
+const MODEL_DIR := "res://assets/models/zombies/"
+const ANIM_DIR := MODEL_DIR + "anims/"
+## Uma linha por modelo: material do arquivo -> parte (nome das texturas), partes recortadas pela
+## transparência (e o corte de cada uma) e, no magro, a parte cujos olhos brilham.
+const MODELS := {
+	"magro": {"parts": {"object_0": "pele", "object_1": "cabelo"}, "cut": {"cabelo": 0.17}, "eyes": "pele"},
+	"homem": {"parts": {"Body": "pele", "Top": "camisa", "Bottom": "calca", "Hair": "cabelo"}, "cut": {"cabelo": 0.5}},
+	"mulher": {"parts": {"Body": "pele", "Top": "camisa", "Bottom": "calca", "Hair": "cabelo"}, "cut": {"cabelo": 0.5}},
+	"hazmat": {"parts": {"HazMatSuit": "roupa", "ZombieHead": "cabeca"}, "cut": {"roupa": 0.18}},
+}
+const RUNNER_MODEL := "magro" # quem corre
+const WALKER_MODELS := ["homem", "mulher", "hazmat"]
 const TARGET_HEIGHT := 1.85
 const LIB := "z"
 const ANIMS := {"Walk": "walk", "Run": "run", "Idle": "idle", "Punch": "punch", "HitReact": "hit", "Death": "death", "Crawl": "crawl"}
 const LOOPED := ["Walk", "Run", "Idle", "Crawl", "CrawlHalf"]
-const SKIN_MESH := "Group36936" # corpo inteiro; as outras duas malhas são a roupa
-const CLOTH_MESHES := ["default", "Object001"]
 const MIXAMO_ANIM := "mixamo_com" # nome que o Mixamo dá à animação dentro de cada arquivo
-const SKELETON_PATH := "Zombie_v1/Skeleton3D"
-const HIPS := "mixamorig_Hips"
-const LEG_BONES := ["mixamorig_LeftUpLeg", "mixamorig_RightUpLeg"]
+const SKELETON_PATH := "%GeneralSkeleton"
+const HIPS := "Hips"
+const HEAD := "Head"
+const LEG_BONES := ["LeftUpperLeg", "RightUpperLeg"]
 const HIDDEN_LEG_SCALE := 0.01 # escala das coxas em CrawlHalf (some com as pernas)
-const ROUGHNESS := 0.8
+const FLAT_ROUGHNESS := 0.6 # parte sem textura de aspereza (o cabelo do magro)
+const EYE_GLOW := 4.0 # força do brilho dos olhos do magro
+## Altura do quadril / altura do corpo no zumbi para o qual RUN_ANIM_SPEED e WALK_ANIM_SPEED foram acertados.
+const REF_HIPS_RATIO := 0.453
 const RENDER_LAYER := 2 # a lanterna só ilumina esta camada
 
-static var _scene: PackedScene
-static var _scale := 0.0
-static var _skin_mats := {}
-static var _cloth_mats := {}
+static var _scenes := {}
+static var _sizes := {} # modelo -> {"scale", "stride"}
+static var _materials := {}
 static var _library: AnimationLibrary
 
-## Corredor sempre usa RUNNER_SKIN; quem anda sorteia entre as outras peles.
-static func pick_skin(runner: bool, rng: RandomNumberGenerator) -> String:
+## Quem corre é sempre o magro; quem anda sorteia um dos outros.
+static func pick_model(runner: bool, rng: RandomNumberGenerator) -> String:
 	if runner:
-		return RUNNER_SKIN
-	var others: Array = SKINS.filter(func(s): return s != RUNNER_SKIN)
-	return others[rng.randi() % others.size()]
+		return RUNNER_MODEL
+	return WALKER_MODELS[rng.randi() % WALKER_MODELS.size()]
 
 static func anim_name(n: String) -> String:
 	return LIB + "/" + n
 
-## Modelo pronto: altura certa, pele e roupa, camada de render 2 e um AnimationPlayer com a biblioteca do jogo.
-static func build(skin: String, cloth: String) -> Node3D:
-	if _scene == null:
-		_scene = load(MODEL)
-	var root := _scene.instantiate() as Node3D
-	if _scale <= 0.0:
-		_scale = TARGET_HEIGHT / _model_height(root)
-	root.scale = Vector3.ONE * _scale
-	for mi in root.find_children("*", "MeshInstance3D", true, false):
-		var m := mi as MeshInstance3D
-		m.layers = RENDER_LAYER
-		m.set_surface_override_material(0, _skin_material(skin) if m.name == SKIN_MESH else _cloth_material(cloth))
-	var ap := root.find_children("*", "AnimationPlayer", true, false)[0] as AnimationPlayer
+## Modelo pronto: altura certa, material de cada parte, camada de render 2 e um AnimationPlayer com a biblioteca do jogo.
+static func build(model_name: String) -> Node3D:
+	var root := _scene(model_name).instantiate() as Node3D
+	root.scale = Vector3.ONE * _size(model_name, root)["scale"]
+	var parts: Dictionary = MODELS[model_name]["parts"]
+	for node in root.find_children("*", "MeshInstance3D", true, false):
+		var mi := node as MeshInstance3D
+		mi.layers = RENDER_LAYER
+		for s in mi.mesh.get_surface_count():
+			var source := mi.mesh.surface_get_material(s)
+			var part: String = parts.get(source.resource_name if source != null else "", "")
+			if part == "":
+				push_error("ZombieLook: material fora da tabela em %s, superfície %d" % [model_name, s])
+				continue
+			mi.set_surface_override_material(s, _material(model_name, part))
+	var players := root.find_children("*", "AnimationPlayer", true, false)
+	var ap: AnimationPlayer
+	if players.is_empty():
+		ap = AnimationPlayer.new()
+		root.add_child(ap)
+	else:
+		ap = players[0]
 	if ap.has_animation_library(LIB):
 		ap.remove_animation_library(LIB)
 	ap.add_animation_library(LIB, _get_library())
 	return root
 
-## Altura do modelo em pé, pelo AABB das malhas (no espaço do modelo).
-static func _model_height(root: Node3D) -> float:
+## Monta cada modelo uma vez e joga fora: carrega texturas e animações e mede antes do primeiro zumbi,
+## para o jogo não engasgar (até 0,2 s) quando cada um aparecer.
+static func prewarm() -> void:
+	for model_name in MODELS:
+		build(model_name).free()
+
+## Quanto o passo do modelo é maior ou menor que o do zumbi de referência: a perna manda na velocidade dos pés.
+static func stride(model_name: String) -> float:
+	if not _sizes.has(model_name):
+		var root := _scene(model_name).instantiate() as Node3D
+		_size(model_name, root)
+		root.free()
+	return _sizes[model_name]["stride"]
+
+static func _scene(model_name: String) -> PackedScene:
+	if not _scenes.has(model_name):
+		_scenes[model_name] = load(MODEL_DIR + "%s/%s.fbx" % [model_name, model_name])
+	return _scenes[model_name]
+
+## Escala que deixa o modelo com TARGET_HEIGHT e a passada dele, medidas uma vez num modelo recém-criado.
+## A altura sai do corpo preso aos ossos (como a placa de vídeo desenha), em repouso: a caixa da malha
+## não serve, porque é a de antes dos ossos (deitada e minúscula).
+static func _size(model_name: String, root: Node3D) -> Dictionary:
+	if _sizes.has(model_name):
+		return _sizes[model_name]
+	var skel := root.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
+	var to_root := Transform3D.IDENTITY
+	var n: Node = skel
+	while n != null and n != root:
+		if n is Node3D:
+			to_root = (n as Node3D).transform * to_root
+		n = n.get_parent()
 	var lo := 9999.0
 	var hi := -9999.0
-	for mi in root.find_children("*", "MeshInstance3D", true, false):
-		var m := mi as MeshInstance3D
-		var xf := Transform3D.IDENTITY
-		var n: Node = m
-		while n != null and n != root:
-			if n is Node3D:
-				xf = (n as Node3D).transform * xf
-			n = n.get_parent()
-		var b := xf * m.get_aabb()
-		lo = minf(lo, b.position.y)
-		hi = maxf(hi, b.end.y)
-	return hi - lo
+	for node in root.find_children("*", "MeshInstance3D", true, false):
+		var mi := node as MeshInstance3D
+		var binds: Array[Transform3D] = []
+		for j in mi.skin.get_bind_count():
+			var bone_name := mi.skin.get_bind_name(j)
+			var bone := skel.find_bone(bone_name) if bone_name != &"" else mi.skin.get_bind_bone(j)
+			binds.append(to_root * skel.get_bone_global_rest(bone) * mi.skin.get_bind_pose(j))
+		for s in mi.mesh.get_surface_count():
+			var arrays := mi.mesh.surface_get_arrays(s)
+			var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
+			var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
+			var per := bones.size() / verts.size()
+			for i in verts.size():
+				var y := 0.0
+				for k in per:
+					var w := weights[i * per + k]
+					if w > 0.0:
+						y += (binds[bones[i * per + k]] * verts[i]).y * w
+				lo = minf(lo, y)
+				hi = maxf(hi, y)
+	var scale := TARGET_HEIGHT / (hi - lo)
+	var hips := (to_root * skel.get_bone_global_rest(skel.find_bone(HIPS))).origin.y
+	_sizes[model_name] = {"scale": scale, "stride": hips * scale / (REF_HIPS_RATIO * TARGET_HEIGHT)}
+	return _sizes[model_name]
 
-static func _skin_material(skin: String) -> StandardMaterial3D:
-	if not _skin_mats.has(skin):
-		var mat := _material(skin, true)
-		_skin_mats[skin] = mat
-	return _skin_mats[skin]
-
-static func _cloth_material(cloth: String) -> StandardMaterial3D:
-	if not _cloth_mats.has(cloth):
-		_cloth_mats[cloth] = _material(cloth, false)
-	return _cloth_mats[cloth]
-
-static func _material(folder: String, emissive: bool) -> StandardMaterial3D:
+static func _material(model_name: String, part: String) -> StandardMaterial3D:
+	var key := model_name + "/" + part
+	if _materials.has(key):
+		return _materials[key]
+	var row: Dictionary = MODELS[model_name]
+	var base := MODEL_DIR + key
 	var mat := StandardMaterial3D.new()
-	mat.albedo_texture = load(TEX_DIR + folder + "/AlbedoTransparency.png")
-	mat.normal_enabled = true
-	mat.normal_texture = load(TEX_DIR + folder + "/Normal.png")
-	mat.roughness = ROUGHNESS
-	if emissive:
+	mat.albedo_texture = load(base + "_cor.png")
+	if ResourceLoader.exists(base + "_normal.png"):
+		mat.normal_enabled = true
+		mat.normal_texture = load(base + "_normal.png")
+	if ResourceLoader.exists(base + "_aspereza.png"):
+		mat.roughness_texture = load(base + "_aspereza.png")
+		mat.roughness = 1.0
+	else:
+		mat.roughness = FLAT_ROUGHNESS
+	mat.metallic = 0.0
+	if row["cut"].has(part):
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+		mat.alpha_scissor_threshold = row["cut"][part]
+		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	if row.get("eyes", "") == part:
 		mat.emission_enabled = true
-		mat.emission_texture = load(TEX_DIR + folder + "/Emission.png")
+		mat.emission_texture = load(base + "_brilho.png")
+		mat.emission_energy_multiplier = EYE_GLOW
+	_materials[key] = mat
 	return mat
 
 static func _get_library() -> AnimationLibrary:
@@ -106,6 +170,7 @@ static func _get_library() -> AnimationLibrary:
 		var src := sc.find_children("*", "AnimationPlayer", true, false)[0] as AnimationPlayer
 		var a := src.get_animation(MIXAMO_ANIM).duplicate() as Animation
 		sc.free()
+		_drop_other_tracks(a)
 		if game_name == "Crawl":
 			_lock_hips(a)
 		a.loop_mode = Animation.LOOP_LINEAR if game_name in LOOPED else Animation.LOOP_NONE
@@ -120,6 +185,12 @@ static func _get_library() -> AnimationLibrary:
 	half.loop_mode = Animation.LOOP_LINEAR
 	_library.add_animation("CrawlHalf", half)
 	return _library
+
+## O arquivo do Mixamo traz uma faixa do nó do esqueleto antigo, que os modelos não têm.
+static func _drop_other_tracks(a: Animation) -> void:
+	for t in range(a.get_track_count() - 1, -1, -1):
+		if not String(a.track_get_path(t)).begins_with(SKELETON_PATH + ":"):
+			a.remove_track(t)
 
 ## O Mixamo deixa o corpo andar para a frente no Crawl; o jogo move o corpo por código, então trava a posição do quadril.
 static func _lock_hips(a: Animation) -> void:

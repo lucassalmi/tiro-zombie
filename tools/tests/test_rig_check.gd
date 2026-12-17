@@ -10,7 +10,7 @@ func _initialize() -> void:
 	check(r["bones"].is_empty(), "modelo completo tem todos os ossos (faltando: %s)" % [r["bones"]])
 	check(r["anims"].is_empty(), "modelo completo tem todas as animações (faltando: %s)" % [r["anims"]])
 
-	# o zumbi novo (zombie2) não usa o RigRequirements: o ZombieLook é conferido em test_zombie_look.gd
+	# os zumbis não usam o RigRequirements: o ZombieLook é conferido em test_zombie_look.gd
 	var only_hips := _fake_model(["Hips"], [])
 	r = RigRequirements.missing(only_hips, "soldier")
 	check("Chest" in r["bones"], "modelo só com Hips: falta Chest")
