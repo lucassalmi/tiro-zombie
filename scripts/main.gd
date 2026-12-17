@@ -120,10 +120,16 @@ func _ready() -> void:
 
 	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
 	var first := parse_phase_arg(args)
-	if dev_run and first >= 2: # testar uma fase começa pela loja de antes dela
-		start_at_shop(first)
+	var retry := Checkpoint.pending
+	Checkpoint.pending = 0
+	if retry > 0: # voltando depois de uma morte
+		_resume(retry)
 	else:
-		start_phase(first)
+		Checkpoint.forget()
+		if dev_run and first >= 2: # testar uma fase começa pela loja de antes dela
+			start_at_shop(first)
+		else:
+			start_phase(first)
 	if should_play_intro():
 		start_intro()
 
@@ -225,6 +231,7 @@ func _tick_shop_wait(delta: float) -> void:
 func open_shop() -> void:
 	_shop_wait = -1.0
 	shop_open = true
+	Checkpoint.save(campaign.phase, self) # é para cá que se volta se morrer na fase seguinte a esta
 	player.refill_ammo() # o que se gastou na espera volta
 	get_tree().paused = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -284,6 +291,14 @@ func start_at_shop(n: int) -> void:
 	shop_reward = 0
 	_shop_wait = Shop.MIN_WAIT # abre no primeiro quadro, pelo caminho de sempre
 
+## Depois de uma morte: a loja antes da fase n, com o que se tinha lá; a fase 1 não tem loja antes.
+func _resume(n: int) -> void:
+	if n < 2:
+		start_phase(1)
+		return
+	start_at_shop(n)
+	Checkpoint.restore(n, self)
+
 # ---------------- loop ----------------
 
 func infected_count() -> int:
@@ -300,6 +315,8 @@ func _process(delta: float) -> void:
 		get_tree().paused = not get_tree().paused
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if get_tree().paused else Input.MOUSE_MODE_HIDDEN
 	if (player.dead or won) and Input.is_action_just_pressed("restart"):
+		if player.dead: # volta uma fase (depois da vitória é partida nova)
+			Checkpoint.pending = Checkpoint.retry_phase(campaign.phase)
 		get_tree().paused = false
 		get_tree().reload_current_scene()
 		return

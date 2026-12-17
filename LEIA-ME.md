@@ -1,7 +1,7 @@
 # Tiro Zombie (protótipo)
 
 Shooter top-down 3D de horda de zumbis, feito no **Godot 4.7**.
-Campanha de 7 fases: cada fase tem um total de infectados, e **cada um que você mata chama mais 2** até o total da fase sair. Morreu, volta para a fase 1.
+Campanha de 7 fases: cada fase tem um total de infectados, e **cada um que você mata chama mais 2** até o total da fase sair. Morreu, volta **uma fase** (morreu na 6, joga a 5 inteira, começando pela loja dela, com o dinheiro e as armas que tinha lá; na fase 1, repete a 1).
 
 ## Como jogar
 - Precisa do **Godot 4.7** instalado (use a mesma versão em todos os PCs pra não bagunçar os arquivos do projeto):
@@ -30,6 +30,7 @@ Campanha de 7 fases: cada fase tem um total de infectados, e **cada um que você
 - `scripts/main.gd` → câmera, horda (fases e +2 por morte), granadas
 - `scripts/phases.gd` → tabela das 7 fases (total, força e quantos vivos)
 - `scripts/campaign.gd` → andamento da campanha (fase atual, +2 até o total, pausa entre fases, vitória)
+- `scripts/checkpoint.gd` → o que você tinha ao chegar em cada loja, para voltar uma fase quando morre
 - `scripts/shop.gd` → regras da loja entre as fases (dinheiro, o que está à venda, comprar, equipar, melhorar a pistola)
 - `scripts/shop/` → tela da loja: `shop_view.gd` (a tela), `shop_card.gd` (cartão de arma), `shop_widgets.gd` (caixas, botões, barras e fita)
 - `scripts/intro.gd` → abertura da história do fungo (câmera sobre a arena, texto e faixas de cinema; qualquer tecla pula; só na primeira partida)

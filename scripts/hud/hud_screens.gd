@@ -24,6 +24,13 @@ static func death_subtitle(phase: int, remaining: int) -> String:
 		return "FASE %d · FALTAVA 1 INFECTADO" % phase
 	return "FASE %d · FALTAVAM %d INFECTADOS" % [phase, remaining]
 
+## Para onde o Enter leva: uma fase antes (regra no checkpoint.gd).
+static func death_footer(phase: int) -> String:
+	var back := Checkpoint.retry_phase(phase)
+	if back == phase:
+		return "ENTER PARA RECOMEÇAR A FASE %d" % phase
+	return "ENTER PARA VOLTAR À FASE %d" % back
+
 static func phase_death_lines(kills: int, time: float, best: int) -> Array[String]:
 	return ["MORTES  %d" % kills, "TEMPO  %s" % time_text(time), "RECORDE  %s" % HudLogic.record_label(best)]
 
@@ -88,7 +95,7 @@ static func _draw_death(hud: Hud, vs: Vector2, s: float) -> void:
 	_draw_end_title(hud, vs, s, "VOCÊ MORREU", HudStyle.RED)
 	HudStyle.text(hud, HudStyle.stencil(), Vector2(0, vs.y * 0.4 + 40.0 * s), death_subtitle(camp.phase, camp.remaining()), roundi(22.0 * s), HudStyle.YELLOW, HORIZONTAL_ALIGNMENT_CENTER, vs.x)
 	var lines := phase_death_lines(main.kills, camp.time, main.record_now())
-	_draw_end_lines(hud, vs, s, vs.y * 0.4 + 96.0 * s, lines, "ENTER PARA RECOMEÇAR")
+	_draw_end_lines(hud, vs, s, vs.y * 0.4 + 96.0 * s, lines, death_footer(camp.phase))
 
 ## Vitória provisória, até existir o resgate de helicóptero.
 static func _draw_victory(hud: Hud, vs: Vector2, s: float) -> void:
