@@ -8,6 +8,7 @@ Campanha de 7 fases: cada fase tem um total de infectados, e **cada um que você
   `winget install --id GodotEngine.GodotEngine --exact --version 4.7.2`
 - Clique duas vezes em `Jogar.bat` (ou abra o projeto no Godot com `Abrir no Godot.bat` e aperte F5).
 - Para testar uma fase direto: clique duas vezes em `Jogar fase.bat` e digite o número (não conta para o recorde).
+- No `Jogar fase.bat`, a tecla T troca a arma principal (só para testar).
 - Os `.bat` acham o Godot sozinhos (`tools/achar-godot.bat`): procuram a instalação do winget, a pasta Downloads e o PATH.
   Se o seu Godot estiver em outro lugar, crie a variável de ambiente `GODOT_EXE` com o caminho do `.exe`.
 
@@ -15,11 +16,11 @@ Campanha de 7 fases: cada fase tem um total de infectados, e **cada um que você
 |---|---|
 | WASD | mover |
 | Mouse | mirar |
-| Botão esquerdo | atirar (M4 automática, pistola semi) |
+| Botão esquerdo | atirar (fuzis automáticos; pistola e escopetas, um tiro por clique) |
 | Shift | correr — arma vai pra cima e **não atira** |
 | C / Ctrl / Espaço (correndo) | deslizar |
 | R | recarregar |
-| 1 / 2 / Q / roda do mouse | pistola / M4 |
+| 1 / 2 / Q / roda do mouse | pistola / arma principal |
 | G ou botão direito | granada (cai onde está a mira) |
 | Esc | pausa — Enter recomeça depois de morrer |
 
@@ -31,6 +32,8 @@ Campanha de 7 fases: cada fase tem um total de infectados, e **cada um que você
 - `scripts/intro.gd` → abertura da história do fungo (câmera sobre a arena, texto e faixas de cinema; qualquer tecla pula; só na primeira partida)
 - `scripts/arena/` → a arena, um arquivo por assunto: `arena_layout.gd` (tabela com a posição de tudo), `arena.gd` (monta muros, obstáculos e decoração), `arena_ground.gd` (chão de asfalto e chão de fora), `arena_lighting.gd` (luzes, postes, névoa e partículas), `arena_navigation.gd` (por onde os zumbis contornam os obstáculos), `arena_vegetation.gd` (mato e árvores)
 - `scripts/player.gd` → jogador, armas, stamina, deslizar
+- `scripts/weapons.gd` → tabela das 7 armas (força, munição, modelo e onde as mãos seguram)
+- `scripts/reloader.gd` → os passos da recarga de cada tipo de arma
 - `scripts/soldier_rig.gd` → soldado do Mixamo: animações + arma nas mãos (IK) + poses (perfil de ossos no topo do arquivo)
 - `scripts/pose_overlay.gd` → pose de deslizar feita por código
 - `scripts/zombie.gd` → zumbi (nasce do chão, persegue, ataca, morre; morto por granada vira metade e rasteja)

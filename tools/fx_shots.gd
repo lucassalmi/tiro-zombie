@@ -1,5 +1,5 @@
 extends SceneTree
-# Tira prints do traço de fogo (rifle e pistola) e da lanterna, em câmera lenta.
+# Tira prints do traço de fogo (M4, pistola e escopeta) e da lanterna, em câmera lenta.
 # Uso: godot --path . -s res://tools/fx_shots.gd -- <pasta_saida>   (precisa de janela)
 
 var main: Node
@@ -8,7 +8,7 @@ var _step := 0
 var _wait := 0.0
 var _tracer: Tracer = null
 var _stage := 0
-var _weapon_list := ["rifle", "pistol"]
+var _weapon_list := ["rifle", "pistol", "shotgun"]
 var _wi := 0
 
 func _initialize() -> void:
@@ -42,8 +42,12 @@ func _process(delta: float) -> bool:
 			_step = 1
 		1: # dispara
 			var p: Player = main.player
-			p._switch(_weapon_list[_wi])
-			p.ammo[p.weapon] = 30
+			var w: String = _weapon_list[_wi]
+			if Weapons.is_primary(w):
+				p.give_primary(w)
+			else:
+				p._switch(w)
+			p.ammo[p.weapon] = Weapons.TABLE[p.weapon]["mag"]
 			p._fire_cd = 0.0
 			p._shoot()
 			Engine.time_scale = 0.08

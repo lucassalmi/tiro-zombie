@@ -110,6 +110,10 @@ func _initialize() -> void:
 	player.health = 100.0
 	player._switch("pistol")
 	await _shot("troca_arma", 6)
+	player.give_primary("shotgun")
+	player.ammo["shotgun"] = 2
+	player._start_reload()
+	await _shot("troca_escopeta_recarga", 40)
 
 	# ---- telas ----
 	player.health = 100.0
