@@ -35,6 +35,8 @@ const SHOULDER_POCKET := Vector3(-0.05, 0.04, -0.07)
 const SHOULDERLESS := Vector3(0.09, -0.06, -0.3)
 ## Granada: o tamanho dela e onde fica na mão esquerda (Y = dedos, Z = palma).
 const THROW_BLEND := 8.0 # a mão leva ~0,11 s da arma até a granada (e de volta)
+const THROW_SIDE := Vector3(-0.45, -0.10, -0.20) # por onde a mão contorna o ombro (a partir da junta)
+const THROW_REACH := 0.47 # o braço tem 0,50 m: esticado até o fim, o cotovelo estala
 const GRENADE_SIZE := 0.11
 const GRENADE_IN_PALM := Vector3(0.0, 0.075, 0.045)
 ## Coice: metros que a arma recua por unidade de `recoil` (no ombro ele absorve quase tudo).
@@ -256,6 +258,7 @@ func _ready() -> void:
 	skel.add_child(hand_grip)
 	hand_grip.targets = [r_target, l_target]
 	hand_grip.gun = gun_pivot
+	hand_grip.prefix = _bone("hand_r").trim_suffix("RightHand")
 
 	var arm := skel.find_bone(_bone("upper_arm_r"))
 	_read_shoulder(arm)
@@ -451,10 +454,18 @@ func update_rig(delta: float) -> void:
 	hand_grip.turns[1] = 1.0 - _throw_w # fora da arma a mão segue o antebraço
 	grenade.visible = throwing and throw_progress < 0.44 and _throw_w > 0.5
 
-## A mão esquerda vai para a arma, para a granada ou está no caminho.
+## A mão esquerda vai para a arma, para a granada ou está no caminho. O caminho contorna o ombro por
+## fora: em linha reta ela passaria dentro dele e o cotovelo viraria num estalo.
 func _aim_left_hand() -> void:
 	var on_gun: Vector3 = (gun_pivot.transform * l_target.transform).origin
-	_left_reach.position = on_gun.lerp(grenade_hand.position, smoothstep(0.0, 1.0, _throw_w))
+	if _throw_w <= 0.0:
+		_left_reach.position = on_gun
+		return
+	var s := smoothstep(0.0, 1.0, _throw_w)
+	var shoulder := _bone_at("upper_arm_l").origin
+	var side := shoulder + THROW_SIDE
+	var on_path: Vector3 = on_gun.lerp(side, s).lerp(side.lerp(grenade_hand.position, s), s)
+	_left_reach.position = shoulder + (on_path - shoulder).limit_length(THROW_REACH)
 
 ## O ombro deste quadro (já com a postura e o deslizar): a arma encostada nele vai junto. Sem isto
 ## ela fica um quadro atrás e a mão escapa enquanto o corpo desce.

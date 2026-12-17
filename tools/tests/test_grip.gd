@@ -1,8 +1,8 @@
 extends "res://tools/tests/test_base.gd"
 ## Pegada de verdade nas 7 armas, em todos os estados e nas trocas entre eles: a mão chega na arma,
-## Rodar com: --fixed-fps 60 (sem isso o resultado muda de uma rodada para outra).
 ## vira a palma para ela e fecha os dedos; punho e cotovelo dobram como os de uma pessoa; o indicador
 ## vai no gatilho e a coronha no ombro; e a arma não atravessa o corpo (a pele, não só os ossos).
+## Rodar com: --fixed-fps 60 (sem isso o resultado muda de uma rodada para outra).
 
 const Body := preload("res://tools/tests/body_mesh.gd")
 
@@ -38,6 +38,7 @@ const SUPPORT_BEND := 15.0 # graus: o braço de apoio não fica travado reto
 const PISTOL_BEND := 70.0 # graus: na pistola o braço vai estendido
 const MAX_JUMP := 45.0 # graus que um osso do braço pode girar de um quadro para o outro
 const HAND_STEP := 0.22 # o quanto a mão anda num quadro (13 m/s, um braço rápido)
+const SHOULDER_NEAR := 0.16 # a mão contorna o ombro, não passa por dentro
 const ARM_BONES := ["RightArm", "RightForeArm", "LeftArm", "LeftForeArm"]
 const FIRE_WALKS := [Vector2(0, 1), Vector2(-1, 0), Vector2(1, 0)] # para a frente e de lado
 const PHASES := [0.0, 0.25, 0.5, 0.75] # momentos da respiração: com o braço quase reto, 1 cm muda o cotovelo
@@ -238,6 +239,7 @@ func _check_walking_fire(k: String) -> void:
 ## Trocando de estado, as mãos não soltam a arma e a arma não passa pela cabeça.
 func _check_transitions(k: String) -> void:
 	for pair in TRANSITIONS:
+		rig.throw_progress = 1.0 if pair[0] == "throw" else 0.0 # o arremesso termina assim no jogo
 		await _settle(pair[0])
 		rig.state = pair[1]
 		rig.move_speed = 7.0 if pair[1] == "sprint" else 0.0
@@ -247,8 +249,17 @@ func _check_transitions(k: String) -> void:
 		var head := INF
 		var jump_left := 0.0
 		var last_left: Vector3 = (pose["LeftHand"] as Transform3D).origin
+		var jump_elbow := 0.0
+		var near_shoulder := INF
+		var last_elbow: Vector3 = (pose["LeftForeArm"] as Transform3D).origin
 		for frame in 30:
+			if pair[1] == "throw":
+				rig.throw_progress = (frame + 1) / 30.0 # o arremesso dura meio segundo
 			await _step()
+			var elbow: Vector3 = (pose["LeftForeArm"] as Transform3D).origin
+			jump_elbow = maxf(jump_elbow, elbow.distance_to(last_elbow))
+			last_elbow = elbow
+			near_shoulder = minf(near_shoulder, (pose["LeftHand"] as Transform3D).origin.distance_to((pose["LeftArm"] as Transform3D).origin))
 			var left_now: Vector3 = (pose["LeftHand"] as Transform3D).origin
 			jump_left = maxf(jump_left, left_now.distance_to(last_left))
 			last_left = left_now
@@ -263,6 +274,10 @@ func _check_transitions(k: String) -> void:
 		if both:
 			_le(miss_left, 0.03, 0.01, "%s: mão esquerda não solta a arma (m)" % who)
 		_ge(head, HEAD_CHEEK, 0.01, "%s: arma não passa pela cabeça (m do centro)" % who)
+		if not both:
+			_le(jump_elbow, HAND_STEP, 0.03, "%s: cotovelo esquerdo não estala (m num quadro)" % who)
+			_ge(near_shoulder, SHOULDER_NEAR, 0.02, "%s: mão não passa por dentro do ombro (m)" % who)
+	rig.throw_progress = 0.0
 
 func _distance(p: Vector3, tris: PackedVector3Array) -> float:
 	var best := INF
