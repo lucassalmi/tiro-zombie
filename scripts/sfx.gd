@@ -11,6 +11,7 @@ const POOL_3D_SIZE := 16
 ## Quantos sons do mesmo nome podem tocar juntos em 3D (o resto não toca, para a horda não virar barulheira).
 const MAX_VOICES := {"groan": 4, "zombie_hurt": 3}
 const DEFAULT_MAX_VOICES := 6
+const CEILING_DB := -1.0 # teto do volume geral: muitos sons juntos nunca estouram no fone
 
 var _streams := {}  ## nome -> Array[AudioStream]
 var _last := {}  ## nome -> última variação tocada (para não repetir em sequência)
@@ -35,7 +36,18 @@ func _ready() -> void:
 		p3.process_mode = Node.PROCESS_MODE_PAUSABLE # pausa junto com o jogo (o resto do Sfx não pausa)
 		add_child(p3)
 		_pool3d.append(p3)
+	ensure_limiter()
 	_load_sounds()
+
+## Põe um limitador no volume geral, uma vez só (a cena recarrega a cada morte).
+static func ensure_limiter() -> void:
+	var bus := AudioServer.get_bus_index("Master")
+	for i in AudioServer.get_bus_effect_count(bus):
+		if AudioServer.get_bus_effect(bus, i) is AudioEffectHardLimiter:
+			return
+	var limiter := AudioEffectHardLimiter.new()
+	limiter.ceiling_db = CEILING_DB
+	AudioServer.add_bus_effect(bus, limiter)
 
 func _load_sounds() -> void:
 	for f in ResourceLoader.list_directory(DIR):

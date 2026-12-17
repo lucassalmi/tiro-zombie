@@ -4,6 +4,8 @@ extends "res://tools/tests/test_base.gd"
 const NAMES := [
 	"pistol", "rifle", "reload", "click", "explosion", "hit", "hurt", "pickup", "whoosh",
 	"groan", "zombie_rise", "zombie_attack", "zombie_hurt", "zombie_death",
+	"ak", "shotgun", "shotgun_combat", "bullpup", "bullpup_big", "mag_out", "mag_in", "bolt",
+	"pistol_mag_out", "pistol_mag_in", "pistol_bolt", "pump", "shell",
 ]
 
 func _initialize() -> void:
@@ -12,6 +14,19 @@ func _initialize() -> void:
 	get_root().add_child(sfx)
 	var events: Array = []
 	sfx.played.connect(func(n: String, positional: bool) -> void: events.append([n, positional]))
+
+	# 0. limitador no volume geral: um só, mesmo com a cena recarregando
+	var again := Sfx.new()
+	get_root().add_child(again)
+	var bus := AudioServer.get_bus_index("Master")
+	var limiters := []
+	for i in AudioServer.get_bus_effect_count(bus):
+		if AudioServer.get_bus_effect(bus, i) is AudioEffectHardLimiter:
+			limiters.append(AudioServer.get_bus_effect(bus, i))
+	check(limiters.size() == 1, "um limitador no volume geral (tem %d)" % limiters.size())
+	if limiters.size() == 1:
+		check(is_equal_approx(limiters[0].ceiling_db, -1.0), "teto de -1 dB")
+	again.queue_free()
 
 	# 1. todos os nomes existem
 	for n in NAMES:

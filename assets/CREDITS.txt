@@ -12,7 +12,7 @@ Baixados via poly.pizza:
 Animacoes extras feitas por codigo (scripts/soldier_rig.gd e scripts/pose_overlay.gd):
 arma pra cima ao correr, deslizar, segurar arma com as duas maos (IK), recarregar e arremessar granada.
 
-Sons - todos CC0 (dominio publico). Recortados, em mono e normalizados (ffmpeg) para o jogo.
+Sons (a licença de cada pacote está na linha dele). Recortados, em mono e normalizados (ffmpeg) para o jogo.
 Packs de origem:
 - Free Firearm Sound Library - autor: Ben Jaszczak, Brian Nelson, Kevin Heras, Matthew Nanney - https://opengameart.org/content/the-free-firearm-sound-library - CC0
 - Kenney Impact Sounds - autor: Kenney (kenney.nl) - https://kenney.nl/assets/impact-sounds - CC0
@@ -26,7 +26,33 @@ Packs de origem:
 - Gun reload sounds - autor: SpringySpringo - https://opengameart.org/content/gun-reload-sounds - CC0
 - Handgun Reload Sound Effect - autor: zer0_sol - https://opengameart.org/content/handgun-reload-sound-effect - CC0
 - Hurt Sound Effects - autor: EZduzziteh - https://opengameart.org/content/hurt-sound-effects - CC0
+- Various Shotgun Pumps - autor: jeseid77 - https://freesound.org/s/86246/ - Sampling+ 1.0 (exige crédito)
+- Auto Assault Rifle/Gun Burst (Outdoor/Close) [Mixed] - autor: EvanBoyerman - https://freesound.org/s/393671/ - CC BY-NC 3.0
+- Shotgun Shell Insert.wav - autor: CombatSFX4You - https://freesound.org/s/563650/ - CC BY-NC 3.0
 Arquivos (nome no jogo : origem):
+- ak_1.ogg : Free Firearm Sound Library: AK-47/C_28P.wav (tiro em 0,61 s)
+- ak_2.ogg : Free Firearm Sound Library: AK-47/C_28P.wav (tiro em 3,26 s)
+- ak_3.ogg : Free Firearm Sound Library: AK-47/C_31P.wav (tiro em 0,34 s)
+- shotgun_1.ogg : Free Firearm Sound Library: Model 12/K_22P.wav (grave, compressor e "bum" sintetizado)
+- shotgun_2.ogg : Free Firearm Sound Library: CD/H_21P.wav (tiro em 0,46 s; grave, compressor e "bum" sintetizado)
+- shotgun_3.ogg : Free Firearm Sound Library: CD/H_21P.wav (tiro em 3,08 s; grave, compressor e "bum" sintetizado)
+- shotgun_combat_1.ogg : Free Firearm Sound Library: Nova/O_21P.wav (tiro em 0,43 s; grave, compressor e "bum" sintetizado)
+- shotgun_combat_2.ogg : Free Firearm Sound Library: Nova/O_21P.wav (tiro em 3,47 s; grave, compressor e "bum" sintetizado)
+- shotgun_combat_3.ogg : Free Firearm Sound Library: Nova/O_17P.wav (tiro em 0,69 s; grave, compressor e "bum" sintetizado)
+- bullpup_1.ogg : Free Firearm Sound Library: Savage 10 .300 Blackout/T_27P.wav
+- bullpup_2.ogg : Free Firearm Sound Library: Savage 10 .300 Blackout/T_17P.wav
+- bullpup_big_1.ogg : EvanBoyerman "Auto Assault Rifle/Gun Burst", último tiro - https://freesound.org/s/393671/ - CC BY-NC 3.0
+- bullpup_big_2.ogg : EvanBoyerman "Auto Assault Rifle/Gun Burst", último tiro 4% mais grave - https://freesound.org/s/393671/ - CC BY-NC 3.0
+- mag_out_1.ogg : Gun reload sounds (SpringySpringo): assaultriflereload1.wav (0,10 a 0,42 s)
+- mag_in_1.ogg : Gun reload sounds (SpringySpringo): assaultriflereload1.wav (1,02 a 1,195 s)
+- bolt_1.ogg : Gun reload sounds (SpringySpringo): assaultriflereload1.wav (1,195 s ao fim)
+- pistol_mag_out_1.ogg : Handgun Reload Sound Effect (zer0_sol): reload.wav (0,09 a 0,22 s)
+- pistol_mag_in_1.ogg : Handgun Reload Sound Effect (zer0_sol): reload.wav (0,555 a 0,86 s)
+- pistol_bolt_1.ogg : Handgun Reload Sound Effect (zer0_sol): reload.wav (1,02 a 1,42 s)
+- pump_1.ogg : jeseid77 "Various Shotgun Pumps" (trecho em 2,16 s) - https://freesound.org/s/86246/ - Sampling+ 1.0
+- pump_2.ogg : jeseid77 "Various Shotgun Pumps" (trecho em 4,17 s) - https://freesound.org/s/86246/ - Sampling+ 1.0
+- pump_3.ogg : jeseid77 "Various Shotgun Pumps" (trecho em 5,14 s) - https://freesound.org/s/86246/ - Sampling+ 1.0
+- shell_1.ogg : CombatSFX4You "Shotgun Shell Insert.wav" (0,32 a 0,72 s) - https://freesound.org/s/563650/ - CC BY-NC 3.0
 - click_1.ogg : Kenney Impact Sounds: impactMetal_light_002
 - explosion_1.ogg : Free Firearm Sound Library: Model 12/K_17P.wav (desacelerado) + Kenney Sci-fi lowFrequency_explosion_000
 - explosion_2.ogg : Free Firearm Sound Library: Mossberg/N_30P.wav (desacelerado) + Kenney Sci-fi lowFrequency_explosion_001

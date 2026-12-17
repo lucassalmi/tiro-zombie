@@ -7,6 +7,8 @@ const MIN_VARIATIONS := {
 	"pickup": 1, "whoosh": 2, "groan": 4, "zombie_rise": 2, "zombie_attack": 2,
 	"zombie_hurt": 3, "zombie_death": 3,
 	"radio_click": 2, "radio_hiss": 1, "radio_crackle": 4, "radio_squelch": 3,
+	"ak": 3, "shotgun": 3, "shotgun_combat": 3, "bullpup": 2, "bullpup_big": 2,
+	"mag_out": 1, "mag_in": 1, "bolt": 1, "pistol_mag_out": 1, "pistol_mag_in": 1, "pistol_bolt": 1, "pump": 3, "shell": 1,
 }
 
 func _initialize() -> void:
@@ -48,6 +50,23 @@ func _initialize() -> void:
 				if rs != null:
 					var lim: Array = radio_len[pre]
 					check(rs.get_length() >= lim[0] and rs.get_length() <= lim[1], "%s dura de %.2f a %.2f s (dura %.2f s)" % [f, lim[0], lim[1], rs.get_length()])
+
+	# sons das armas novas: automáticas curtas, escopeta um pouco maior, mecânica bem curta
+	var max_len := {"ak": 1.0, "bullpup": 1.0, "bullpup_big": 1.0, "shotgun": 1.6, "shotgun_combat": 1.6}
+	for nm in ["mag_out", "mag_in", "bolt", "pistol_mag_out", "pistol_mag_in", "pistol_bolt", "pump", "shell"]:
+		max_len[nm] = 0.6
+	for f in files:
+		if not f.ends_with(".ogg"):
+			continue
+		var nm: String = f.get_basename().substr(0, f.get_basename().rfind("_"))
+		if max_len.has(nm):
+			var ws := load(DIR.path_join(f)) as AudioStream
+			check(ws != null, "carrega " + f)
+			if ws != null:
+				check(ws.get_length() <= max_len[nm], "%s dura no máximo %.1f s (dura %.2f s)" % [f, max_len[nm], ws.get_length()])
+	for id in Weapons.TABLE:
+		var snd: String = Weapons.TABLE[id]["sound"]
+		check(found.get(snd, 0) >= 1, "a arma %s tem o som '%s'" % [id, snd])
 
 	# todo arquivo tem crédito
 	var credits := FileAccess.get_file_as_string("res://assets/CREDITS.txt")
