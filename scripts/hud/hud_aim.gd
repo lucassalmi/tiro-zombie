@@ -39,7 +39,7 @@ static func _draw_reticle(hud: Hud, player: Player, s: float) -> void:
 	var w := 3.0 * s
 	var mag: int = Player.WEAPONS[player.weapon]["mag"]
 	var ammo: int = player.ammo[player.weapon]
-	var state := HudLogic.ammo_state(ammo, player.is_reloading())
+	var state := HudLogic.ammo_state(ammo, player.is_reloading(), mag)
 	var cream := Color(HudStyle.CREAM.r, HudStyle.CREAM.g, HudStyle.CREAM.b, fade)
 	var red := Color(HudStyle.RED.r, HudStyle.RED.g, HudStyle.RED.b, fade)
 	var yellow := Color(HudStyle.YELLOW.r, HudStyle.YELLOW.g, HudStyle.YELLOW.b, fade)

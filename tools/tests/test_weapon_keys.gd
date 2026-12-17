@@ -1,5 +1,5 @@
 extends "res://tools/tests/test_base.gd"
-## Testa que as teclas 1 e 2 (e Q / roda do mouse) trocam entre pistola e M4.
+## Testa que as teclas 1 e 2 (e Q / roda do mouse) trocam entre a pistola e a arma principal.
 
 func _key(code: int, pressed: bool) -> void:
 	var e := InputEventKey.new()
@@ -33,6 +33,14 @@ func _initialize() -> void:
 	check(p.weapon == "pistol", "tecla 1 de novo volta para a pistola (está com %s)" % p.weapon)
 	await _press(KEY_Q)
 	check(p.weapon == "rifle", "tecla Q alterna (está com %s)" % p.weapon)
+	p.give_primary("bullpup")
+	await _press(KEY_1)
+	await _press(KEY_2)
+	check(p.weapon == "bullpup", "tecla 2 escolhe a principal (está com %s)" % p.weapon)
+	await _press(KEY_Q)
+	check(p.weapon == "pistol", "Q vai da principal para a pistola (está com %s)" % p.weapon)
+	await _press(KEY_Q)
+	check(p.weapon == "bullpup", "Q volta para a principal (está com %s)" % p.weapon)
 	main.queue_free()
 	await process_frame
 	finish()

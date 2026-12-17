@@ -16,6 +16,7 @@ static func setup() -> void:
 	# também pela letra impressa na tecla (layouts de teclado diferentes) e não só pela posição física
 	_labels("weapon_1", [KEY_1, KEY_KP_1])
 	_labels("weapon_2", [KEY_2, KEY_KP_2])
+	_keys("weapon_debug", [KEY_T]) # troca a arma principal; só vale no Jogar fase.bat
 	_keys("grenade", [KEY_G])
 	_keys("pause", [KEY_ESCAPE, KEY_P])
 	_keys("restart", [KEY_ENTER, KEY_KP_ENTER])

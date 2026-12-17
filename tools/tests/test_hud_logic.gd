@@ -80,6 +80,8 @@ func _initialize() -> void:
 	check(HudLogic.ammo_state(0, false) == "empty", "0 balas: vazio")
 	check(HudLogic.ammo_state(0, true) == "reload", "recarregando com 0")
 	check(HudLogic.ammo_state(12, true) == "reload", "recarregando com 12")
+	check(HudLogic.ammo_state(2, false, 6) == "low" and HudLogic.ammo_state(3, false, 6) == "ok", "escopeta de 6: acaba com 2")
+	check(HudLogic.ammo_state(4, false, 12) == "low" and HudLogic.ammo_state(5, false, 12) == "ok", "pistola de 12: acaba com 4")
 
 	# --- vida ---
 	var h := HudLogic.health_fill(100, 100)

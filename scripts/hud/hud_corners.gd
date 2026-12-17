@@ -7,6 +7,10 @@ const SEG_H := 12.0
 const SEG_STEP := 22.0
 const SKEW := 4.4 # inclinação de ~20 graus
 const LOW_HEALTH := 35.0
+const NAME_SIZE := 20.0
+const NAME_FLASH := 0.4 # o quanto o nome cresce no pisca da troca
+const RES_SIZE := 15.0
+const NAME_GAP := 10.0 # entre o nome e a reserva
 
 static func draw(hud: Hud) -> void:
 	var vs := hud.get_viewport_rect().size
@@ -34,6 +38,14 @@ static func _draw_health(hud: Hud, vs: Vector2, s: float) -> void:
 	for i in fill.size():
 		_seg(hud, x0 + i * SEG_STEP * s, y, fill[i], col, s)
 
+static func _text_width(text: String, size: float) -> float:
+	return HudStyle.stencil().get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(size)).x
+
+## O que o nome (no tamanho do pisca) e a reserva ocupam no canto.
+static func weapon_width(vs: Vector2, wname: String, res_txt: String) -> float:
+	var s := HudStyle.scale_for(vs)
+	return _text_width(wname, NAME_SIZE * s * (1.0 + NAME_FLASH)) + NAME_GAP * s + _text_width(res_txt, RES_SIZE * s)
+
 static func _draw_weapon(hud: Hud, vs: Vector2, s: float) -> void:
 	var player: Player = hud.player
 	var logic: HudLogic = hud.logic
@@ -51,16 +63,15 @@ static func _draw_weapon(hud: Hud, vs: Vector2, s: float) -> void:
 
 	# nome da arma (pisca e cresce na troca) e reserva
 	var k := logic.weapon_flash_t / HudLogic.WEAPON_FLASH_TIME
-	var mult := 1.0 + 0.4 * k
-	var name_size := roundi(20.0 * s * mult)
+	var name_size := roundi(NAME_SIZE * s * (1.0 + NAME_FLASH * k))
 	var name_col := HudStyle.YELLOW.lerp(Color.WHITE, k)
 	var wname: String = Player.WEAPONS[player.weapon]["name"]
 	var res: int = player.reserve[player.weapon]
 	var res_txt := "∞" if res < 0 else str(res)
-	var res_size := roundi(15.0 * s)
-	var w_res := st.get_string_size(res_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, res_size).x
-	var w_name := st.get_string_size(wname, HORIZONTAL_ALIGNMENT_LEFT, -1, name_size).x
+	var res_size := roundi(RES_SIZE * s)
+	var w_res := _text_width(res_txt, res_size)
+	var w_name := _text_width(wname, name_size)
 	var y := base - 26.0 * s
 	var xr := right - w_res
 	HudStyle.text(hud, st, Vector2(xr, y), res_txt, res_size, Color(HudStyle.CREAM.r, HudStyle.CREAM.g, HudStyle.CREAM.b, 0.65))
-	HudStyle.text(hud, st, Vector2(xr - 10.0 * s - w_name, y), wname, name_size, name_col)
+	HudStyle.text(hud, st, Vector2(xr - NAME_GAP * s - w_name, y), wname, name_size, name_col)

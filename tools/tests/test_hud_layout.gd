@@ -11,4 +11,8 @@ func _initialize() -> void:
 		var s := HudStyle.scale_for(vs)
 		var row := HudTape.row_width(vs, 7, 250, 250)
 		check(row > 0.0 and row <= r.size.x - 28.0 * s, "%s: a linha da fase 7 (250/250) cabe na fita (%.0f de %.0f)" % [vs, row, r.size.x])
+		for id in Weapons.TABLE:
+			var wname: String = Weapons.TABLE[id]["name"]
+			var w := HudCorners.weapon_width(vs, wname, "360")
+			check(w > 0.0 and w <= vs.x * 0.45, "%s: o nome %s cabe no canto (%.0f)" % [vs, wname, w])
 	finish()

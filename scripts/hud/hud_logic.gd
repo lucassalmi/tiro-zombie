@@ -125,12 +125,12 @@ func update_stamina(stamina: float, delta: float) -> void:
 		if _full_t > STAMINA_HOLD:
 			stamina_alpha = minf(stamina_alpha, maxf(0.0, 1.0 - (_full_t - STAMINA_HOLD) / STAMINA_FADE))
 
-static func ammo_state(ammo: int, reloading: bool) -> String:
+static func ammo_state(ammo: int, reloading: bool, mag := 30) -> String:
 	if reloading:
 		return "reload"
 	if ammo == 0:
 		return "empty"
-	if ammo <= LOW_AMMO:
+	if ammo <= mini(LOW_AMMO, mag / 3): # num pente pequeno, 5 balas ainda são muitas
 		return "low"
 	return "ok"
 

@@ -7,6 +7,7 @@ extends Node3D
 const STYLES := {
 	"rifle": {"speed": 220.0, "bolt_len": 4.8, "bolt_width": 0.058, "trail_width": 0.015, "glow": 1.0},
 	"pistol": {"speed": 200.0, "bolt_len": 3.0, "bolt_width": 0.05, "trail_width": 0.022, "glow": 1.2},
+	"pellet": {"speed": 180.0, "bolt_len": 1.6, "bolt_width": 0.04, "trail_width": 0.012, "glow": 0.8},
 }
 const TRAIL_FADE := 0.15
 const CLOSE_STREAK := 0.3 # alvo mais perto que o cano: o traço vira um risco curto até o alvo, nunca para trás

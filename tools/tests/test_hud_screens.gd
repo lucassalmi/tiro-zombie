@@ -4,6 +4,7 @@ extends "res://tools/tests/test_base.gd"
 func _initialize() -> void:
 	check(HudScreens.SPORE_LINE == "CADA INFECTADO MORTO SOLTA ESPOROS: +2", "frase da história")
 	check(HudScreens.CONTROLS.size() == 9, "9 linhas na lista de teclas")
+	check(HudScreens.CONTROLS.has(["1 / 2", "PISTOLA / ARMA PRINCIPAL"]), "a linha das armas fala da principal")
 	var all := [HudScreens.SPORE_LINE]
 	for row in HudScreens.CONTROLS:
 		all.append(row[0])

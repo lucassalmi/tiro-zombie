@@ -52,9 +52,9 @@ func _process(delta: float) -> void:
 		return
 	if player and not player.dead and player.global_position.distance_to(global_position) < 1.3:
 		if kind == "ammo":
-			player.add_ammo(30)
+			main.notify(Weapons.drop_text(player.primary, player.add_primary_ammo()))
 		else:
 			player.grenades = min(player.grenades + 1, 6)
+			main.notify("+1 GRANADA")
 		main.sfx.play("pickup", -9.0)
-		main.notify("+30 MUNIÇÃO M4" if kind == "ammo" else "+1 GRANADA")
 		queue_free()

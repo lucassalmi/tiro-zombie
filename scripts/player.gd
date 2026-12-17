@@ -1,7 +1,7 @@
 class_name Player
 extends CharacterBody3D
 ## Jogador: movimento, correr (arma pra cima, sem atirar), deslizar,
-## pistola / M4, recarregar e granada.
+## pistola + uma arma principal, recarregar e granada.
 
 signal died
 signal hurt(amount: float)
@@ -16,10 +16,7 @@ const ACCEL := 45.0
 const GUN_HEIGHT := 1.35
 const PHASE_HEAL := 30.0 # vida extra na pausa entre fases
 
-const WEAPONS := {
-	"pistol": {"name": "PISTOLA", "mag": 12, "dmg": 34.0, "rate": 0.15, "auto": false, "spread": 1.2, "reload": 1.1, "recoil": 0.55, "sound": "pistol"},
-	"rifle": {"name": "M4", "mag": 30, "dmg": 26.0, "rate": 0.09, "auto": true, "spread": 2.6, "reload": 1.9, "recoil": 0.32, "sound": "rifle"},
-}
+const WEAPONS := Weapons.TABLE
 
 var main: Node # main.gd (efeitos, sons, explosões)
 ## Camada de renderização do soldado (os zumbis ficam na camada de valor 2).
@@ -30,10 +27,11 @@ var flashlight: SpotLight3D
 var max_health := 100.0
 var health := 100.0
 var stamina := 100.0
-var weapon := "rifle"
-var ammo := {"pistol": 12, "rifle": 30}
-var reserve := {"pistol": -1, "rifle": 180} # -1 = infinita
-var max_reserve := {"pistol": -1, "rifle": 300}
+var primary := "rifle" # a arma principal; a pistola fica sempre
+var weapon := "rifle" # a que está na mão: "pistol" ou primary
+var ammo := {}
+var reserve := {} # -1 = infinita
+var max_reserve := {}
 var grenades := 3
 var aim_point := Vector3.ZERO
 var dead := false
@@ -54,6 +52,7 @@ var spread_bonus := 0.0
 func _ready() -> void:
 	collision_layer = 2
 	collision_mask = 1 | 4
+	_fill_arsenal()
 	var shape := CollisionShape3D.new()
 	var cap := CapsuleShape3D.new()
 	cap.radius = 0.35
@@ -86,13 +85,20 @@ func _ready() -> void:
 	fill.position = Vector3(0, 3.0, 0)
 	add_child(fill)
 
+## Pente e reserva de todas as armas, do jeito que a partida começa.
+func _fill_arsenal() -> void:
+	for id in WEAPONS:
+		ammo[id] = WEAPONS[id]["mag"]
+		reserve[id] = WEAPONS[id]["start_reserve"]
+		max_reserve[id] = WEAPONS[id]["max_reserve"]
+
 func is_reloading() -> bool:
 	return _reload_t > 0.0
 
 func reload_progress() -> float:
 	if _reload_t <= 0.0:
 		return 0.0
-	return 1.0 - _reload_t / float(WEAPONS[weapon]["reload"])
+	return 1.0 - _reload_t / _reload_time(weapon)
 
 ## Pausa entre fases: enche pentes e reservas, cancela a recarga e recupera um pouco de vida.
 func refill_for_phase() -> void:
@@ -133,7 +139,9 @@ func _physics_process(delta: float) -> void:
 	elif Input.is_action_just_pressed("weapon_1"):
 		_switch("pistol")
 	elif Input.is_action_just_pressed("weapon_2"):
-		_switch("rifle")
+		_switch(primary)
+	if not locked and main.dev_run and Input.is_action_just_pressed("weapon_debug"): # só para testar (Jogar fase.bat)
+		give_primary(Weapons.next_primary(primary))
 	if not locked and Input.is_action_just_pressed("reload"):
 		_start_reload()
 	if _reload_t > 0.0:
@@ -235,7 +243,7 @@ func _physics_process(delta: float) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not dead and not controls_locked and event.is_action_pressed("weapon_next"):
-		_switch("rifle" if weapon == "pistol" else "pistol")
+		_switch(primary if weapon == "pistol" else "pistol")
 
 func _switch(w: String) -> void:
 	if w == weapon or state == "throw":
@@ -246,6 +254,23 @@ func _switch(w: String) -> void:
 	rig.set_weapon(w)
 	main.sfx.play("click", -12.0)
 
+## Troca a arma principal (tecla T de teste e, depois, a loja): cheia e já na mão.
+func give_primary(id: String) -> bool:
+	if not Weapons.is_primary(id):
+		return false
+	primary = id
+	ammo[id] = WEAPONS[id]["mag"]
+	reserve[id] = max_reserve[id]
+	_reload_t = 0.0
+	weapon = id # direto: o _switch recusa durante a granada
+	rig.set_weapon(id)
+	_fire_cd = 0.25
+	return true
+
+func _reload_time(id: String) -> float:
+	var w: Dictionary = WEAPONS[id]
+	return float(w.get("reload", float(w.get("shell_time", 0.0)) * w["mag"]))
+
 func _start_reload() -> void:
 	if _reload_t > 0.0:
 		return
@@ -254,7 +279,7 @@ func _start_reload() -> void:
 		return
 	if reserve[weapon] == 0:
 		return
-	_reload_t = w["reload"]
+	_reload_t = _reload_time(weapon)
 	main.sfx.play("reload", -5.0)
 
 func _finish_reload() -> void:
@@ -298,7 +323,7 @@ func _shoot() -> void:
 			wall_normal = hit["normal"]
 			if col and col.has_meta("surface"):
 				surface = col.get_meta("surface")
-	main.fx.tracer(Tracer.safe_start(muzzle.origin, end, dir), end, weapon, wall_normal, surface)
+	main.fx.tracer(Tracer.safe_start(muzzle.origin, end, dir), end, w["tracer"], wall_normal, surface)
 	main.fx.muzzle_flash(muzzle)
 	main.sfx.play(w["sound"], -3.0 if weapon == "rifle" else 0.0)
 	main.shake(0.12 if weapon == "rifle" else 0.16)
@@ -337,5 +362,8 @@ func take_damage(amount: float) -> void:
 		rig.play_once("Death", 0.1)
 		died.emit()
 
-func add_ammo(amount: int) -> void:
-	reserve["rifle"] = min(max_reserve["rifle"], reserve["rifle"] + amount)
+## Caixa de munição: enche a reserva da principal e diz quanto entrou.
+func add_primary_ammo() -> int:
+	var before: int = reserve[primary]
+	reserve[primary] = mini(max_reserve[primary], before + int(WEAPONS[primary]["drop"]))
+	return reserve[primary] - before
