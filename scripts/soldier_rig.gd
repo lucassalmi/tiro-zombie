@@ -25,7 +25,58 @@ const GRIPS := {
 	"cup": {"fingers": Vector3(0.66, 0.15, -0.74), "palm": Vector3(1.0, 0.2, 0.3), "center": Vector3(0.0, 0.075, 0.025), "twist": 0.0,
 		"curls": {"Index": [50, 65, 40], "Middle": [55, 70, 45], "Ring": [60, 70, 45], "Pinky": [65, 70, 45]},
 		"thumb": [Vector3(-0.35, 0.3, -0.9), Vector3(-0.1, 0.1, -1.0), Vector3(0.0, 0.0, -1.0)]},
+	# --- recarga ---
+	"mag": {"fingers": Vector3(0.243, 0.3, -0.923), "palm": Vector3(0.97, -0.075, 0.231), "center": Vector3(0.0, 0.085, 0.035), "twist": -60.0,
+		"curls": {"Index": [35, 45, 30], "Middle": [40, 55, 35], "Ring": [45, 55, 35], "Pinky": [50, 55, 35]},
+		"thumb": [Vector3(0.0, 0.882, -0.449), Vector3(0.0, 0.706, -0.717), Vector3(0.0, 0.594, -0.858)]},
+	# bullpup: o pente fica atrás do cabo
+	"mag_rear": {"fingers": Vector3(0.692, 0.034, -0.722), "palm": Vector3(0.721, 0.019, 0.692), "center": Vector3(0.0, 0.085, 0.035), "twist": -42.9,
+		"curls": {"Index": [35, 45, 30], "Middle": [40, 55, 35], "Ring": [45, 55, 35], "Pinky": [50, 55, 35]},
+		"thumb": [Vector3(0.321, 0.719, -0.599), Vector3(0.43, 0.475, -0.776), Vector3(0.485, 0.327, -0.864)]},
+	"mag_rear_big": {"fingers": Vector3(0.854, 0.224, 0.472), "palm": Vector3(-0.385, -0.34, 0.858), "center": Vector3(0.0, 0.085, 0.035), "twist": -53.0,
+		"curls": {"Index": [35, 45, 30], "Middle": [40, 55, 35], "Ring": [45, 55, 35], "Pinky": [50, 55, 35]},
+		"thumb": [Vector3(0.398, 0.849, 0.317), Vector3(0.671, 0.68, 0.316), Vector3(0.815, 0.573, 0.31)]},
+	"mag_pistol": {"fingers": Vector3(0.8, 0.0, -0.6), "palm": Vector3(0.0, 1.0, 0.0), "center": Vector3(0.0, 0.07, 0.03), "twist": -150.0,
+		"curls": {"Index": [30, 45, 30], "Middle": [35, 50, 30], "Ring": [40, 50, 30], "Pinky": [40, 50, 30]},
+		"thumb": [Vector3(-0.3, 0.6, -0.75), Vector3(0.0, 0.3, -1.0), Vector3(0.0, 0.2, -1.0)]},
+	"bolt": {"fingers": Vector3(0.905, 0.303, 0.298), "palm": Vector3(0.284, -0.953, 0.107), "center": Vector3(0.0, 0.085, 0.03), "twist": 30.0,
+		"curls": {"Index": [45, 70, 45], "Middle": [55, 75, 50], "Ring": [60, 75, 50], "Pinky": [60, 75, 50]},
+		"thumb": [Vector3(-0.025, -0.414, 0.917), Vector3(0.143, -0.446, 0.891), Vector3(0.143, -0.446, 0.891)]},
+	"port": {"fingers": Vector3(0.732, 0.452, -0.509), "palm": Vector3(-0.253, 0.875, 0.413), "center": Vector3(0.0, 0.08, 0.03), "twist": -140.0,
+		"curls": {"Index": [40, 55, 35], "Middle": [55, 70, 45], "Ring": [60, 70, 45], "Pinky": [60, 70, 45]},
+		"thumb": [Vector3(0.255, 0.827, -0.514), Vector3(0.278, 0.668, -0.67), Vector3(0.29, 0.589, -0.748)]},
+	# no corpo: a pegada é no espaço do soldado, não no da arma
+	"pouch": {"fingers": Vector3(0.75, -0.55, -0.35), "palm": Vector3(0.2, 0.0, 1.0), "center": Vector3(0.0, 0.08, 0.03), "twist": -60.0,
+		"curls": {"Index": [40, 55, 40], "Middle": [50, 65, 45], "Ring": [55, 65, 45], "Pinky": [55, 65, 45]}, "thumb": []},
+	"belt": {"fingers": Vector3(0.1, -1.0, -0.3), "palm": Vector3(1.0, 0.0, 0.0), "center": Vector3(0.0, 0.08, 0.03), "twist": -60.0,
+		"curls": {"Index": [40, 60, 40], "Middle": [50, 65, 45], "Ring": [55, 65, 45], "Pinky": [55, 65, 45]}, "thumb": []},
 }
+## Recarga: por onde a mão esquerda passa em cada passo do Reloader: [ponto, pegada, fração do passo].
+## "support" é a pegada de apoio da própria arma.
+const RELOAD_PATHS := {
+	"mag_out": [["mag", "mag", 0.4], ["mag_down", "mag", 1.0]],
+	"pouch": [["vest", "pouch", 0.5], ["mag_down", "mag", 1.0]],
+	"mag_in": [["mag", "mag", 0.85], ["mag", "mag", 1.0]],
+	"bolt": [["bolt", "bolt", 0.4], ["bolt_back", "bolt", 0.7], ["bolt", "bolt", 1.0]],
+	"shell": [["belt", "belt", 0.35], ["port", "port", 0.8], ["port", "port", 1.0]],
+	"pump": [["left", "support", PUMP_GRAB], ["left_back", "support", 0.65], ["left", "support", 1.0]],
+	"back": [["left", "support", 1.0]],
+}
+## Pontos da recarga a partir dos da arma (espaço da arma) e do corpo (a partir do peito).
+const MAG_DOWN := Vector3(0, -0.12, 0)
+const BOLT_BACK := Vector3(0, 0, 0.07)
+const PUMP_TRAVEL := 0.09
+const PUMP_GRAB := 0.3 # na recarga, a fração do passo em que a mão chega na bomba
+const VEST := Vector3(-0.06, -0.2, -0.2)
+const BELT := Vector3(-0.24, -0.42, -0.22)
+## recarregando, para onde o cotovelo de apoio aponta (x e z no espaço do soldado; y a partir do peito)
+const RELOAD_POLE := Vector3(-0.65, -0.6, -0.35)
+const RELOAD_FOLLOW := 40.0 # quão rápido a mão alcança o caminho (sem pulo na troca de passo)
+const FOLLOW_OUT := 12.0 # recarga cortada: a mão volta para a arma aos poucos
+const FOLLOW_RAMP := 200.0 # quão depressa passa de um para o outro
+const POLE_FOLLOW := 14.0 # o cotovelo muda de lado aos poucos
+const PUMP_CLOSE := 0.6 # m/s: sem a mão, a bomba só fecha
+const WALK_CLEAR := Vector3(0.03, 0.0, -0.05) # recarga fora do ombro, andando: o tronco se inclina, a arma afasta
 ## Postura de tiro: o tronco gira (ombro da mão de apoio à frente) e a cabeça continua olhando para o alvo.
 const BLADE_DEG := 38.0
 const REACH_DEG := 30.0 # o ombro da mão de apoio vai mais à frente
@@ -125,6 +176,13 @@ var l_pole: Node3D
 var grenade_hand: Node3D ## alvo do punho esquerdo no arremesso
 var grenade: Node3D ## o modelo, preso na palma esquerda
 var _left_grip := "support"
+var reload_hand: Node3D ## por onde o punho esquerdo anda (filho da arma): na arma ou nos passos da recarga
+var _left_rest := Vector3.ZERO # o l_target sem a bomba puxada
+var _left_curls := {} # dobra atual dos dedos da esquerda
+var _step_seen := "" # passo da recarga em andamento e de onde a mão saiu nele
+var _step_from := Transform3D.IDENTITY
+var _step_t := 0.0
+var _reload_grip := "support"
 
 var weapon := "rifle"
 var state := "aim"
@@ -132,6 +190,8 @@ var move_local := Vector2.ZERO  ## direção de movimento no espaço do rig (x=d
 var move_speed := 0.0
 var recoil := 0.0
 var pump := 0.0 # bombeada depois do tiro, de 0 a 1 (quem preenche é o Player)
+var _follow := FOLLOW_OUT
+var _pulled := 0.0 # quanto a peça da bomba está puxada
 var reload_step := "" # passo da recarga (veja Reloader) e quanto dele já passou
 var reload_t := 0.0
 var throw_progress := 0.0
@@ -144,7 +204,6 @@ var _pose_rot := Vector3.ZERO
 var _slide_w := 0.0
 var _ik_w := 1.0
 var _chest := -1
-var _reload_t := 0.0
 
 ## Roda entre o deslizar e o IK dos braços.
 class ShoulderFollow extends SkeletonModifier3D:
@@ -188,7 +247,12 @@ func _ready() -> void:
 		holder.scale = Vector3.ONE * s
 		holder.add_child(g)
 		gun_pivot.add_child(holder)
-		gun_models[k] = {"node": holder, "front": box.end.x * s, "back": -box.position.x * s, "top": box.end.y * s, "muzzle_y": w["muzzle_y"] * s, "butt": _butt_of(holder)}
+		gun_models[k] = {"node": holder, "front": box.end.x * s, "back": -box.position.x * s, "top": box.end.y * s, "muzzle_y": w["muzzle_y"] * s, "butt": _butt_of(holder), "pump": null}
+		if w["kind"] == "shotgun":
+			var pump_part := PumpPart.split(gun_pivot, holder, w["hands"]["left"])
+			if pump_part != null:
+				gun_models[k]["pump"] = pump_part
+				gun_models[k]["pump_rest"] = pump_part.position
 	muzzle = Node3D.new()
 	muzzle.name = "Muzzle"
 	gun_pivot.add_child(muzzle)
@@ -198,6 +262,9 @@ func _ready() -> void:
 	l_target = Node3D.new()
 	l_target.name = "LHand"
 	gun_pivot.add_child(l_target)
+	reload_hand = Node3D.new()
+	reload_hand.name = "ReloadHand"
+	gun_pivot.add_child(reload_hand)
 	r_pole = Node3D.new()
 	r_pole.name = "RPole"
 	add_child(r_pole)
@@ -256,7 +323,7 @@ func _ready() -> void:
 
 	hand_grip = HandGrip.new()
 	skel.add_child(hand_grip)
-	hand_grip.targets = [r_target, l_target]
+	hand_grip.targets = [r_target, reload_hand]
 	hand_grip.gun = gun_pivot
 	hand_grip.prefix = _bone("hand_r").trim_suffix("RightHand")
 
@@ -345,19 +412,27 @@ func set_weapon(w: String) -> void:
 	_place_hand(0, r_target, "trigger", hands["right"], Weapons.TABLE[w]["grip_tilt"])
 	_place_hand(1, l_target, support, hands["left"], 0.0)
 	_left_grip = support
+	_left_rest = l_target.position
+	_left_curls = GRIPS[support]["curls"]
+	reload_hand.transform = l_target.transform
+	_step_seen = ""
 	hand_grip.trigger = hands["trigger"]
 
 ## Põe o alvo do punho e o giro da mão para o ponto "center" da pegada cair no ponto `at` da arma.
 func _place_hand(i: int, target: Node3D, grip: String, at: Vector3, tilt: float) -> void:
 	var g: Dictionary = GRIPS[grip]
-	var z: Vector3 = (g["palm"] as Vector3).normalized()
-	var y: Vector3 = (g["fingers"] as Vector3).rotated(Vector3.RIGHT, -deg_to_rad(tilt))
-	y = (y - z * y.dot(z)).normalized()
-	var turn := Basis(y.cross(z), y, z)
+	var turn := _grip_basis(g, tilt)
 	target.transform = Transform3D(turn, at - turn * (g["center"] as Vector3))
 	hand_grip.curls[i] = g["curls"]
 	hand_grip.thumbs[i] = g["thumb"]
 	hand_grip.twist_centers[i] = deg_to_rad(g["twist"])
+
+## Giro da mão numa pegada (Y = dedos, Z = palma).
+static func _grip_basis(g: Dictionary, tilt: float) -> Basis:
+	var z: Vector3 = (g["palm"] as Vector3).normalized()
+	var y: Vector3 = (g["fingers"] as Vector3).rotated(Vector3.RIGHT, -deg_to_rad(tilt))
+	y = (y - z * y.dot(z)).normalized()
+	return Basis(y.cross(z), y, z)
 
 ## Jeito de segurar da arma atual ("rifle" ou "pistol").
 func _hold() -> String:
@@ -420,14 +495,15 @@ func update_rig(delta: float) -> void:
 	# polos dos cotovelos (pra fora e pra baixo)
 	var chest := chest_local()
 	r_pole.position = Vector3(0.7, chest.y - 0.5, 0.25)
-	l_pole.position = Vector3(-0.7, chest.y - 0.5, 0.25)
+	var left := Vector3(-0.7, chest.y - 0.5, 0.25)
 	if _hold() == "pistol" and state == "aim":
 		r_pole.position = Vector3(0.6, chest.y - 0.6, 0.0)
-		l_pole.position = Vector3(-0.6, chest.y - 0.6, 0.0)
-	if state == "reload" and _hold() == "rifle": # recarregando, o cotovelo de apoio aponta para baixo
-		l_pole.position = Vector3(-0.45, chest.y - 0.95, 0.15)
+		left = Vector3(-0.6, chest.y - 0.6, 0.0)
+	if state == "reload": # recarregando, o cotovelo de apoio abre para baixo e para a frente, longe do peito
+		left = RELOAD_POLE + Vector3(0, chest.y, 0)
 	r_pole.position += SLIDE_CHEST_OFFSET * _slide_w # deslizando, os cotovelos descem com o corpo
-	l_pole.position += SLIDE_CHEST_OFFSET * _slide_w
+	left += SLIDE_CHEST_OFFSET * _slide_w
+	l_pole.position = left if l_pole.position == Vector3.ZERO else l_pole.position.lerp(left, 1.0 - exp(-delta * POLE_FOLLOW))
 
 	# --- IK ---
 	var want_ik := 0.0 if state == "dead" else 1.0
@@ -437,9 +513,7 @@ func update_rig(delta: float) -> void:
 	gun_pivot.visible = state != "dead" or _ik_w > 0.5
 	hand_grip.weights[0] = _ik_w
 	hand_grip.weights[1] = _ik_w
-	var left: Dictionary = GRIPS["grenade" if state == "throw" else _left_grip] # a esquerda solta a arma para a granada
-	hand_grip.curls[1] = left["curls"]
-	hand_grip.thumbs[1] = left["thumb"]
+	_move_left_hand(delta)
 
 	# --- arremesso de granada: mão esquerda vai de trás da cabeça para frente ---
 	var throwing := state == "throw"
@@ -454,10 +528,110 @@ func update_rig(delta: float) -> void:
 	hand_grip.turns[1] = 1.0 - _throw_w # fora da arma a mão segue o antebraço
 	grenade.visible = throwing and throw_progress < 0.44 and _throw_w > 0.5
 
+## A mão esquerda na arma (com a bomba puxada, se for o caso) ou nos passos da recarga.
+func _move_left_hand(delta: float) -> void:
+	l_target.position = _left_rest + Vector3(0, 0, PUMP_TRAVEL * sin(PI * pump))
+	var reloading := state == "reload" and reload_step != ""
+	if not reloading:
+		_step_seen = ""
+	var goal := _reload_goal() if reloading else l_target.transform
+	_follow = move_toward(_follow, RELOAD_FOLLOW, delta * FOLLOW_RAMP) if reloading else FOLLOW_OUT
+	var a := 1.0 - exp(-delta * _follow)
+	if reloading or reload_hand.position.distance_to(goal.origin) > 0.02:
+		reload_hand.transform = reload_hand.transform.interpolate_with(goal, a)
+	else:
+		reload_hand.transform = goal
+	var pulled := PUMP_TRAVEL * sin(PI * pump)
+	if reloading and reload_step == "pump": # a peça só anda depois que a mão chega, e vai com ela
+		var hand_z := minf(reload_hand.position.z, goal.origin.z) # vindo de trás, só puxa o que o passo já puxou
+		pulled = clampf(hand_z - l_target.position.z, 0.0, PUMP_TRAVEL) if reload_t >= PUMP_GRAB else 0.0
+	elif state == "throw": # a mão saiu para a granada: a peça fecha, sem ir e voltar sozinha
+		pulled = move_toward(_pulled, 0.0, delta * PUMP_CLOSE)
+	_pull_pump(pulled)
+	var grip := _left_grip
+	if state == "throw": # a esquerda solta a arma para a granada
+		grip = "grenade"
+	elif reloading:
+		grip = _grip_name(_reload_grip)
+	var g: Dictionary = GRIPS[grip]
+	_left_curls = _blend_curls(_left_curls, g["curls"], a)
+	hand_grip.curls[1] = _left_curls
+	hand_grip.thumbs[1] = g["thumb"]
+	if g.has("twist"): # suave: um salto aqui torce o antebraço de um quadro para o outro
+		hand_grip.twist_centers[1] = lerpf(hand_grip.twist_centers[1], deg_to_rad(g["twist"]), a)
+
+## Puxa a peça da bomba do modelo `back` metros para trás (no espaço da arma).
+func _pull_pump(back: float) -> void:
+	_pulled = back
+	var part: MeshInstance3D = gun_models[weapon]["pump"]
+	if part == null:
+		return
+	var parent := part.get_parent() as Node3D
+	var to_parent: Basis = parent.global_transform.basis.inverse() * gun_pivot.global_transform.basis
+	part.position = (gun_models[weapon]["pump_rest"] as Vector3) + to_parent * Vector3(0, 0, back)
+
+## Onde o punho está no passo atual da recarga: cada trecho vai de um ponto ao seguinte.
+func _reload_goal() -> Transform3D:
+	if reload_step != _step_seen or reload_t < _step_t: # cartuchos seguidos repetem o nome do passo
+		_step_seen = reload_step
+		_step_from = reload_hand.transform
+	_step_t = reload_t
+	var from := _step_from
+	var start := 0.0
+	for p in RELOAD_PATHS[reload_step]:
+		var to := _reload_pose(p[0], p[1])
+		var end: float = p[2]
+		_reload_grip = p[1]
+		if reload_t <= end:
+			return from.interpolate_with(to, smoothstep(start, end, reload_t))
+		from = to
+		start = end
+	return from
+
+## Punho (espaço da arma) para a palma, na pegada `grip`, cair no ponto.
+func _reload_pose(point: String, grip: String) -> Transform3D:
+	var g: Dictionary = GRIPS[_grip_name(grip)]
+	var hands: Dictionary = Weapons.TABLE[weapon]["hands"]
+	var turn := _grip_basis(g, 0.0)
+	var at: Vector3
+	match point:
+		"vest", "belt":
+			var chest := chest_local()
+			var on_body := Vector3(0, chest.y, chest.z * 0.5) + (VEST if point == "vest" else BELT)
+			at = gun_pivot.transform.affine_inverse() * on_body
+			turn = gun_pivot.transform.basis.inverse() * turn
+		"mag_down":
+			at = (hands["mag"] as Vector3) + MAG_DOWN
+		"bolt_back":
+			at = (hands["bolt"] as Vector3) + BOLT_BACK
+		"left_back":
+			at = (hands["left"] as Vector3) + Vector3(0, 0, PUMP_TRAVEL)
+		_:
+			at = hands[point]
+	return Transform3D(turn, at - turn * (g["center"] as Vector3))
+
+## Nome da pegada: a de apoio é a da arma, e o pente da pistola entra por baixo do cabo.
+func _grip_name(grip: String) -> String:
+	if grip == "support":
+		return _left_grip
+	if grip == "mag": # cada jeito de arma pega o pente de um lado
+		return Weapons.TABLE[weapon].get("mag_grip", "mag_pistol" if _hold() == "pistol" else "mag")
+	return grip
+
+static func _blend_curls(from: Dictionary, to: Dictionary, a: float) -> Dictionary:
+	var out := {}
+	for finger in to:
+		var old: Array = from.get(finger, to[finger])
+		var angles := []
+		for j in (to[finger] as Array).size():
+			angles.append(lerpf(old[j], to[finger][j], a))
+		out[finger] = angles
+	return out
+
 ## A mão esquerda vai para a arma, para a granada ou está no caminho. O caminho contorna o ombro por
 ## fora: em linha reta ela passaria dentro dele e o cotovelo viraria num estalo.
 func _aim_left_hand() -> void:
-	var on_gun: Vector3 = (gun_pivot.transform * l_target.transform).origin
+	var on_gun: Vector3 = (gun_pivot.transform * reload_hand.transform).origin
 	if _throw_w <= 0.0:
 		_left_reach.position = on_gun
 		return
@@ -480,17 +654,16 @@ func _follow_shoulder(arm: int) -> void:
 ## nas outras poses (e na pistola) a posição é a partir do peito.
 func _place_gun(delta: float) -> void:
 	var key := state
-	if key == "dead":
+	var off_shoulder: bool = Weapons.TABLE[weapon].has("reload_pose") # a bullpup tem o pente atrás do cabo
+	# no último passo da recarga ela já volta à mira, para o tiro seguinte não sair com o cano no alto
+	if key == "dead" or (key == "reload" and reload_step == "back" and off_shoulder):
 		key = "aim"
 	var poses: Dictionary = POSES[_hold()]
 	var pose: Dictionary = poses.get(key, poses["aim"])
+	if key == "reload" and off_shoulder: # sai do ombro para recarregar
+		pose = Weapons.TABLE[weapon]["reload_pose"]
 	var turns: Dictionary = Weapons.TABLE[weapon].get("pose_rot", {}) # ajuste do giro da arma numa pose
 	var tr: Vector3 = (pose["rot"] as Vector3) + (turns.get(key, Vector3.ZERO) as Vector3)
-	if state == "reload":
-		_reload_t += delta
-		tr += Vector3(sin(_reload_t * 9.0) * 6.0, 0, 0)
-	else:
-		_reload_t = 0.0
 	var k: float = 1.0 - exp(-delta * 14.0)
 	_pose_rot = _pose_rot.lerp(tr, k)
 	recoil = move_toward(recoil, 0.0, delta * 1.2)
@@ -502,10 +675,15 @@ func _place_gun(delta: float) -> void:
 	var turn := Basis.from_euler(rot * (PI / 180.0), EULER_ORDER_YXZ)
 	var at: Vector3
 	if shouldered:
-		at = _shoulder + SHOULDER_POCKET + (pose.get("pocket", Vector3.ZERO) as Vector3) - turn * (gun_models[weapon]["butt"] as Vector3)
+		# a coronha se mede com o giro já da pose: com o giro antigo a arma comprida atrás pularia na cara
+		var seat := Basis.from_euler((tr + Vector3(recoil * 40.0, 0, 0)) * (PI / 180.0), EULER_ORDER_YXZ)
+		at = _shoulder + SHOULDER_POCKET + (pose.get("pocket", Vector3.ZERO) as Vector3) - seat * (gun_models[weapon]["butt"] as Vector3)
 	else:
 		var chest := chest_local()
-		at = Vector3(0, chest.y, chest.z * 0.5) + (pose.get("pos", SHOULDERLESS) as Vector3) + SLIDE_CHEST_OFFSET * _slide_w
+		var follow_z := chest.z if key == "reload" and off_shoulder else chest.z * 0.5 # andando, junto do peito
+		at = Vector3(0, chest.y, follow_z) + (pose.get("pos", SHOULDERLESS) as Vector3) + SLIDE_CHEST_OFFSET * _slide_w
+		if key == "reload" and off_shoulder:
+			at += WALK_CLEAR * clampf(move_speed / 3.6, 0.0, 1.0)
 	# suavizar só a distância até o ombro: a troca de pose é suave e a arma não fica para trás
 	# quando o ombro anda rápido (ao deslizar)
 	var extra: Dictionary = Weapons.TABLE[weapon].get("pose_offsets", {}) # ajuste da arma numa pose

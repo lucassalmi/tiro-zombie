@@ -5,6 +5,8 @@ extends SceneTree
 # nos estados mirando, correndo, deslizando, recarregando e arremessando granada.
 # E armas_maos.png (mirando) e armas_maos_recarregar.png: close das mãos de cada arma,
 # vistas da direita, da esquerda e de cima.
+# E recarga_esquerda.png e recarga_frente.png: os momentos da recarga (uma linha por arma),
+# vistos pelo lado da mão que recarrega.
 
 const HAND_CELL := Vector2i(700, 500)
 const HAND_ZOOM := 0.85 # metros de altura em cada close
@@ -14,6 +16,17 @@ const STATES := [["aim", 0.0], ["sprint", 7.0], ["slide", 0.0], ["reload", 0.0],
 const GAP_X := 1.8 # entre os estados
 const SHEET_WIDTH := 13.4 # metros que o print mostra na horizontal, no mínimo
 const SHEET := Vector2i(2500, 3000) # tamanho do print, maior que a tela
+const RELOAD_CELL := Vector2i(600, 600)
+const RELOAD_ZOOM := 1.0 # metros de altura em cada quadro da recarga
+const RELOAD_VIEWS := {"esquerda": Vector3(0, 0.25, 1), "frente": Vector3(-0.7, 0.45, 1)} # câmera, com o soldado virado 90°
+## arma -> [passo, momento] que vão para o print
+const RELOAD_CASES := {
+	"ak": [["mag_out", 1.0], ["pouch", 0.5], ["mag_in", 1.0], ["bolt", 0.7]],
+	"shotgun": [["shell", 0.4], ["shell", 1.0], ["pump", 0.65]],
+	"pistol": [["mag_in", 1.0], ["bolt", 0.7]],
+	"bullpup": [["mag_out", 0.4], ["pouch", 0.5], ["mag_in", 1.0], ["bolt", 0.7]],
+	"bullpup_big": [["mag_out", 0.4], ["pouch", 0.5], ["mag_in", 1.0], ["bolt", 0.7]],
+}
 ## vista: [direção da câmera, giro do soldado (graus)]
 const VIEWS := {
 	"side": [Vector3(0, 0.35, 1), -90.0],
@@ -47,6 +60,8 @@ func _initialize() -> void:
 	world.free()
 	await _shoot_hands("aim", "armas_maos.png", out_dir)
 	await _shoot_hands("reload", "armas_maos_recarregar.png", out_dir)
+	for view in RELOAD_VIEWS:
+		await _shoot_reload(view, out_dir)
 	print("prints salvos em ", out_dir)
 	quit()
 
@@ -146,3 +161,54 @@ func _shoot_hands(state: String, file: String, out_dir: String) -> void:
 			sheet.blit_rect(img, Rect2i(Vector2i.ZERO, HAND_CELL), Vector2i(col, row) * HAND_CELL)
 		cell.free()
 	sheet.save_png(out_dir.path_join(file))
+
+## Uma linha por arma, um quadro por momento da recarga.
+func _shoot_reload(view: String, out_dir: String) -> void:
+	var ids := RELOAD_CASES.keys()
+	var columns := 0
+	for k in ids:
+		columns = maxi(columns, RELOAD_CASES[k].size())
+	var sheet := Image.create_empty(RELOAD_CELL.x * columns, RELOAD_CELL.y * ids.size(), false, Image.FORMAT_RGBA8)
+	sheet.fill(Color(0.55, 0.58, 0.62))
+	for row in ids.size():
+		for col in RELOAD_CASES[ids[row]].size():
+			var case: Array = RELOAD_CASES[ids[row]][col]
+			var cell := SubViewport.new()
+			cell.size = RELOAD_CELL
+			cell.own_world_3d = true
+			cell.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+			root.add_child(cell)
+			var world := Node3D.new()
+			cell.add_child(world)
+			_add_light(world)
+			var rig := SoldierRig.new()
+			rig.weapon = ids[row]
+			world.add_child(rig)
+			rig.rotation_degrees.y = 90.0
+			rig.state = "reload"
+			var cam := Camera3D.new()
+			cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+			cam.size = RELOAD_ZOOM
+			world.add_child(cam)
+			cam.current = true
+			var dir: Vector3 = (RELOAD_VIEWS[view] as Vector3).normalized()
+			var focus := Vector3(-0.2, 1.25, 0) # o peito, um pouco para o lado da arma
+			cam.look_at_from_position(focus + dir * 3.0, focus, Vector3.UP)
+			var label := Label.new()
+			label.text = "%s %s %.2f" % [ids[row], case[0], case[1]]
+			label.add_theme_font_size_override("font_size", 30)
+			cell.add_child(label)
+			for i in 40:
+				rig.update_rig(1.0 / 60.0)
+				await process_frame
+			rig.reload_step = case[0]
+			rig.reload_t = case[1]
+			for i in 30:
+				rig.update_rig(1.0 / 60.0)
+				await process_frame
+			await RenderingServer.frame_post_draw # com o PC ocupado, a imagem podia ser a de antes
+			var img := cell.get_texture().get_image()
+			img.convert(Image.FORMAT_RGBA8)
+			sheet.blit_rect(img, Rect2i(Vector2i.ZERO, RELOAD_CELL), Vector2i(col, row) * RELOAD_CELL)
+			cell.free()
+	sheet.save_png(out_dir.path_join("recarga_%s.png" % view))

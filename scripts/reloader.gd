@@ -48,10 +48,12 @@ func progress() -> float:
 	return 0.0 if total <= 0.0 else minf(done / total, 1.0)
 
 ## Escopeta: termina o cartucho em andamento e larga os que faltam (a bomba e a volta ficam).
+## Um cartucho que nem começou também é largado.
 func interrupt() -> void:
 	if not _shells:
 		return
-	for k in range(_steps.size() - 1, _i, -1):
+	var first := _i if _t <= 0.0 else _i + 1
+	for k in range(_steps.size() - 1, first - 1, -1):
 		if _steps[k] == "shell":
 			_steps.remove_at(k)
 			_times.remove_at(k)

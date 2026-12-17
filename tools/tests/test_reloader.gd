@@ -72,6 +72,12 @@ func _check_control() -> void:
 	check(steps == ["shell", "shell", "pump", "back"], "interromper termina o cartucho e faz a bomba (%s)" % [steps])
 
 	r = Reloader.new()
+	r.start(Weapons.TABLE["shotgun"], 4, 48)
+	r.interrupt()
+	var dropped := _steps(_run(r))
+	check(dropped == ["back"], "interromper antes de começar não carrega cartucho (%s)" % [dropped])
+
+	r = Reloader.new()
 	r.start(Weapons.TABLE["rifle"], 10, 100)
 	r.tick(0.1)
 	r.interrupt()

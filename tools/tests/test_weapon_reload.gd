@@ -41,6 +41,8 @@ func _initialize() -> void:
 	await _check_cancels()
 	await _check_grenade_and_pause()
 	await _check_shotgun()
+	await _check_pump_first()
+	await _check_bullpup_fire()
 	await _check_death()
 	main.queue_free()
 	await process_frame
@@ -57,6 +59,10 @@ func _check_mags() -> void:
 	p._start_reload()
 	await _frames(160)
 	check(sounds.find("bolt") > sounds.find("mag_in") and p.ammo["rifle"] == 30, "M4 vazia: puxa o ferrolho depois do pente %s" % [sounds])
+	await _setup_gun("bullpup", 0, 100)
+	p._start_reload()
+	await _frames(200)
+	check(p.ammo["bullpup"] == Weapons.TABLE["bullpup"]["mag"] and sounds.has("mag_out") and sounds.has("mag_in") and sounds.has("bolt"), "bullpup recarrega: %d no pente de %d, sons %s" % [p.ammo["bullpup"], Weapons.TABLE["bullpup"]["mag"], sounds])
 	await _setup_gun("pistol", 0, -1)
 	p._start_reload()
 	await _frames(100)
@@ -124,6 +130,35 @@ func _check_shotgun() -> void:
 	Input.action_release("shoot")
 	await _frames(220)
 	check(p.ammo["shotgun"] == 6 and not sounds.has("shotgun"), "clicar antes do primeiro cartucho não interrompe (%d)" % p.ammo["shotgun"])
+
+## Atirou e mandou recarregar: a mão termina a bombeada antes de ir buscar cartucho.
+func _check_pump_first() -> void:
+	await _setup_gun("shotgun", 3, 48)
+	Input.action_press("shoot")
+	await _frames(2)
+	Input.action_release("shoot")
+	await _frames(1)
+	p._start_reload()
+	await _frames(3)
+	check(p.pump_progress() > 0.0 and p.rig.reload_step == "" and is_zero_approx(p.reloader.progress()), "a bomba termina antes de a recarga começar (passo '%s', %.2f)" % [p.rig.reload_step, p.reloader.progress()])
+	await _frames(260)
+	check(p.ammo["shotgun"] == 6 and not p.is_reloading(), "depois recarrega até o fim (%d)" % p.ammo["shotgun"])
+
+## Segurando o gatilho, o primeiro tiro depois da recarga da bullpup sai com a arma já na mira.
+func _check_bullpup_fire() -> void:
+	for id in ["bullpup", "bullpup_big"]:
+		await _setup_gun(id, 0, 100)
+		var first: Array[float] = []
+		var on_shot := func() -> void:
+			if first.is_empty():
+				first.append(rad_to_deg(asin(clampf(-p.rig.gun_pivot.transform.basis.z.y, -1.0, 1.0))))
+		p.fired.connect(on_shot)
+		p._start_reload()
+		Input.action_press("shoot")
+		await _frames(220)
+		Input.action_release("shoot")
+		p.fired.disconnect(on_shot)
+		check(not first.is_empty() and absf(first[0]) < 12.0, "%s: o primeiro tiro depois da recarga sai na mira (%s graus)" % [id, first])
 
 func _check_death() -> void:
 	await _setup_gun("rifle", 10, 100)

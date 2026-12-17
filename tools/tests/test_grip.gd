@@ -39,6 +39,8 @@ const PISTOL_BEND := 70.0 # graus: na pistola o braço vai estendido
 const MAX_JUMP := 45.0 # graus que um osso do braço pode girar de um quadro para o outro
 const HAND_STEP := 0.22 # o quanto a mão anda num quadro (13 m/s, um braço rápido)
 const SHOULDER_NEAR := 0.16 # a mão contorna o ombro, não passa por dentro
+const PART_TOUCH := 0.05 # na hora do barulho da recarga a palma está na peça
+const RELOAD_AT := {"sound:mag_out": "mag", "mag_in": "mag", "sound:bolt": "bolt", "shell": "port", "sound:pump": "left"}
 const ARM_BONES := ["RightArm", "RightForeArm", "LeftArm", "LeftForeArm"]
 const FIRE_WALKS := [Vector2(0, 1), Vector2(-1, 0), Vector2(1, 0)] # para a frente e de lado
 const PHASES := [0.0, 0.25, 0.5, 0.75] # momentos da respiração: com o braço quase reto, 1 cm muda o cotovelo
@@ -88,6 +90,8 @@ func _initialize() -> void:
 		await _run_gun(k, STATES)
 		await _check_walking_fire(k)
 		await _check_transitions(k)
+		await _check_reload(k)
+		await _check_walking_reload(k)
 	finish()
 
 func _step(n := 1) -> void:
@@ -278,6 +282,92 @@ func _check_transitions(k: String) -> void:
 			_le(jump_elbow, HAND_STEP, 0.03, "%s: cotovelo esquerdo não estala (m num quadro)" % who)
 			_ge(near_shoulder, SHOULDER_NEAR, 0.02, "%s: mão não passa por dentro do ombro (m)" % who)
 	rig.throw_progress = 0.0
+
+## Andando, a arma que sai do ombro para recarregar não afunda no peito.
+func _check_walking_reload(k: String) -> void:
+	if not Weapons.TABLE[k].has("reload_pose"):
+		return
+	rig.set_weapon(k)
+	var butt_z: float = (rig.gun_models[k]["butt"] as Vector3).z
+	rig.state = "reload"
+	rig.reload_step = "mag_in"
+	rig.reload_t = 1.0
+	for walk in [Vector2(0, 1), Vector2(-1, 0), Vector2(0, -1), Vector2(1, 0)]:
+		rig.move_local = walk
+		rig.move_speed = 3.6
+		await _step(30)
+		var deep := 0
+		var miss := 0.0
+		for j in 8:
+			await _step(5)
+			var inv := rig.gun_pivot.global_transform.affine_inverse()
+			var inside := 0
+			for p in Body.crossings(_gun_edges(k), body.triangles(_poses, ["torso"])["torso"]):
+				if (inv * p).z < butt_z - CONTACT:
+					inside += 1
+			deep = maxi(deep, inside)
+			miss = maxf(miss, (pose["RightHand"] as Transform3D).origin.distance_to(rig.r_target.global_position))
+		_le(deep, 0, 8.0, "%s recarga andando %s: arma atravessa o tronco (linhas dentro)" % [k, walk])
+		_le(miss, REACH, 0.008, "%s recarga andando %s: mão direita no cabo (m)" % [k, walk])
+	rig.move_speed = 0.0
+	rig.reload_step = ""
+
+## A recarga inteira da arma vazia, quadro a quadro: a mão vai à peça certa, o punho e o cotovelo
+## se comportam e nem a mão nem o antebraço entram no corpo ou na arma.
+func _check_reload(k: String) -> void:
+	rig.set_weapon(k)
+	await _settle("aim")
+	var hands: Dictionary = Weapons.TABLE[k]["hands"]
+	var r := Reloader.new()
+	r.start(Weapons.TABLE[k], 0, 100)
+	rig.state = "reload"
+	var worst := {} # "passo|medida" -> pior valor
+	var last_hand: Vector3 = (pose["LeftHand"] as Transform3D).origin
+	var last_elbow: Vector3 = (pose["LeftForeArm"] as Transform3D).origin
+	var frame := 0
+	while r.active():
+		var events := r.tick(1.0 / 60.0)
+		rig.reload_step = r.step()
+		rig.reload_t = r.step_progress()
+		await _step()
+		frame += 1
+		var step: String = r.step() if r.active() else "back"
+		var hand: Transform3D = pose["LeftHand"]
+		var elbow: Vector3 = (pose["LeftForeArm"] as Transform3D).origin
+		var palm := hand.origin + hand.basis.y.normalized() * PALM_ALONG + hand.basis.z.normalized() * PALM_DEPTH
+		_worst(worst, step, "mão anda num quadro (m)", hand.origin.distance_to(last_hand))
+		_worst(worst, step, "cotovelo anda num quadro (m)", elbow.distance_to(last_elbow))
+		_worst(worst, step, "punho dobrado (graus)", _wrist("Left"))
+		_worst(worst, step, "mão torcida no punho (graus)", absf(_twist("Left")))
+		last_hand = hand.origin
+		last_elbow = elbow
+		var tip: Vector3 = (pose["LeftHandMiddle4"] as Transform3D).origin
+		var arm := PackedVector3Array([elbow, hand.origin, hand.origin, palm, palm, tip])
+		var parts := body.triangles(_poses, ["torso", "head"])
+		var inside := Body.crossings(arm, parts["torso"]).size() + Body.crossings(arm, parts["head"]).size()
+		_worst(worst, step, "braço ou mão dentro do corpo (ossos furando)", inside)
+		if frame % 3 == 0:
+			var tris := _gun_triangles(k)
+			var near := minf(_distance(elbow.lerp(hand.origin, 0.3), tris), _distance(elbow.lerp(hand.origin, 0.6), tris))
+			_worst(worst, step, "antebraço dentro da arma (m que faltam)", maxf(0.0, 0.03 - near))
+		for e in events:
+			if RELOAD_AT.has(e):
+				var part: Vector3 = rig.gun_pivot.global_transform * (hands[RELOAD_AT[e]] as Vector3)
+				_worst(worst, e.trim_prefix("sound:"), "palma longe da peça (m)", palm.distance_to(part))
+	rig.reload_step = ""
+	rig.state = "aim"
+	var limits := {"mão anda num quadro (m)": [HAND_STEP, 0.02], "cotovelo anda num quadro (m)": [HAND_STEP, 0.02],
+		"punho dobrado (graus)": [WRIST_LIMIT, 5.0], "mão torcida no punho (graus)": [TWIST_LIMIT, 8.0],
+		"braço ou mão dentro do corpo (ossos furando)": [0.0, 0.5], "antebraço dentro da arma (m que faltam)": [0.0, 0.005],
+		"palma longe da peça (m)": [PART_TOUCH, 0.01]}
+	for key in worst:
+		var cut: PackedStringArray = (key as String).split("|")
+		var rule: Array = limits[cut[1]]
+		_le(worst[key], rule[0], rule[1], "%s recarga %s: %s" % [k, cut[0], cut[1]])
+
+static func _worst(worst: Dictionary, step: String, what: String, value: float) -> void:
+	var key := step + "|" + what
+	worst[key] = maxf(worst.get(key, 0.0), value)
 
 func _distance(p: Vector3, tris: PackedVector3Array) -> float:
 	var best := INF

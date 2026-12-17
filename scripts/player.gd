@@ -247,13 +247,14 @@ func _physics_process(delta: float) -> void:
 	var local_v := global_transform.basis.inverse() * velocity
 	rig.move_local = Vector2(local_v.x, -local_v.z).normalized()
 	rig.move_speed = Vector2(velocity.x, velocity.z).length()
-	if state == "aim" and is_reloading():
+	var reloading := is_reloading() and _pump_t <= 0.0
+	if state == "aim" and reloading:
 		rig.state = "reload"
 	else:
 		rig.state = state
 	rig.throw_progress = clamp(_throw_t / 0.5, 0.0, 1.0)
 	rig.pump = pump_progress()
-	rig.reload_step = reloader.step()
+	rig.reload_step = reloader.step() if reloading else ""
 	rig.reload_t = reloader.step_progress()
 	rig.update_rig(delta)
 	flashlight.visible = state == "aim" or state == "throw"
@@ -292,6 +293,8 @@ func _start_reload() -> void:
 
 ## Anda a recarga: toca o barulho e põe a munição na hora de cada passo.
 func _tick_reload(delta: float) -> void:
+	if _pump_t > 0.0: # a bombeada do tiro termina antes de a mão ir buscar cartucho
+		return
 	for e in reloader.tick(delta):
 		if e.begins_with("sound:"):
 			main.sfx.play(WEAPONS[weapon]["snd_prefix"] + e.trim_prefix("sound:"), RELOAD_VOLUME)
