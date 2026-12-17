@@ -22,7 +22,7 @@ const SPAWN_OBSTACLE_MARGIN := 1.0 # zumbi não nasce a menos disso de um obstá
 ## "at" é o lugar da primeira cópia e "extras" o das outras (formam um grupo; a colisão cobre o grupo todo);
 ## "piece_rot" gira cada cópia dentro da pegada.
 const OBSTACLES: Array[Dictionary] = [
-	{"id": "carro", "model": "res://assets/models/arena/Vehicle_Pickup.glb", "pos": Vector3(5, 0, -18), "rot_y": 20.0, "scale": 1.0, "height": "tall", "shape": "box", "size": Vector3(2.3, 0, 5.2), "extras": [], "overgrowth": {"ring": 22, "top": 8}},
+	{"id": "carro", "model": "res://assets/models/arena/Vehicle_Pickup.glb", "pos": Vector3(5, 0, -18), "rot_y": 20.0, "scale": 1.0, "height": "tall", "shape": "box", "size": Vector3(2.3, 0, 5.2), "extras": [], "overgrowth": {"ring": 22, "top": 0}},
 	{"id": "barris", "piece": "barris_rede", "pos": Vector3(18, 0, 5), "rot_y": 0.0, "scale": 1.0, "height": "low", "shape": "box", "size": Vector3(2.3, 0, 2.2), "extras": [], "overgrowth": {"ring": 14, "top": 0}},
 	{"id": "container", "model": "res://assets/models/arena/Container_Green.gltf", "pos": Vector3(-5, 0, 18), "rot_y": 0.0, "scale": 1.0, "height": "tall", "shape": "box", "size": Vector3(5.7, 0, 2.56), "extras": [], "overgrowth": {"ring": 24, "top": 10}},
 	{"id": "sacos", "piece": "sacos", "pos": Vector3(-18, 0, -5), "rot_y": 90.0, "scale": 1.0, "height": "low", "shape": "box", "size": Vector3(4.6, 0, 0.8), "extras": [], "overgrowth": {"ring": 14, "top": 0}},

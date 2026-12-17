@@ -62,7 +62,9 @@ func _initialize() -> void:
 		check(ring.size() >= int(og["ring"]) and near == ring.size(), "%s: %d plantas em volta, todas a até 0,6 m da pegada" % [o["id"], ring.size()])
 		check(in_foot == 0, "%s: nenhuma planta na pegada + 0,1 m (%d)" % [o["id"], in_foot])
 		var top := ArenaVegetation.top_positions(o)
-		if int(og["top"]) > 0: # só a caminhonete e o container velhos têm mato no teto
+		if o["id"] == "carro": # o capô e a caçamba são mais baixos que o teto: o mato ficava no ar
+			check(top.is_empty(), "carro: sem mato flutuando no capô e na caçamba (%d)" % top.size())
+		if int(og["top"]) > 0: # só o container velho tem mato no teto
 			var high := 0
 			for p in top:
 				if p.y > 1.2:
@@ -99,7 +101,7 @@ func _initialize() -> void:
 			var h: float = (mm as MultiMeshInstance3D).multimesh.get_aabb().end.y
 			check(h <= ArenaLayout.GRASS_MAX_HEIGHT + 0.001, "mato com no máximo %.1f m (%.2f)" % [ArenaLayout.GRASS_MAX_HEIGHT, h])
 			check(h <= ArenaLayout.GRASS_TUFT_MAX_HEIGHT + 0.001, "tufo realista, no máximo %.2f m (%.2f)" % [ArenaLayout.GRASS_TUFT_MAX_HEIGHT, h])
-		check(top_nodes >= 1, "existe mato em cima do carro e do container")
+		check(top_nodes >= 1, "existe mato em cima do container")
 	main.queue_free()
 	await process_frame
 	finish()

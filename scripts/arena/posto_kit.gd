@@ -34,8 +34,8 @@ const PIECES: Dictionary = {
 	]},
 	"pilha_caixotes": {"parts": [
 		{"pack": CRATES, "nodes": ["Crate", "Crate_001", "Crate_002", "Cloth"], "scale": 1.0, "offset": Vector3.ZERO, "rot_y": 0.0},
-		{"pack": CRATES, "nodes": ["Crate"], "scale": 1.0, "offset": Vector3(0.12, CRATE_TOP, -0.35), "rot_y": 12.0},
-		{"pack": CRATES, "nodes": ["Crate_001"], "scale": 1.0, "offset": Vector3(0.95, CRATE_TOP, 0.55), "rot_y": -8.0},
+		{"pack": CRATES, "nodes": ["Crate"], "scale": 1.0, "offset": Vector3(-0.03, CRATE_TOP, -0.53), "rot_y": 12.0},
+		{"pack": CRATES, "nodes": ["Crate_001"], "scale": 1.0, "offset": Vector3(1.05, CRATE_TOP, 0.71), "rot_y": -8.0},
 	]},
 	"barris_rede": {"parts": [
 		{"pack": CRATES, "nodes": ["Barrel", "Barrel_001", "Barrel_002", "Cloth2"], "scale": 1.0, "offset": Vector3.ZERO, "rot_y": 0.0},

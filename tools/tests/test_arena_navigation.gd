@@ -40,6 +40,7 @@ func _horizontal(v: Vector3) -> Vector3:
 
 const MAX_DETOUR := 1.6 # o caminho não passa de 1,6 vez a linha reta
 const PATH_STEP := 0.25 # de quanto em quanto se olha o caminho
+const MIN_PAST := 5 # dos 30 que contornam uma peça, quantos têm de passar em 15 s
 
 ## De 8 pontos de nascimento (cantos e meio de cada lado) até o centro: o caminho existe,
 ## não passa por dentro de obstáculo e não dá volta grande.
@@ -64,16 +65,18 @@ func _check_paths_from_spawns(map: RID) -> void:
 			check(blocked == 0, "do nascimento %s: caminho por fora dos obstáculos (%d pontos dentro)" % [str(from), blocked])
 			check(length < from.length() * MAX_DETOUR, "do nascimento %s: %.1f m de caminho contra %.1f m em reta" % [str(from), length, from.length()])
 
-## 30 infectados contornando uma peça: nenhum pode ficar parado encostado só nela (fila atrás de outro infectado pode).
+## 30 infectados contornando uma peça pelo lado fino: alguns têm de passar para o lado do soldado,
+## e nenhum pode ficar parado encostado só nela (fila atrás de outro infectado pode).
 func _check_not_stuck(id: String) -> void:
 	var o: Dictionary = ArenaLayout.OBSTACLES.filter(func(row: Dictionary) -> bool: return row["id"] == id)[0]
 	var c: Vector3 = o["pos"]
-	var across := Vector3.RIGHT.rotated(Vector3.UP, deg_to_rad(o["rot_y"]))
+	var thin := Vector3.RIGHT if o["size"].x <= o["size"].z else Vector3.BACK
+	var across := thin.rotated(Vector3.UP, deg_to_rad(o["rot_y"]))
 	main.player.global_position = c + across * 7.0
 	var side := across.cross(Vector3.UP)
 	var crowd: Array[Zombie] = []
 	for i in 30:
-		crowd.append(_make_zombie(c - across * randf_range(5.5, 9.5) + side * randf_range(-2.0, 2.0), randf_range(1.5, 2.2)))
+		crowd.append(_make_zombie(c - across * randf_range(4.5, 8.5) + side * randf_range(-2.0, 2.0), randf_range(1.5, 2.2)))
 	var before := {}
 	for f in 900:
 		_keep_alive()
@@ -82,7 +85,10 @@ func _check_not_stuck(id: String) -> void:
 			for z in crowd:
 				before[z] = z.global_position
 	var stuck := 0
+	var past := 0
 	for z in crowd:
+		if (z.global_position - c).dot(across) > 1.0:
+			past += 1
 		var far: bool = z.global_position.distance_to(main.player.global_position) > 3.0
 		var still: bool = z.global_position.distance_to(before[z]) < 0.3
 		var on_piece := false
@@ -96,6 +102,7 @@ func _check_not_stuck(id: String) -> void:
 			stuck += 1
 		z.queue_free()
 	await physics_frame
+	check(past >= MIN_PAST, "%s: %d infectados contornam e passam para o lado do soldado (mínimo %d)" % [id, past, MIN_PAST])
 	check(stuck == 0, "%s: nenhum infectado preso na peça (%d)" % [id, stuck])
 
 func _initialize() -> void:
@@ -183,7 +190,7 @@ func _initialize() -> void:
 	check(car_near >= need, "horda atrás do carro: %d chegam a 3 m do soldado em 15 s (campo aberto: %d; mínimo %d)" % [car_near, open_near, need])
 
 	_check_paths_from_spawns(map)
-	for id in ["barreira", "caixotes"]: # as peças do posto, compridas e finas ou pequenas
+	for id in ["barreira", "caixotes", "sacos", "barris"]: # as peças do posto
 		await _check_not_stuck(id)
 
 	# Foco 4: reiniciar a cena duas vezes

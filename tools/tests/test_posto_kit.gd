@@ -18,6 +18,7 @@ func _initialize() -> void:
 	check(PostoKit.PIECES.size() == EXPECTED.size(), "7 peças na tabela (%d)" % PostoKit.PIECES.size())
 	for id in EXPECTED:
 		_test_piece(id)
+	_test_stacked_crates()
 	_test_no_red_barrel()
 	_test_credits()
 	finish()
@@ -60,6 +61,42 @@ func _textures(mi: MeshInstance3D) -> Array:
 			if v is Texture2D:
 				found.append(v)
 	return found
+
+## Os dois caixotes de cima descansam na fileira de baixo, sem um atravessar o outro.
+func _test_stacked_crates() -> void:
+	var piece := PostoKit.make("pilha_caixotes")
+	var holder := piece.get_child(0)
+	var bottom := _footprint(holder.get_child(0), piece)
+	var tops := [_footprint(holder.get_child(1), piece), _footprint(holder.get_child(2), piece)]
+	var shared := 0.0
+	for poly in Geometry2D.intersect_polygons(tops[0], tops[1]):
+		shared += _area(poly)
+	check(shared < 0.001, "os caixotes de cima não se atravessam (%.3f m2 em comum)" % shared)
+	for hull in tops:
+		var middle := Vector2.ZERO
+		for i in hull.size() - 1: # o último ponto repete o primeiro
+			middle += hull[i]
+		middle /= hull.size() - 1
+		check(Geometry2D.is_point_in_polygon(middle, bottom), "o caixote de cima está apoiado na fileira de baixo (%s)" % middle)
+	piece.free()
+
+## A sombra no chão (contorno em x/z) de todas as malhas de um nó.
+func _footprint(part: Node, piece: Node3D) -> PackedVector2Array:
+	var points := PackedVector2Array()
+	for mi in part.find_children("*", "MeshInstance3D", true, false):
+		var mesh := (mi as MeshInstance3D).mesh
+		var xf := PostoKit._transform_in(mi, piece)
+		for s in mesh.get_surface_count():
+			for v: Vector3 in mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX]:
+				var p := xf * v
+				points.append(Vector2(p.x, p.z))
+	return Geometry2D.convex_hull(points)
+
+func _area(poly: PackedVector2Array) -> float:
+	var sum := 0.0
+	for i in poly.size():
+		sum += poly[i].cross(poly[(i + 1) % poly.size()])
+	return absf(sum) / 2.0
 
 func _test_no_red_barrel() -> void:
 	for id in PostoKit.PIECES:
