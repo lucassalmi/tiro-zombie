@@ -257,20 +257,31 @@ func _finish_reload() -> void:
 		reserve[weapon] -= take
 	_reload_t = 0.0
 
+## A mira normalmente fica na altura da arma. Se o cursor aponta para o cachorro,
+## o disparo desce até o tronco e ainda passa pelo teste de obstáculos da arma.
+func _shot_target(space: PhysicsDirectSpaceState3D) -> Vector3:
+	var cam := get_viewport().get_camera_3d()
+	if cam != null:
+		var from := cam.global_position
+		var pick := PhysicsRayQueryParameters3D.create(from, from.lerp(aim_point, 1.2), 4)
+		var enemy := space.intersect_ray(pick).get("collider") as Zombie
+		if enemy != null and enemy.kind == Zombie.Kind.DOG:
+			return enemy.global_position + Vector3.UP * Zombie.DOG_BODY_HEIGHT
+	return Vector3(aim_point.x, global_position.y + GUN_HEIGHT, aim_point.z)
+
 func _shoot() -> void:
 	var w: Dictionary = WEAPONS[weapon]
 	_fire_cd = w["rate"]
 	ammo[weapon] -= 1
 	var muzzle := rig.get_muzzle_transform()
 	var origin := global_position + Vector3(0, GUN_HEIGHT, 0)
-	var to_aim := aim_point - origin
-	to_aim.y = 0.0
+	var space := get_world_3d().direct_space_state
+	var to_aim := _shot_target(space) - origin
 	var dir := to_aim.normalized() if to_aim.length() > 0.5 else -global_transform.basis.z
 	var moving := Vector2(velocity.x, velocity.z).length() > 1.0
 	var spread_deg: float = w["spread"] * (1.6 if moving else 1.0) + spread_bonus
 	dir = dir.rotated(Vector3.UP, deg_to_rad(randf_range(-spread_deg, spread_deg)))
 	spread_bonus = min(spread_bonus + 0.8, 5.0)
-	var space := get_world_3d().direct_space_state
 	var q := PhysicsRayQueryParameters3D.create(origin, origin + dir * 70.0, 1 | 4)
 	q.exclude = [get_rid()]
 	var hit := space.intersect_ray(q)
@@ -281,7 +292,7 @@ func _shoot() -> void:
 		end = hit["position"]
 		var col: Object = hit["collider"]
 		if col and col.has_method("take_damage"):
-			col.take_damage(w["dmg"], dir, end)
+			col.take_damage(w["dmg"], Vector3(dir.x, 0, dir.z).normalized(), end)
 			hit_enemy.emit()
 		else:
 			wall_normal = hit["normal"]

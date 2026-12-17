@@ -32,6 +32,8 @@ static func _draw_stamina(hud: Hud, player: Player, s: float) -> void:
 
 static func _draw_reticle(hud: Hud, player: Player, s: float) -> void:
 	var m := hud.get_viewport().get_mouse_position()
+	if hud.main.auto_aim != null:
+		m = hud.main.cam.unproject_position(hud.main.auto_aim)
 	var fade := 0.3 if (player.state == "sprint" or player.state == "slide") else 1.0
 	var st := HudStyle.stencil()
 	var lb := HudStyle.label()

@@ -17,9 +17,10 @@ func _initialize() -> void:
 	main.player.global_position = Vector3(0, 0, 0)
 	main.auto_aim = Vector3(0, 1.35, 10)
 	var zs: Array[Zombie] = []
+	var kinds := [Zombie.Kind.ZOMBIEGIRL, Zombie.Kind.PARASITE, Zombie.Kind.PUMPKINHULK]
 	for i in 3:
 		var z := Zombie.new()
-		z.setup(main, main.player, 0.0)
+		z.setup(main, main.player, 0.0, kinds[i])
 		z.runner = false
 		z.position = Vector3(-3.0 + i * 3.0, 0, -6.0)
 		main.zombies_node.add_child(z)

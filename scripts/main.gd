@@ -5,6 +5,12 @@ extends Node3D
 const MAX_ALIVE := 90 # limite de zumbis vivos ao mesmo tempo (o resto espera na fila)
 const CAM_OFFSET := Vector3(0, 14.5, 8.0)
 const BEST_PATH := "user://recorde.txt"
+## Cada grupo de dez nasce em ordem aleatória, com os cinco tipos garantidos.
+const HORDE: Array[Zombie.Kind] = [
+	Zombie.Kind.ZOMBIEGIRL, Zombie.Kind.ZOMBIEGIRL, Zombie.Kind.ZOMBIEGIRL,
+	Zombie.Kind.ROMERO, Zombie.Kind.ROMERO, Zombie.Kind.ROMERO,
+	Zombie.Kind.PARASITE, Zombie.Kind.PUMPKINHULK, Zombie.Kind.DOG, Zombie.Kind.DOG,
+]
 
 ## Fica verdadeiro depois da primeira abertura; sobrevive ao reload_current_scene.
 static var intro_done := false
@@ -23,6 +29,7 @@ var kills := 0
 var pending := 1
 var best := 0
 var _spawn_cd := 1.5
+var _spawn_order: Array[Zombie.Kind] = []
 var _trauma := 0.0
 var _cam_pos := Vector3.ZERO
 var auto_aim: Variant = null # usado só pelo teste automático (tools/playtest.gd)
@@ -209,9 +216,12 @@ func _pick_spawn_point() -> Vector3:
 	return pos
 
 func _spawn_zombie() -> void:
+	if _spawn_order.is_empty():
+		_spawn_order = HORDE.duplicate()
+		_spawn_order.shuffle()
 	var pos := _pick_spawn_point()
 	var z := Zombie.new()
-	z.setup(self, player, float(kills))
+	z.setup(self, player, float(kills), _spawn_order.pop_back())
 	z.position = pos
 	z.rotation.y = randf() * TAU
 	z.killed.connect(_on_zombie_killed)

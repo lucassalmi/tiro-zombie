@@ -106,7 +106,12 @@ Arquivos em assets/models/arena (nome : pack):
 - Clover_1.gltf : Stylized Nature MegaKit
 Obs.: os .png e .bin ao lado dos modelos em assets/models/arena fazem parte dos mesmos packs (texturas e geometria), tambem CC0.
 
-ZUMBI (NÃO é CC0; uso liberado em jogo pelas licenças abaixo, aceito pelo Lucas em 15/12/2026):
+INFECTADOS EM JOGO — assets/models/infectados/
+- Adobe Mixamo (https://www.mixamo.com) — Zombiegirl W Kurniawan e Parasite L Starkie dos pacotes Scary Zombie Pack, Romero (Ch10, character.fbx) e Pumpkinhulk L Shaw.
+- Animações do Mixamo adaptadas aos quatro esqueletos — Zombie Walk, Zombie Run, Zombie Idle, Zombie Attack, Zombie Death, Zombie Crawl, Zombie Scream (surgimento) e Zombie Reaction Hit (reação a tiros).
+- Cachorro zumbi — malha e textura do arquivo fornecido zombie-dog.zip (source/dog.obj e textures/dog.tga.png). O ZIP não inclui créditos nem licença. Esqueleto e animações criados para o jogo.
+
+ZUMBI ANTERIOR (NÃO é CC0; uso liberado em jogo pelas licenças abaixo, aceito pelo Lucas em 15/12/2026):
 - assets/models/zombie2/zombie.fbx e assets/models/zombie2/tex/* (peles body, body2, body3 e roupas cloth, cloth2, cloth3; texturas reduzidas para 1024x1024) : "Zombies kit" - autor: tonnynevel - https://www.cgtrader.com/free-3d-models/character/fantasy-character/zombies-kit - Royalty Free License (no AI) do CGTrader (pode usar em jogo, sem pagar; proibido usar para treinar IA)
 - assets/models/zombie2/anims/{walk,run,idle,punch,hit,death,crawl}.fbx : Mixamo (Adobe) - https://www.mixamo.com - animações "Zombie Walk", "Zombie Running", "Zombie Idle", "Zombie Attack", "Zombie Reaction Hit", "Zombie Death" e "Zombie Crawl"; uso livre em jogos pelos termos do Mixamo
 

@@ -4,9 +4,9 @@ extends "res://tools/tests/test_base.gd"
 
 var main: Node
 
-func _make(pos: Vector3) -> Zombie:
+func _make(pos: Vector3, kind := Zombie.Kind.ROMERO) -> Zombie:
 	var z := Zombie.new()
-	z.setup(main, main.player, 0.0)
+	z.setup(main, main.player, 0.0, kind)
 	z.position = pos
 	main.zombies_node.add_child(z)
 	return z
@@ -54,10 +54,18 @@ func _initialize() -> void:
 	await _tick(int((Zombie.CRAWL_TIME + Zombie.CRAWL_SINK_TIME + 0.5) * 60.0))
 	check(not is_instance_valid(z), "depois do tempo, o rastejador some")
 
+	# O cachorro cai de lado, inclusive quando morre por explosão.
+	var dog := _make(Vector3(0, 0, -10), Zombie.Kind.DOG)
+	await _tick(60)
+	dog.explode_damage(300.0, Vector3.FORWARD)
+	check(dog.state == "dead" and not dog.is_in_group("crawlers"), "cachorro morre sem rastejar")
+	check(dog.anim.current_animation == ZombieLook.anim_name("Death"), "cachorro toca a própria queda")
+
 	# (d) 8 mortos pela mesma explosão: só 6 rastejam
 	var crowd: Array[Zombie] = []
+	var kinds := [Zombie.Kind.ZOMBIEGIRL, Zombie.Kind.ROMERO, Zombie.Kind.PARASITE, Zombie.Kind.PUMPKINHULK]
 	for i in 8:
-		crowd.append(_make(Vector3(-8 + i * 2.0, 0, -14)))
+		crowd.append(_make(Vector3(-8 + i * 2.0, 0, -14), kinds[i % kinds.size()]))
 	await _tick(80)
 	for c in crowd:
 		c.hp = 1.0

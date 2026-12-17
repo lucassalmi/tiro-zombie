@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://tools/tests/test_base.gd"
 # Teste automático: joga sozinho e salva prints.
 # Uso: godot --path . -s res://tools/playtest.gd -- <pasta_saida>
 
@@ -26,8 +26,8 @@ func release_all() -> void:
 	for a in held.keys():
 		release(a)
 
-func nearest_zombie() -> Node3D:
-	var best: Node3D = null
+func nearest_zombie() -> Zombie:
+	var best: Zombie = null
 	var bd := 1e9
 	for z in root.get_tree().get_nodes_in_group("zombies"):
 		if z.state == "rise":
@@ -51,6 +51,8 @@ func _initialize() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	current_scene = main
+	# Os abates do bot não entram no recorde do jogador.
+	main.player.died.disconnect(main._on_player_died)
 	main.auto_aim = Vector3(0, 1.35, -10)
 	await process_frame
 	main.pending = 6
@@ -79,7 +81,8 @@ func _process(delta: float) -> bool:
 	else:
 		# combate: mira no zumbi mais perto e atira; anda pra trás se ele chegar perto
 		if z:
-			main.auto_aim = z.global_position + Vector3(0, 1.35, 0)
+			var height := Zombie.DOG_BODY_HEIGHT if z.kind == Zombie.Kind.DOG else Player.GUN_HEIGHT
+			main.auto_aim = z.global_position + Vector3.UP * height
 			var d := z.global_position.distance_to(p.global_position)
 			if d < 4.0:
 				if not held.has("move_left"):
@@ -103,5 +106,8 @@ func _process(delta: float) -> bool:
 			shots[k[1]] = true
 			snap(k[1])
 	if t > 22.5:
-		quit()
+		release_all()
+		main.queue_free()
+		main = null
+		quit_after_audio(0)
 	return false
