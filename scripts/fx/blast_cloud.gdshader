@@ -56,7 +56,7 @@ void vertex() {
 	float rot = 0.0;
 	v_alpha = 0.0;
 	v_heat = 0.0;
-	v_tint = vec3(0.11, 0.092, 0.08) * clamp(u_ambient * 1.3 + 0.25, vec3(0.35), vec3(1.0));
+	v_tint = vec3(0.13, 0.12, 0.115) * clamp(u_ambient * 1.6 + 0.08, vec3(0.25), vec3(1.0));
 
 	if (kind < 0.5) {
 		// fumaça: sai um pouco depois do fogo, sobe e se espalha
@@ -69,7 +69,9 @@ void vertex() {
 		p += radial * r + vec3(0.0, y, 0.0) + drift;
 		size = mix(1.6, 2.4, h4) * (0.45 + 0.55 * (1.0 - exp(-tc / 0.4))) + 0.3 * tc;
 		rot = h6 * TAU + (h7 - 0.5) * 0.8 * tc;
-		v_alpha = smoothstep(0.0, 0.2, t) * (1.0 - smoothstep(0.5 * life, life, t)) * 0.9;
+		// vai afinando conforme se espalha: dá para ver quem ficou embaixo
+		float thin = 1.0 / (1.0 + 0.6 * max(tc - 0.4, 0.0));
+		v_alpha = smoothstep(0.0, 0.2, t) * (1.0 - smoothstep(0.3 * life, life, t)) * 0.7 * thin;
 		v_heat = 1.6 * exp(-tc * 2.0) * (1.0 - 0.6 * h2);
 	} else if (kind < 1.5) {
 		// fogo
@@ -81,7 +83,7 @@ void vertex() {
 		size = mix(1.0, 1.8, h4) * (0.5 + 0.8 * (1.0 - exp(-tc / 0.1))) * (1.0 - 0.35 * clamp(tc / life, 0.0, 1.0));
 		rot = h6 * TAU + (h7 - 0.5) * 2.0 * tc;
 		v_alpha = smoothstep(0.0, 0.03, t);
-		v_heat = clamp(1.0 - tc / life, 0.0, 1.0) * mix(1.0, 0.8, h2);
+		v_heat = pow(clamp(1.0 - tc / life, 0.0, 1.0), 0.7) * mix(1.0, 0.8, h2);
 	} else if (kind < 2.5) {
 		// clarão do meio
 		life = 0.14;
@@ -140,13 +142,14 @@ void fragment() {
 		float m = pow(max(1.0 - r, 0.0), 2.2);
 		col = vec3(4.0, 3.0, 1.7) * m * v_alpha;
 	} else if (v_kind > 0.5) {
-		// fogo: soma luz e, ao esfriar, escurece em fuligem
+		// fogo: labaredas (o segundo ruído dá o desenho de dentro); ao esfriar vira fuligem escura
 		float n = texture(u_noise, v_nuv).r;
+		float n2 = texture(u_noise, v_nuv * 2.3 + vec2(0.61, 0.27)).r;
 		float d = r + (n - 0.5) * 0.7;
-		float m = 1.0 - smoothstep(0.35, 1.0, d);
-		float temp = v_heat - (1.0 - m) * 0.3;
-		a = m * pow(1.0 - v_heat, 1.5) * 0.55 * v_alpha;
-		col = fire_ramp(temp) * m * v_alpha * 0.8 + v_tint * 0.4 * a;
+		float m = 1.0 - smoothstep(mix(0.15, 0.4, v_heat), 1.0, d);
+		float temp = v_heat - (1.0 - m) * 0.3 + (n2 - 0.5) * 0.7;
+		a = m * pow(1.0 - v_heat, 1.5) * smoothstep(0.0, 0.25, v_heat) * 0.5 * v_alpha;
+		col = fire_ramp(temp) * m * smoothstep(0.15, 0.5, temp) * v_alpha * 0.85 + vec3(0.02, 0.015, 0.012) * a;
 	} else {
 		// fumaça: cobre o que está atrás, com um brilho laranja enquanto o fogo dura
 		float n = texture(u_noise, v_nuv).r;
