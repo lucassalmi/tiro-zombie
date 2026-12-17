@@ -33,6 +33,7 @@ var new_record_t := 0.0
 var weapon_flash_t := 0.0
 var controls_t := 0.0
 var stamina_alpha := 0.0
+var banner_t := 0.0 # faixa grande "FASE N" na fita
 
 var _since_kill := 99.0
 var _record_done := false
@@ -46,6 +47,7 @@ func tick(delta: float) -> void:
 	new_record_t = maxf(0.0, new_record_t - delta)
 	weapon_flash_t = maxf(0.0, weapon_flash_t - delta)
 	controls_t = maxf(0.0, controls_t - delta)
+	banner_t = maxf(0.0, banner_t - delta)
 	_since_kill += delta
 
 func on_kill() -> void:
@@ -82,6 +84,33 @@ func strip_text(kills: int, best: int) -> String:
 	if message_t > 0.0:
 		return message
 	return record_hint(kills, best)
+
+func show_banner(duration: float) -> void:
+	banner_t = duration
+
+## Recorde = fase mais longe: 0 = nenhum, 1 a 7 = fase alcançada, 8 = zerou.
+static func record_label(best: int) -> String:
+	if best <= 0:
+		return "—"
+	if best > Phases.count():
+		return "RESGATADO"
+	return "FASE %d" % best
+
+## Aviso de que falta pouco para passar da fase do recorde.
+func phase_hint(phase: int, remaining: int, best: int) -> String:
+	if best <= 0 or best > Phases.count() or phase != best or remaining < 1 or remaining > RECORD_NEAR:
+		return ""
+	if remaining == 1:
+		return "RECORDE FASE %d · FALTA 1" % best
+	return "RECORDE FASE %d · FALTAM %d" % [best, remaining]
+
+## Faixa de mensagens: aviso, depois a contagem da pausa, depois o recorde perto.
+func phase_strip(phase: int, remaining: int, goal: int, best: int, break_left: float) -> String:
+	if message_t > 0.0:
+		return message
+	if break_left > 0.0:
+		return "META %d · COMEÇA EM %d" % [goal, ceili(break_left)]
+	return phase_hint(phase, remaining, best)
 
 ## Uma vez por partida, ao passar o recorde.
 func update_record(kills: int, best: int) -> void:

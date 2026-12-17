@@ -18,6 +18,21 @@ const CONTROLS := [
 static func death_lines(max_infected: int, kills: int, best: int) -> Array[String]:
 	return ["MÁXIMO DE INFECTADOS  %d" % max_infected, "MORTES  %d" % kills, "RECORDE  %d" % best]
 
+static func time_text(sec: float) -> String:
+	var total := int(sec)
+	return "%d:%02d" % [total / 60, total % 60]
+
+static func death_subtitle(phase: int, remaining: int) -> String:
+	if remaining == 1:
+		return "FASE %d · FALTAVA 1 INFECTADO" % phase
+	return "FASE %d · FALTAVAM %d INFECTADOS" % [phase, remaining]
+
+static func phase_death_lines(kills: int, time: float, best: int) -> Array[String]:
+	return ["MORTES  %d" % kills, "TEMPO  %s" % time_text(time), "RECORDE  %s" % HudLogic.record_label(best)]
+
+static func victory_lines(kills: int, time: float) -> Array[String]:
+	return ["MORTES  %d" % kills, "TEMPO  %s" % time_text(time)]
+
 static func _w(font: Font, t: String, size: int) -> float:
 	return font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 

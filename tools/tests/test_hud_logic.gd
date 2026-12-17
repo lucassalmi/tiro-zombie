@@ -111,5 +111,32 @@ func _initialize() -> void:
 	h = HudLogic.health_fill(0, 100)
 	check(h.size() == 10 and h.all(func(v): return v == 0.0), "vida 0: tudo vazio")
 
+	# --- faixa FASE ---
+	l = HudLogic.new()
+	l.show_banner(3.0)
+	l.tick(1.0)
+	check(near(l.banner_t, 2.0), "a faixa FASE conta o tempo")
+	l.tick(5.0)
+	check(l.banner_t == 0.0, "o tempo da faixa FASE não fica negativo")
+
+	# --- recorde por fase ---
+	check(HudLogic.record_label(0) == "—", "sem recorde")
+	check(HudLogic.record_label(4) == "FASE 4", "recorde na fase 4")
+	check(HudLogic.record_label(8) == "RESGATADO", "quem zerou")
+	check(l.phase_hint(3, 8, 3) == "RECORDE FASE 3 · FALTAM 8", "faltam 8 para passar")
+	check(l.phase_hint(3, 1, 3) == "RECORDE FASE 3 · FALTA 1", "falta 1 para passar")
+	check(l.phase_hint(3, 11, 3) == "", "ainda longe: nada")
+	check(l.phase_hint(2, 5, 3) == "", "fase antes do recorde: nada")
+	check(l.phase_hint(1, 5, 0) == "", "sem recorde: nada")
+	check(l.phase_hint(7, 5, 8) == "", "quem já zerou: nada")
+
+	# --- faixa de mensagens nas fases ---
+	l = HudLogic.new()
+	check(l.phase_strip(2, 70, 70, 0, 2.4) == "META 70 · COMEÇA EM 3", "contagem da pausa")
+	l.show_message("NOVO RECORDE")
+	check(l.phase_strip(2, 70, 70, 0, 2.4) == "NOVO RECORDE", "mensagem passa na frente da contagem")
+	l = HudLogic.new()
+	check(l.phase_strip(3, 8, 100, 3, 0.0) == "RECORDE FASE 3 · FALTAM 8", "na luta, mostra o recorde perto")
+
 	HudLogic.controls_seen = false
 	finish()

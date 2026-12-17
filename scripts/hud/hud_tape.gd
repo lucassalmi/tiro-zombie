@@ -15,6 +15,15 @@ static func tape_rect(vs: Vector2) -> Rect2:
 static func _w(font: Font, t: String, size: int) -> float:
 	return font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 
+## Largura da linha "FASE N // INFECTADOS 036/070" dentro da fita.
+static func row_width(vs: Vector2, phase: int, phase_kills: int, goal: int) -> float:
+	var s := HudStyle.scale_for(vs)
+	var st := HudStyle.stencil()
+	var lb := HudStyle.label()
+	var lab := roundi(12.0 * s)
+	return _w(lb, "FASE %d" % phase, lab) + _w(st, "//", roundi(14.0 * s)) + _w(lb, "INFECTADOS", lab) \
+		+ _w(st, "%03d" % phase_kills, roundi(30.0 * s)) + _w(st, "/%03d" % goal, roundi(18.0 * s)) + 32.0 * s
+
 static func draw(hud: Hud) -> void:
 	var vs := hud.get_viewport_rect().size
 	var s := HudStyle.scale_for(vs)
