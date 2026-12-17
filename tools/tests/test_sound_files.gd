@@ -9,6 +9,8 @@ const MIN_VARIATIONS := {
 	"radio_click": 2, "radio_hiss": 1, "radio_crackle": 4, "radio_squelch": 3,
 	"ak": 3, "shotgun": 3, "shotgun_combat": 3, "bullpup": 2, "bullpup_big": 2,
 	"mag_out": 1, "mag_in": 1, "bolt": 1, "pistol_mag_out": 1, "pistol_mag_in": 1, "pistol_bolt": 1, "pump": 3, "shell": 1, "dry_fire": 1, "ammo_pickup": 1,
+	"boss_roar_long": 1, "boss_roar": 6, "boss_hit": 1, "boss_pain": 3, "boss_death": 1, "boss_crash": 1,
+	"ground_rumble": 1, "ground_burst": 1,
 }
 
 func _initialize() -> void:

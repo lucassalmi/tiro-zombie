@@ -158,3 +158,18 @@ MODELOS DO POSTO MILITAR (NÃO são CC0; baixados do Sketchfab pelo Lucas em 17/
 - assets/models/posto/caixas-barris-militar : "Crates And Barrels" - autor: Mateusz Woliński (jeandiz) - https://sketchfab.com/3d-models/crates-and-barrels-5ae3c72285474862a89d69c2f2ad2246 - CC BY 4.0 (exige crédito)
 - assets/models/posto/caixa-municao : "Ammo Box" - autor: Console Art Cybernetic - https://sketchfab.com/3d-models/ammo-box-e48347c3a6cc4dcea7776a962b3c63d5 - licença Sketchfab Standard (https://sketchfab.com/licenses)
 Todos: texturas limitadas a 2048x2048 na importação; no jogo entram só alguns pedaços, reescalados (scripts/arena/posto_kit.gd).
+
+O Abominação (boss da fase 3)
+- Modelo: "Bloodthirsty Zombie Monster", de ItsKrish7 - CC BY 4.0 (exige crédito) - https://sketchfab.com/3d-models/bloodthirsty-zombie-monster-313d82df029e49afb6d4ebc6ac00bc16
+  Mudado: de 454 mil para 30 mil triângulos, com esqueleto e animações do Mixamo.
+- Animações: Mixamo (Adobe) - https://www.mixamo.com
+- Sons (cortados, engrossados e nivelados pelo Opus):
+  - boss_roar_long_1.ogg : "cloverfield roar" - autor: IcyJim - https://freesound.org/s/476083/ - CC0
+  - boss_roar_1.ogg, boss_roar_2.ogg, boss_roar_3.ogg, boss_roar_4.ogg, boss_roar_5.ogg, boss_roar_6.ogg : "big scary troll sounds" - autor: Darsycho - OpenGameArt - CC0
+  - boss_hit_1.ogg : "Monster Bite on Armor" - autor: OGsoundFX - https://freesound.org/s/423010/ - CC BY 4.0 (exige crédito)
+  - boss_pain_1.ogg : "monster_sound_medium_pain" - autor: Leadstarson - https://freesound.org/s/567998/ - CC0
+  - boss_pain_2.ogg : "pain_scream_serious_2" - autor: tschapajew - https://freesound.org/s/103533/ - Sampling+ (exige crédito)
+  - boss_pain_3.ogg : "deathe" - autor: Michel88 - https://freesound.org/s/76959/ - Sampling+ (exige crédito)
+  - boss_death_1.ogg : "Zombie scream" - autor: mrsoundguy84859983975479387597 - https://freesound.org/s/678437/ - CC0
+  - boss_crash_1.ogg : "Wall Street Crash" - autor: MagnusWaker - https://freesound.org/s/697736/ - CC0
+  - ground_rumble_1.ogg, ground_burst_1.ogg : feitos dos sons de terra e de explosão que o jogo já tinha.

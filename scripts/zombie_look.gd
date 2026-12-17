@@ -96,18 +96,20 @@ static func _scene(model_name: String) -> PackedScene:
 	return _scenes[model_name]
 
 ## Escala que deixa o modelo com TARGET_HEIGHT e a passada dele, medidas uma vez num modelo recém-criado.
-## A altura sai do corpo preso aos ossos (como a placa de vídeo desenha), em repouso: a caixa da malha
-## não serve, porque é a de antes dos ossos (deitada e minúscula).
 static func _size(model_name: String, root: Node3D) -> Dictionary:
 	if _sizes.has(model_name):
 		return _sizes[model_name]
+	var scale := TARGET_HEIGHT / model_height(root)
 	var skel := root.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
-	var to_root := Transform3D.IDENTITY
-	var n: Node = skel
-	while n != null and n != root:
-		if n is Node3D:
-			to_root = (n as Node3D).transform * to_root
-		n = n.get_parent()
+	var hips := (_to_root(skel, root) * skel.get_bone_global_rest(skel.find_bone(HIPS))).origin.y
+	_sizes[model_name] = {"scale": scale, "stride": hips * scale / (REF_HIPS_RATIO * TARGET_HEIGHT)}
+	return _sizes[model_name]
+
+## Altura do corpo preso aos ossos (como a placa de vídeo desenha), em repouso e sem a escala do nó raiz:
+## a caixa da malha não serve, porque é a de antes dos ossos (deitada e minúscula).
+static func model_height(root: Node3D) -> float:
+	var skel := root.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
+	var to_root := _to_root(skel, root)
 	var lo := 9999.0
 	var hi := -9999.0
 	for node in root.find_children("*", "MeshInstance3D", true, false):
@@ -131,10 +133,17 @@ static func _size(model_name: String, root: Node3D) -> Dictionary:
 						y += (binds[bones[i * per + k]] * verts[i]).y * w
 				lo = minf(lo, y)
 				hi = maxf(hi, y)
-	var scale := TARGET_HEIGHT / (hi - lo)
-	var hips := (to_root * skel.get_bone_global_rest(skel.find_bone(HIPS))).origin.y
-	_sizes[model_name] = {"scale": scale, "stride": hips * scale / (REF_HIPS_RATIO * TARGET_HEIGHT)}
-	return _sizes[model_name]
+	return hi - lo
+
+## Onde o esqueleto fica dentro do modelo.
+static func _to_root(skel: Skeleton3D, root: Node3D) -> Transform3D:
+	var to_root := Transform3D.IDENTITY
+	var n: Node = skel
+	while n != null and n != root:
+		if n is Node3D:
+			to_root = (n as Node3D).transform * to_root
+		n = n.get_parent()
+	return to_root
 
 static func _material(model_name: String, part: String) -> StandardMaterial3D:
 	var key := model_name + "/" + part
