@@ -5,41 +5,64 @@ const MODEL_OVER := 0.3 # o que se vê pode passar até isso da colisão
 const COLLISION_OVER := 0.5 # e a colisão pode passar até isso do que se vê
 const TALL_MODEL_MIN := 1.8
 const LOW_MODEL_MAX := 1.25 # o tiro sai a 1,35 m
-const CAMO_MATERIAL := "CamoPreto" # o camuflado preto da caminhonete (mesmo desenho da farda, em preto)
+const CAMO_MATERIAL := "CamoAzul" # camuflado azul-noturno, discreto
 const CAMO_MAX_LUM := 0.2
-const CAMO_MIN_SPREAD := 0.04 # entre os tons claros e escuros, para o desenho aparecer
-const CAMO_MAX_TINT := 0.05 # preto de verdade, sem puxar para o azul ou o vermelho
+const CAMO_MIN_SPREAD := 0.03 # entre os tons claros e escuros, para o desenho aparecer
+const CAMO_MAX_SPREAD := 0.1 # e sem exagero
+const CAMO_MIN_BLUE := 0.07 # quanto o azul passa do vermelho
 const BULLET_HEIGHT := 1.35 # altura do tiro
 const SAMPLE_STEP := 0.1
 const SAMPLE_REACH := 2 # passos de folga (0,2 m) entre onde se vê e onde o tiro bate
 
-## A lataria da caminhonete usa um camuflado preto: escuro, sem cor, com mais de um tom.
-func _check_black_camo(body: Node3D) -> void:
-	var image: Image = null
-	for mi in body.find_children("*", "MeshInstance3D", true, false):
-		var mesh_instance := mi as MeshInstance3D
-		for i in mesh_instance.mesh.get_surface_count():
-			var mat := mesh_instance.get_active_material(i) as BaseMaterial3D
-			if mat != null and mat.resource_name == CAMO_MATERIAL and mat.albedo_texture != null:
-				image = mat.albedo_texture.get_image()
-	check(image != null, "caminhonete: a lataria usa o camuflado (material %s)" % CAMO_MATERIAL)
-	if image == null:
+## A lataria da caminhonete usa um camuflado azul-noturno: escuro, azulado e discreto.
+func _check_navy_camo(body: Node3D) -> void:
+	var mat := _material(body, CAMO_MATERIAL)
+	check(mat != null and mat.albedo_texture != null, "caminhonete: a lataria usa o camuflado (material %s)" % CAMO_MATERIAL)
+	if mat == null or mat.albedo_texture == null:
 		return
+	var image := mat.albedo_texture.get_image()
 	if image.is_compressed():
 		image.decompress()
-	var lums: Array[float] = []
-	var tint := 0.0
-	for y in range(0, image.get_height(), 8):
-		for x in range(0, image.get_width(), 8):
+	var lums: Array = []
+	var blue := 0.0
+	for y in range(0, image.get_height(), 4):
+		for x in range(0, image.get_width(), 4):
 			var c := image.get_pixel(x, y)
 			lums.append(c.get_luminance())
-			tint += c.b - c.r
+			blue += c.b - c.r
 	lums.sort()
 	var mean: float = lums.reduce(func(a: float, b: float) -> float: return a + b, 0.0) / lums.size()
-	var spread := lums[int(lums.size() * 0.9)] - lums[int(lums.size() * 0.1)]
-	check(mean <= CAMO_MAX_LUM, "camuflado preto: escuro (brilho médio %.2f)" % mean)
-	check(spread >= CAMO_MIN_SPREAD, "camuflado preto: dá para ver o desenho (diferença %.2f)" % spread)
-	check(absf(tint / lums.size()) <= CAMO_MAX_TINT, "camuflado preto: sem cor (%.3f)" % (tint / lums.size()))
+	var spread: float = lums[int(lums.size() * 0.9)] - lums[int(lums.size() * 0.1)]
+	check(mean <= CAMO_MAX_LUM, "camuflado: escuro (brilho médio %.2f)" % mean)
+	check(spread >= CAMO_MIN_SPREAD and spread <= CAMO_MAX_SPREAD, "camuflado: aparece sem exagero (diferença %.2f)" % spread)
+	check(blue / lums.size() >= CAMO_MIN_BLUE, "camuflado: azul-noturno (%.3f)" % (blue / lums.size()))
+
+## Faróis e lanternas apagados: sem brilho próprio; o farol é vidro escuro e a lanterna, vermelha.
+func _check_lights_off(body: Node3D) -> void:
+	var front := _material(body, "FarolApagado")
+	var rear := _material(body, "LanternaTraseira")
+	check(front != null and not front.emission_enabled and front.albedo_color.get_luminance() < 0.5, "caminhonete: faróis apagados")
+	check(rear != null and not rear.emission_enabled and rear.albedo_color.r > 2.0 * maxf(rear.albedo_color.g, rear.albedo_color.b), "caminhonete: lanternas vermelhas e apagadas")
+
+## A .50 fica na caçamba, acima da lataria, com o cano para trás (a traseira do modelo é o -z).
+func _check_rear_gun(body: Node3D) -> void:
+	var guns := body.find_children("Metralhadora50*", "MeshInstance3D", true, false)
+	check(guns.size() == 1, "caminhonete: uma metralhadora .50")
+	if guns.size() != 1:
+		return
+	var gun := guns[0] as MeshInstance3D
+	var box: AABB = (body.global_transform.affine_inverse() * gun.global_transform) * gun.get_aabb()
+	check(box.position.z < -2.4 and box.end.z < 0.0, ".50: na caçamba, com o cano passando para trás (z %.2f a %.2f)" % [box.position.z, box.end.z])
+	check(box.end.y > 1.6, ".50: aparece por cima da lataria (%.2f m)" % box.end.y)
+
+func _material(body: Node3D, wanted: String) -> BaseMaterial3D:
+	for node in body.find_children("*", "MeshInstance3D", true, false):
+		var mi := node as MeshInstance3D
+		for i in mi.mesh.get_surface_count():
+			var mat := mi.get_active_material(i) as BaseMaterial3D
+			if mat != null and mat.resource_name == wanted:
+				return mat
+	return null
 
 ## A colisão é do tamanho do que se vê (nas coordenadas do próprio obstáculo, sem o giro).
 func _check_collision_matches_model(body: Node3D, o: Dictionary) -> void:
@@ -141,7 +164,10 @@ func _initialize() -> void:
 	var ids: Array = obs.map(func(o: Dictionary) -> String: return o["id"])
 	check(ids == ["carro", "barris", "container", "sacos", "barreira", "caixotes"], "os obstáculos do posto (%s)" % str(ids))
 	check(obs[0]["pos"] == Vector3(5, 0, -18) and obs[2]["pos"] == Vector3(-5, 0, 18), "caminhonete e container nos lugares de sempre")
-	_check_black_camo(main.arena.get_node("carro"))
+	var car: Node3D = main.arena.get_node("carro")
+	_check_navy_camo(car)
+	_check_lights_off(car)
+	_check_rear_gun(car)
 
 	for o in obs:
 		_check_collision_matches_model(main.arena.get_node(String(o["id"])), o)

@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://d225jy7521ddh"
-path="res://.godot/imported/Vehicle_Pickup_CamoPreto.png-e506841c0f0ed0385811eb59904015ea.ctex"
+uid="uid://uwjaoc8ehv28"
+path="res://.godot/imported/Vehicle_Pickup_CamoAzul.png-382751a3f6500ca0cd8e222c2eef7095.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "bc0a0f77a37b082c7db75d70cfa6f8cf"
+"md5": "cfd0b4819d98e16266d6222def0b22c3"
 }
 
 [deps]
 
-source_file="res://assets/models/arena/Vehicle_Pickup_CamoPreto.png"
-dest_files=["res://.godot/imported/Vehicle_Pickup_CamoPreto.png-e506841c0f0ed0385811eb59904015ea.ctex"]
+source_file="res://assets/models/arena/Vehicle_Pickup_CamoAzul.png"
+dest_files=["res://.godot/imported/Vehicle_Pickup_CamoAzul.png-382751a3f6500ca0cd8e222c2eef7095.ctex"]
 
 [params]
 
