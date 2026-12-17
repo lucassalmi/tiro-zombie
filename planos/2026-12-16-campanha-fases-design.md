@@ -586,25 +586,32 @@ Os números de vida, dano, tempo e distância são o primeiro chute do Opus e se
 **Por quê:** hoje o infectado pode nascer em qualquer canto da arena, e às vezes parece que surgiu do nada. Com os túneis, quem joga entende de onde a horda vem.
 
 ### O que quem joga vê
-**A boca do túnel**, uma em cada muro:
-- encostada no lado de dentro do muro, da mesma altura dele (1,4 m), saindo uns 2 m para dentro da arena, com uns 3 m de largura *(medidas do Opus, acertadas na prévia)*
-- moldura de blocos de concreto grossos, com as bordas lascadas, da mesma pedra escura do muro
-- em cima, a faixa amarela e preta de aviso, gasta
-- dentro, uma escada de concreto que desce logo na entrada e some por baixo do muro, no escuro. Como a escada desce logo na entrada, a boca baixa fica natural, igual à entrada de um porão ou de um bunker
-- uma grade de ferro na entrada, aberta, com uma das portas torta e solta de um lado: "eles arrebentaram"
-- musgo e mato em volta, como no resto do muro
+**A boca do túnel**, uma em cada muro. **Modelo aprovado pelo Lucas em 17/12** ("Aprovado"), pelas fotos em `C:\Zombie\saidas\tuneis\fotos\` (medidas no `LEIA-ME.txt` da mesma pasta):
+- **um portal de concreto colado na face de dentro do muro:** 3 m de largura, 0,3 m de espessura e a altura do muro (1,4 m), com uma capa lascada em cima
+- **na frente dele, um poço aberto com a escada:** 10 degraus de 0,2 m descem 2 m, com muretas de concreto de 0,7 m dos lados e um patamar lá embaixo
+  - ocupa 3,1 m ao longo do muro e 3,45 m para dentro da arena
+  - concreto de blocos grandes, velho e manchado, com as quinas lascadas (textura feita pelo Opus)
+- **a porta fica lá embaixo, toda abaixo do chão** (1,8 m × 1,95 m): o muro do jogo continua inteiro por cima, e o corredor passa por baixo dele e some no escuro
+- **a grade:** uma folha aberta, encostada na parede do poço; a outra arrancada, caída no patamar: "eles arrebentaram"
+- **faixa amarela e preta gasta** em cima da porta e em cima das muretas
+- **entulho** nos degraus e no chão na frente
+- **por que mudou da caixa com teto** *(decisão do Opus, aprovada nas fotos)*: a câmera olha de cima, e a primeira versão (uma caixa de concreto com teto saindo do muro) só mostrava o teto nos muros de baixo e dos lados. Com o poço aberto, a escada, a grade e a luz aparecem em qualquer muro. A foto da caixa ficou em `C:\Zombie\saidas\tuneis\versao_caixa\`.
 
 **Os efeitos** (pedido do Lucas: "adicione lá os efeitos especiais"; escolhas do Opus):
-- uma luz amarela fraca lá no fundo, que pisca de vez em quando. Fica acesa o dia todo, porque é embaixo da terra
-- fungo verde brilhando fraco nas pedras da boca e nos primeiros degraus, da cor dos esporos do Rei, bem mais fraco
+- **duas luzes amarelas fracas,** acesas o dia todo, porque é embaixo da terra:
+  - a lâmpada com grade em cima da porta, que ilumina o poço e **falha de vez em quando** *(decisão do Opus: é a que a câmera vê)*
+  - a do corredor, lá no fundo, acesa sem piscar
+- fungo verde brilhando fraco nas beiradas das muretas, nos degraus e em volta da porta, da cor dos esporos do Rei, bem mais fraco
 - esporos subindo devagar e uma névoa baixa saindo pela escada e se desfazendo na frente da boca
   - feitos só com partículas *(decisão do Opus, depois da revisão)*: a névoa de verdade do Godot continua só na luta do Rei, como manda o plano 7, para não pesar em todas as fases
 - **o gemido do túnel:** quando nasce um infectado perto de um túnel, sai um gemido baixo, com eco, lá de dentro. No máximo um a cada 4 s por túnel, para não virar um coro
 
 **As regras:**
 - o soldado não entra: a boca é um obstáculo, como o muro
-- tiro e granada batem na boca, como no muro e nos obstáculos altos
+- **o painel colado no muro segura tiro e granada,** como o muro
+- **o poço funciona como um obstáculo baixo** *(decisão do Opus, com a forma nova)*: o tiro passa por cima dele, como nos barris e nos sacos, e a granada quica em cima, na altura das muretas, sem cair na escada
 - os infectados contornam a boca
+- a metade rastejando também não passa por cima do buraco: para na beira
 - nenhum infectado entra nem sai do túnel
 
 **Onde ficam** *(decisão do Opus; os pontos exatos são medidos no plano)*:
@@ -613,7 +620,8 @@ Os números de vida, dano, tempo e distância são o primeiro chute do Opus e se
   - se a boca de 3 m não couber sem encostar no poste, ela fica até 0,5 m mais estreita nos muros dos lados
   - a barricada aprovada no plano 4 não muda. Peça da barricada em cima do muro, ao lado da boca, pode: fica natural
 - longe dos cantos (onde o helicóptero do plano 9 pousa) e dos postes
-- a câmera olha para a parte de cima da tela, então o túnel do muro de cima aparece de frente, igual à foto. O do muro de baixo aparece por trás e por cima: o teto com a faixa, o fungo e os esporos saindo. Os dos lados aparecem de lado
+- a câmera olha para a parte de cima da tela, então o túnel do muro de cima aparece de frente, com a porta e a grade, igual à foto. Nos outros, a escada aparece descendo, de cima e de lado
+- **pontos medidos no plano 8:** muro de cima `(0, 0, −28)`, muro de baixo `(0, 0, 28)`, muros dos lados `(±28, 0, 3,5)`, entre o poste (z = 0) e a barreira de concreto (z ≈ 7,6)
 
 ### Onde os infectados nascem
 - cada infectado normal nasce **num raio perto da boca de um túnel**: de 2 a 8 m da boca, do lado de dentro da arena *(números do Opus)*, e sobe do chão como hoje, com a terra e o som de sempre
@@ -633,18 +641,18 @@ Os números de vida, dano, tempo e distância são o primeiro chute do Opus e se
 - **C. O Lucas baixar um modelo pronto:** recusado. É difícil achar um que combine com a foto e com a altura do muro.
 
 ### Como fica por dentro *(decisões do Opus)*
-1. **O modelo:** o Opus faz no Blender, por script, e entrega um `.glb` com as peças separadas: a moldura, a escada, a grade, a porta torta, o fundo escuro e o ponto da luz. As texturas são próprias, mais a pedra do muro do jogo. Fica em `C:\Zombie\saidas\tuneis\`, com as fotos para o Lucas aprovar **antes** do plano.
-2. **A tabela:** os 4 túneis entram na `ArenaLayout` (posição, giro e área onde os infectados nascem), como os obstáculos.
-3. **O buraco no chão:** o desenho do chão abre um buraco embaixo da escada. É só o desenho; quem segura o soldado é a colisão da boca.
-4. **A colisão:** uma caixa por boca, mais alta que o desenho, como a do muro, para segurar tiro e granada. O mapa dos caminhos dos infectados já desvia dela, porque é feito a partir das colisões.
+1. **O modelo (pronto e aprovado):** `C:\Zombie\saidas\tuneis\boca_tunel.glb`, feito pelo Opus no Blender por script, com as peças separadas (painel, muretas, escada, corredor, grade, as duas portas, lâmpadas, fungo, entulho, faixas) e os pontos vazios das duas luzes. Texturas próprias (concreto e faixa). Já na escala do jogo, com o `+Z` virado para dentro da arena.
+2. **A tabela:** os 4 túneis entram na `ArenaLayout` (posição e giro), e a conta de "bloqueado" passa a contar as bocas, como conta os obstáculos.
+3. **O buraco no chão:** o desenho do chão abre o retângulo do poço (2 cm a mais de cada lado, embaixo das muretas). É só o desenho; quem segura o soldado é a colisão da boca.
+4. **A colisão:** duas caixas por boca. O painel, da altura da colisão do muro, segura tiro e granada. O poço, na altura das muretas (0,7 m), é um obstáculo baixo: segura o soldado, os infectados e a granada, e o tiro passa por cima. O mapa dos caminhos dos infectados desvia das duas, porque é feito a partir das colisões.
 5. **Os efeitos:** a luz que pisca, o fungo que brilha, os esporos e a névoa saem do código, com a mesma cara dos esporos do Rei, mais fracos.
 6. **O nascer:** o `main` troca o sorteio de hoje pelo sorteio perto dos túneis. O "fora da tela" usa a mesma conta da chegada do Abominação (`BossScreen.on_screen`).
 7. **O som:** o Opus faz os gemidos com eco a partir dos gemidos que o jogo já tem (`groan`), antes do plano.
 8. **Grama, flores, mato e barricada** não ficam em cima das bocas.
 
 ### Paradas para o Lucas
-- **Antes do plano:** fotos do modelo, do ângulo da câmera do jogo, de dia e de noite; e ouvir o gemido com eco.
-  - o plano 8 só é escrito depois que o Lucas aprovar os dois. O plano não faz o modelo nem o som: usa os arquivos prontos de `C:\Zombie\saidas\tuneis\`, e as medidas dele (colisão, fundo da escada, pontos das bocas, ponto da luz) saem do modelo aprovado
+- **Antes do plano (feito):** fotos do modelo, do ângulo da câmera do jogo, de dia e de noite; e ouvir o gemido com eco. **O Lucas aprovou os dois em 17/12** ("Aprovado").
+  - o plano não faz o modelo nem o som: usa `C:\Zombie\saidas\tuneis\boca_tunel.glb` e os 4 `tunnel_groan_*.ogg` de `C:\Zombie\saidas\sons\tuneis\`, e as medidas (colisão, buraco, pontos das bocas, pontos das luzes) saem do modelo aprovado
 - **No meio do plano:** fotos tiradas no jogo de cada túnel, de dia e de noite, e uma foto de cima da arena inteira com os 4.
 
 ### Ordem
@@ -1194,7 +1202,7 @@ Nomes de funções e constantes, o formato da tabela de modelos no `ZombieLook`,
 5. **Zumbi realista:** `2026-12-17-zumbi-realista-plano.md` (escrito e aprovado em 17/12; desenho aprovado na seção "Zumbi realista (plano 5)"); modelos e texturas prontos, falta o Lucas passar os 4 no Mixamo
 6. **O Abominação (boss da fase 3, antes "Grandão"):** `2026-12-17-abominacao-plano.md` (escrito em 17/12; desenho fechado na seção "O Abominação, o boss da fase 3 (plano 6)"). Plano aprovado pelo Lucas em 17/12. Modelo, as 8 animações do Mixamo e os 15 sons prontos (sons aprovados no ouvido em 17/12)
 7. **O Rei dos Esporos (boss da fase 6):** `2026-12-17-rei-dos-esporos-plano.md` (plano escrito e **aprovado pelo Lucas em 17/12**, já com as 3 fotos de referência e o olho verde; desenho aprovado em 17/12; desenho na seção "O Rei dos Esporos, o boss da fase 6 (plano 7)"). Modelo pronto e passado no Mixamo; 6 animações do Mixamo e 3 feitas pelo Opus (andar no lugar, dor e morte, em 17/12); 16 sons tratados pelo Opus e aprovados no ouvido em 17/12
-8. **Os túneis nos muros:** desenho escrito em 17/12 (seção "Túneis nos muros (plano 8)"); o plano é escrito depois que o Lucas aprovar o desenho e as fotos do modelo. Vem antes do resgate, porque a horda do resgate já sai dos túneis
+8. **Os túneis nos muros:** desenho, modelo e gemido aprovados pelo Lucas em 17/12 (seção "Túneis nos muros (plano 8)"). **Plano escrito e aprovado pelo Lucas em 17/12:** `planos/2026-12-17-tuneis-plano.md`. Vem antes do resgate, porque a horda do resgate já sai dos túneis
 9. **Resgate de helicóptero + cena final:** vem por último, porque o bombardeio mostra os bosses e a arena pronta. Desenho conversado em 17/12 (seção "Resgate de helicóptero e a cena final"); os arquivos chegaram em 17/12 e o helicóptero já foi medido; o plano é escrito depois do plano 8 e da prévia da subida
 
 O plano 5 vem depois do 4: as fotos de pôr do sol dos zumbis novos dependem do dia passando (decisão do Opus, 17/12).
