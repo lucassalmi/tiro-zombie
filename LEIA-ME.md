@@ -1,12 +1,13 @@
 # Tiro Zombie (protótipo)
 
 Shooter top-down 3D de horda de zumbis, feito no **Godot 4.7**.
-Começa com 1 zumbi e **cada zumbi morto faz nascer +2**.
+Campanha de 7 fases: cada fase tem um total de infectados, e **cada um que você mata chama mais 2** até o total da fase sair. Morreu, volta para a fase 1.
 
 ## Como jogar
 - Precisa do **Godot 4.7** instalado (use a mesma versão em todos os PCs pra não bagunçar os arquivos do projeto):
   `winget install --id GodotEngine.GodotEngine --exact --version 4.7.2`
 - Clique duas vezes em `Jogar.bat` (ou abra o projeto no Godot com `Abrir no Godot.bat` e aperte F5).
+- Para testar uma fase direto: clique duas vezes em `Jogar fase.bat` e digite o número (não conta para o recorde).
 - Os `.bat` acham o Godot sozinhos (`tools/achar-godot.bat`): procuram a instalação do winget, a pasta Downloads e o PATH.
   Se o seu Godot estiver em outro lugar, crie a variável de ambiente `GODOT_EXE` com o caminho do `.exe`.
 
@@ -24,7 +25,9 @@ Começa com 1 zumbi e **cada zumbi morto faz nascer +2**.
 
 ## Estrutura
 - `scenes/main.tscn` → cena principal (o resto é montado por código)
-- `scripts/main.gd` → câmera, horda (+2 por morte), granadas
+- `scripts/main.gd` → câmera, horda (fases e +2 por morte), granadas
+- `scripts/phases.gd` → tabela das 7 fases (total, força e quantos vivos)
+- `scripts/campaign.gd` → andamento da campanha (fase atual, +2 até o total, pausa entre fases, vitória)
 - `scripts/intro.gd` → abertura da história do fungo (câmera sobre a arena, texto e faixas de cinema; qualquer tecla pula; só na primeira partida)
 - `scripts/arena/` → a arena, um arquivo por assunto: `arena_layout.gd` (tabela com a posição de tudo), `arena.gd` (monta muros, obstáculos e decoração), `arena_ground.gd` (chão de asfalto e chão de fora), `arena_lighting.gd` (luzes, postes, névoa e partículas), `arena_navigation.gd` (por onde os zumbis contornam os obstáculos), `arena_vegetation.gd` (mato e árvores)
 - `scripts/player.gd` → jogador, armas, stamina, deslizar

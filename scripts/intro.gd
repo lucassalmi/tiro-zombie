@@ -10,7 +10,7 @@ const DURATION := 20.0
 const BLOCKS := [
 	{"start": 0.8, "end": 7.0, "lines": [
 		"Dia 41. O fungo tomou a cidade, as pessoas já não são mais as mesmas.",
-		"Seu posto base da quarentena caiu, e você está sozinho."]},
+		"Seu posto avançado da quarentena caiu, e você está sozinho."]},
 	{"start": 7.0, "end": 13.5, "lines": [
 		"Cada infectado que morre solta esporos.",
 		"E cada esporo solto no ar chama mais atenção ainda dos infectados por perto."]},

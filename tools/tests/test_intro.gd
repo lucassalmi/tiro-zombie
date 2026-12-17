@@ -53,7 +53,7 @@ func _initialize() -> void:
 	# --- texto da história e câmera ---
 	var b: Array = Intro.BLOCKS
 	check(b.size() == 3, "3 blocos de texto")
-	check(b[0]["lines"] == ["Dia 41. O fungo tomou a cidade, as pessoas já não são mais as mesmas.", "Seu posto base da quarentena caiu, e você está sozinho."], "texto do bloco 1 exato")
+	check(b[0]["lines"] == ["Dia 41. O fungo tomou a cidade, as pessoas já não são mais as mesmas.", "Seu posto avançado da quarentena caiu, e você está sozinho."], "texto do bloco 1 exato")
 	check(b[1]["lines"] == ["Cada infectado que morre solta esporos.", "E cada esporo solto no ar chama mais atenção ainda dos infectados por perto."], "texto do bloco 2 exato")
 	check(b[2]["lines"] == ["O resgate está vindo.", "Se prepare, recarregue suas armas, esteja atento e sobreviva."], "texto do bloco 3 exato")
 	check(is_equal_approx(b[0]["start"], 0.8) and is_equal_approx(b[0]["end"], 7.0), "bloco 1 de 0,8 a 7,0 s")
