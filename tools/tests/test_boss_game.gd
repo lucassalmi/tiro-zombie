@@ -91,7 +91,8 @@ func _test_no_stall_on_arrival() -> void:
 		await process_frame
 		worst = maxf(worst, (Time.get_ticks_usec() - t0) / 1000.0)
 	check(main.boss_fight != null and main.boss_fight.boss != null, "o chefe chegou nesse tempo")
-	check(worst < 60.0, "nenhum quadro trava na chegada (o pior levou %.0f ms)" % worst)
+	# com os testes rodando juntos um quadro comum chega a uns 70 ms; sem o conserto eram uns 190
+	check(worst < 120.0, "nenhum quadro trava na chegada (o pior levou %.0f ms)" % worst)
 	_revive()
 
 func _test_arrival_and_win() -> void:
