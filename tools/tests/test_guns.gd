@@ -1,5 +1,5 @@
 extends "res://tools/tests/test_base.gd"
-## Testa as 7 armas na mão do soldado: tamanho, boca do cano, pontos das mãos, coronha no ombro e layer.
+## Testa as 7 armas na mão do soldado: tamanho, boca do cano, pontos das mãos e layer.
 
 func _meshes(n: Node) -> Array:
 	return n.find_children("*", "MeshInstance3D", true, false)
@@ -17,12 +17,31 @@ func _box(rig: SoldierRig, k: String) -> AABB:
 		first = false
 	return box
 
-# medidos com o código de antes das 7 armas: nada muda na M4 e na pistola
-const M4_LEFT := Vector3(-0.02, -0.05, -0.335165)
-const PISTOL_LEFT := Vector3(-0.05, -0.06, 0.05)
-const M4_STOCK_Z := -0.0045 # ponta de trás da M4 (espaço do rig), mirando: a coronha no ombro
-const MAG_POINTS := ["left", "mag", "bolt"]
-const SHOTGUN_POINTS := ["left", "port"]
+# a pegada das mãos e a coronha no ombro são conferidas no test_grip.gd
+const MAG_POINTS := ["right", "left", "mag", "bolt"]
+const SHOTGUN_POINTS := ["right", "left", "port"]
+
+## Metal e plástico bem escuros; a madeira num marrom quente de madeira (não bege).
+func _check_colors(rig: SoldierRig) -> void:
+	var wood := 0
+	var dark := 0
+	for k in Weapons.TABLE:
+		for mi in _meshes(rig.gun_models[k]["node"]):
+			var m := mi as MeshInstance3D
+			for i in m.mesh.get_surface_count():
+				var orig := m.mesh.surface_get_material(i) as BaseMaterial3D
+				var now := m.get_active_material(i) as BaseMaterial3D
+				var label := "%s/%s" % [k, orig.resource_name]
+				if orig.resource_name.contains("Wood"):
+					wood += 1
+					var c := now.albedo_color
+					check(c.r > c.g and c.g > c.b and c.b <= c.r * 0.45, "%s: marrom de madeira (#%s)" % [label, c.to_html(false)])
+					check(c.get_luminance() < orig.albedo_color.get_luminance() * 0.75, "%s: madeira mais escura que no modelo" % label)
+				else:
+					dark += 1
+					var ratio := now.albedo_color.get_luminance() / orig.albedo_color.get_luminance()
+					check(ratio <= 0.3 and ratio >= 0.15, "%s: escurecido (%.2f da cor do modelo)" % [label, ratio])
+	check(wood >= 4 and dark >= 20, "achou madeira (%d) e o resto (%d)" % [wood, dark])
 
 func _initialize() -> void:
 	await process_frame
@@ -48,15 +67,8 @@ func _initialize() -> void:
 		var hands: Dictionary = w["hands"]
 		for p in (SHOTGUN_POINTS if w["kind"] == "shotgun" else MAG_POINTS):
 			check(hands.has(p) and reach.has_point(hands.get(p, Vector3.INF)), "%s: ponto da mão '%s' na arma" % [k, p])
-		check(rig.l_target.position.is_equal_approx(hands.get("left", Vector3.INF)), "%s: mão esquerda no ponto da arma" % k)
-		if k != "rifle" and k != "pistol": # as duas de antes ficam como estavam
-			check(b.has_point(rig.r_target.position), "%s: a mão direita segura o cabo" % k)
 		check(rig.hand_point("left").is_equal_approx(rig.gun_pivot.transform * hands.get("left", Vector3.ZERO)), "%s: hand_point no espaço do soldado" % k)
-		if w["hold"] == "rifle" and k != "shotgun_combat":
-			var stock_z: float = (rig.gun_pivot.transform * Vector3(0, 0, b.end.z)).z
-			check(absf(stock_z - M4_STOCK_Z) <= 0.06, "%s: coronha no ombro (z=%.3f, M4 %.3f)" % [k, stock_z, M4_STOCK_Z])
-	check(Vector3(Weapons.TABLE["rifle"]["hands"].get("left", Vector3.ZERO)).distance_to(M4_LEFT) <= 0.001, "M4: mão esquerda como antes")
-	check(Vector3(Weapons.TABLE["pistol"]["hands"].get("left", Vector3.ZERO)).distance_to(PISTOL_LEFT) <= 0.001, "pistola: mão esquerda como antes")
+	_check_colors(rig)
 	rig.free()
 
 	# no jogo, as armas ficam na layer do soldado (sem sombra na lanterna)
