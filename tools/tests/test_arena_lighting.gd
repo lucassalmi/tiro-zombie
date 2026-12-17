@@ -18,7 +18,6 @@ func _check_hours(arena: Arena) -> void:
 	var env: Environment = light.env
 	var centers := _lights(arena, "CenterLight")
 	var posts := _lights(arena, "PostLight")
-	var fireflies := light.find_children("Fireflies*", "CPUParticles3D", true, false)
 
 	light.set_hour(1)
 	check(env.background_color.is_equal_approx(DayCycle.hour(1)["sky"]), "fase 1: o céu da tarde")
@@ -28,13 +27,13 @@ func _check_hours(arena: Arena) -> void:
 		await process_frame
 		lit += posts.filter(func(l: OmniLight3D) -> bool: return l.light_energy > 0.0).size()
 	check(lit == 0, "fase 1: postes apagados por 2 s, o que falha também (%d quadros acesos)" % lit)
-	check(fireflies.all(func(f: CPUParticles3D) -> bool: return not f.emitting and not f.visible), "fase 1: sem vaga-lumes na tela")
+	check(not light.fireflies.visible, "fase 1: sem vaga-lumes na tela")
 
 	light.set_hour(4)
 	check(env.background_color.is_equal_approx(DayCycle.hour(4)["sky"]), "de volta à noite: o céu")
 	check(centers.all(func(l: OmniLight3D) -> bool: return l.visible and is_equal_approx(l.light_energy, 1.6)), "de volta à noite: luzes do meio")
 	check(posts.all(func(l: OmniLight3D) -> bool: return l == light.flicker_light or is_equal_approx(l.light_energy, 4.5)), "de volta à noite: postes")
-	check(fireflies.all(func(f: CPUParticles3D) -> bool: return f.emitting and f.visible), "de volta à noite: vaga-lumes")
+	check(light.fireflies.visible, "de volta à noite: vaga-lumes")
 
 	light.set_hour(2)
 	light.go_to_hour(3, 6.0)
@@ -110,12 +109,15 @@ func _initialize() -> void:
 
 	# partículas leves, sem colisão e sem sombra
 	var parts := arena.lighting.find_children("*", "CPUParticles3D", true, false)
-	check(parts.size() >= 3, "tem vaga-lumes, poeira e folhas (%d emissores)" % parts.size())
+	check(parts.size() >= 2, "tem poeira e folhas (%d emissores)" % parts.size())
+	check(arena.lighting.fireflies != null, "e os vaga-lumes (testados em test_fireflies.gd)")
 	var total := 0
 	for p in parts:
 		total += (p as CPUParticles3D).amount
 		check((p as CPUParticles3D).cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "%s sem sombra" % p.name)
 	check(total <= 200, "poucas partículas no total (%d)" % total)
+	var dust := arena.lighting.get_node("Dust") as CPUParticles3D
+	check(((dust.mesh as QuadMesh).material as StandardMaterial3D).albedo_texture != null, "a poeira é um pontinho redondo, não um quadrado")
 	check(arena.lighting.find_children("*", "CollisionObject3D", true, false).is_empty(), "luz e partículas sem colisão")
 
 	await _check_hours(arena)

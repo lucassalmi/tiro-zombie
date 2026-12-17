@@ -32,16 +32,11 @@ const FLICKER_LOW_MAX := 0.35 # na falha a energia cai para entre 0 e isto (fra�
 const FLICKER_BUZZ := 0.06 # zumbido leve de sempre (fração da energia)
 const FLICKER_BUZZ_SPEED := 37.0
 
-# partículas
-const FIREFLY_PER_LIGHT := 8
-const FIREFLY_AREA := Vector3(6.0, 1.0, 6.0) # meia-largura da caixa em volta de cada luz do meio
-const FIREFLY_HEIGHT := 1.2
-const FIREFLY_COLOR := Color(0.85, 1.0, 0.45)
-const FIREFLY_SIZE := 0.09
+# partículas (os vaga-lumes são insetos à parte: Fireflies)
 const DUST_AMOUNT := 70
 const DUST_AREA := Vector3(26.0, 1.5, 26.0)
 const DUST_COLOR := Color(0.75, 0.78, 0.85, 0.35)
-const DUST_SIZE := 0.05
+const DUST_SIZE := 0.06
 const LEAF_AMOUNT := 14
 const LEAF_COLOR := Color(0.30, 0.22, 0.10)
 const LEAF_SIZE := 0.16
@@ -55,7 +50,7 @@ var flicker_light: OmniLight3D
 var wall_material: StandardMaterial3D # a Arena entrega antes do build
 var lamps := 1.0 # o quanto as luzes estão acesas agora (0 a 1)
 var current: Dictionary # a hora que está na tela
-var _fireflies: Array[CPUParticles3D] = []
+var fireflies: Fireflies
 var _from: Dictionary
 var _to: Dictionary
 var _change_t := 0.0
@@ -140,9 +135,7 @@ func apply(h: Dictionary) -> void:
 		l.visible = lamps > LAMP_OFF
 	for l in post_lights:
 		l.light_energy = POST_LIGHT_ENERGY * lamps
-	for f in _fireflies:
-		f.emitting = lamps >= FIREFLY_MIN_LAMPS
-		f.visible = f.emitting # parar de emitir não apaga os que já estão no ar
+	fireflies.visible = lamps >= FIREFLY_MIN_LAMPS
 
 ## A hora da fase, na hora (cancela uma troca em andamento).
 func set_hour(phase: int) -> void:
@@ -193,6 +186,20 @@ func _particle_material(color: Color) -> StandardMaterial3D:
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	return m
 
+## Pontinho redondo e macio (sem ele a partícula é um quadrado).
+func _soft_dot() -> GradientTexture2D:
+	var g := Gradient.new()
+	g.offsets = PackedFloat32Array([0.0, 0.5, 1.0])
+	g.colors = PackedColorArray([Color.WHITE, Color(1, 1, 1, 0.7), Color(1, 1, 1, 0)])
+	var t := GradientTexture2D.new()
+	t.gradient = g
+	t.width = 32
+	t.height = 32
+	t.fill = GradientTexture2D.FILL_RADIAL
+	t.fill_from = Vector2(0.5, 0.5)
+	t.fill_to = Vector2(1.0, 0.5)
+	return t
+
 func _emitter(label: String, amount: int, lifetime: float, box: Vector3, size: float, color: Color, pos: Vector3) -> CPUParticles3D:
 	var p := CPUParticles3D.new()
 	p.name = label
@@ -216,14 +223,13 @@ func _emitter(label: String, amount: int, lifetime: float, box: Vector3, size: f
 
 func _build_particles() -> void:
 	# vaga-lumes em volta de cada luz do meio
-	for i in ArenaLayout.CENTER_LIGHTS.size():
-		var c: Vector3 = ArenaLayout.CENTER_LIGHTS[i]
-		var f := _emitter("Fireflies%d" % i, FIREFLY_PER_LIGHT, 7.0, FIREFLY_AREA, FIREFLY_SIZE, FIREFLY_COLOR, c + Vector3(0, FIREFLY_HEIGHT, 0))
-		f.initial_velocity_min = 0.1
-		f.initial_velocity_max = 0.35
-		_fireflies.append(f)
+	fireflies = Fireflies.new()
+	fireflies.name = "Fireflies"
+	add_child(fireflies)
+	fireflies.build()
 	# poeira no ar, subindo devagar
 	var d := _emitter("Dust", DUST_AMOUNT, 10.0, DUST_AREA, DUST_SIZE, DUST_COLOR, Vector3(0, DUST_AREA.y, 0))
+	((d.mesh as QuadMesh).material as StandardMaterial3D).albedo_texture = _soft_dot()
 	d.initial_velocity_min = 0.02
 	d.initial_velocity_max = 0.12
 	# folhas levadas pelo vento, atravessando a arena devagar

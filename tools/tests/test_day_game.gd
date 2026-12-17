@@ -46,8 +46,7 @@ func _initialize() -> void:
 	# é assim também depois de morrer: morrer recarrega a cena
 	check(_is_hour(1), "o jogo começa no fim de tarde (fase 1)")
 	check(light.center_lights.all(func(l: OmniLight3D) -> bool: return not l.visible), "e com as luzes apagadas")
-	var fireflies := light.find_children("Fireflies*", "CPUParticles3D", true, false)
-	check(fireflies.size() == 5 and fireflies.all(func(f: CPUParticles3D) -> bool: return not f.visible), "nem vaga-lumes na tela")
+	check(not light.fireflies.visible, "nem vaga-lumes na tela")
 
 	await _close_phase(1)
 	check(main.shop_open and _is_hour(1), "na espera e na loja a hora não muda")
