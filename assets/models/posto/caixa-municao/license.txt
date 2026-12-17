@@ -1,0 +1,8 @@
+Model Information:
+* title:	Ammo Box
+* source:	https://sketchfab.com/3d-models/ammo-box-e48347c3a6cc4dcea7776a962b3c63d5
+* author:	Console Art Cybernetic (https://sketchfab.com/cacybernetic)
+
+Model License:
+* license type:	SKETCHFAB Standard (https://sketchfab.com/licenses)
+* requirements:	Under basic restrictions, use worldwide, on all types of media, commercially or not, and in all types of derivative works

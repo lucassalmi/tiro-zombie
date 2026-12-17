@@ -151,3 +151,11 @@ TEXTURA DO MURO (CC0, ambientCG): "PavingStones084" 1K JPG - https://ambientcg.c
 
 Fonte - NAO e CC0 (excecao aceita pelo Lucas em 15/12/2026):
 - assets/fonts/BlackOpsOne-Regular.ttf : "Black Ops One" - The Black-Ops Project Authors - SIL Open Font License 1.1 (OFL) - https://fonts.google.com/specimen/Black+Ops+One - licenca em assets/fonts/OFL.txt
+
+MODELOS DO POSTO MILITAR (NÃO são CC0; baixados do Sketchfab pelo Lucas em 17/12/2026; cada pasta tem o license.txt):
+- assets/models/posto/sacos-de-areia : "Sandbag Barrier (Ready for Unreal Engine)" - autor: G4AGamingLabs - https://sketchfab.com/3d-models/sandbag-barrier-ready-for-unreal-engine-593800671c8e45eca93b8b7c765c0f77 - CC BY 4.0 (exige crédito)
+- assets/models/posto/barreira-de-concreto : "Concrete Barrier / Drum Barrel / Fences" - autor: Myjato - https://sketchfab.com/3d-models/concrete-barrier-drum-barrel-fences-0b6775113093414c8174982c4d9337a4 - CC BY 4.0 (exige crédito); o barril vermelho do pacote não é usado
+- assets/models/posto/cerca-arame : "Modular Chain Link Fence Set" - autor: FrodoUndead - https://sketchfab.com/3d-models/modular-chain-link-fence-set-bd85a8005ff0403cab2f1e9845016b8f - CC BY 4.0 (exige crédito)
+- assets/models/posto/caixas-barris-militar : "Crates And Barrels" - autor: Mateusz Woliński (jeandiz) - https://sketchfab.com/3d-models/crates-and-barrels-5ae3c72285474862a89d69c2f2ad2246 - CC BY 4.0 (exige crédito)
+- assets/models/posto/caixa-municao : "Ammo Box" - autor: Console Art Cybernetic - https://sketchfab.com/3d-models/ammo-box-e48347c3a6cc4dcea7776a962b3c63d5 - licença Sketchfab Standard (https://sketchfab.com/licenses)
+Todos: texturas limitadas a 2048x2048 na importação; no jogo entram só alguns pedaços, reescalados (scripts/arena/posto_kit.gd).

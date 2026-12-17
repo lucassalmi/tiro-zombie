@@ -1,0 +1,11 @@
+Model Information:
+* title:	Sandbag Barrier (Ready for Unreal Engine)
+* source:	https://sketchfab.com/3d-models/sandbag-barrier-ready-for-unreal-engine-593800671c8e45eca93b8b7c765c0f77
+* author:	G4AGamingLabs (https://sketchfab.com/G4AGamingLabs)
+
+Model License:
+* license type:	CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+* requirements:	Author must be credited. Commercial use is allowed.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "Sandbag Barrier (Ready for Unreal Engine)" (https://sketchfab.com/3d-models/sandbag-barrier-ready-for-unreal-engine-593800671c8e45eca93b8b7c765c0f77) by G4AGamingLabs (https://sketchfab.com/G4AGamingLabs) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
