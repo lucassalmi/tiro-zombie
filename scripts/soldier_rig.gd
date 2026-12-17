@@ -130,6 +130,8 @@ var move_local := Vector2.ZERO  ## direção de movimento no espaço do rig (x=d
 var move_speed := 0.0
 var recoil := 0.0
 var pump := 0.0 # bombeada depois do tiro, de 0 a 1 (quem preenche é o Player)
+var reload_step := "" # passo da recarga (veja Reloader) e quanto dele já passou
+var reload_t := 0.0
 var throw_progress := 0.0
 var _throw_w := 0.0 # 0 = mão esquerda na arma, 1 = na granada (passa de uma à outra sem saltar)
 var _left_reach: Node3D # alvo do punho esquerdo: na arma, na granada ou no caminho

@@ -21,6 +21,7 @@ const TRACED_PELLETS := [0, 4, 7] # só estes bagos deixam traço
 const PUMP_ANIM := 0.42 # a bombeada depois do tiro (casa com o som: puxa perto de 0,18 s, volta perto de 0,38 s)
 const PUMP_SOUND_AT := 0.08
 const PUMP_VOLUME := -4.0
+const RELOAD_VOLUME := -4.0
 
 const WEAPONS := Weapons.TABLE
 
@@ -46,7 +47,8 @@ var controls_locked := false
 
 var state := "aim"
 var _fire_cd := 0.0
-var _reload_t := 0.0
+var reloader := Reloader.new()
+var _fire_queued := false # clique no meio da recarga de cartuchos: atira quando ela acabar
 var _slide_t := 0.0
 var _slide_dir := Vector3.ZERO
 var _throw_t := 0.0
@@ -101,12 +103,14 @@ func _fill_arsenal() -> void:
 		max_reserve[id] = WEAPONS[id]["max_reserve"]
 
 func is_reloading() -> bool:
-	return _reload_t > 0.0
+	return reloader.active()
 
 func reload_progress() -> float:
-	if _reload_t <= 0.0:
-		return 0.0
-	return 1.0 - _reload_t / _reload_time(weapon)
+	return reloader.progress()
+
+func cancel_reload() -> void:
+	reloader.cancel()
+	_fire_queued = false
 
 ## Pausa entre fases: enche pentes e reservas, cancela a recarga e recupera um pouco de vida.
 func refill_for_phase() -> void:
@@ -114,7 +118,7 @@ func refill_for_phase() -> void:
 		ammo[w] = WEAPONS[w]["mag"]
 		if max_reserve[w] >= 0:
 			reserve[w] = max_reserve[w]
-	_reload_t = 0.0
+	cancel_reload()
 	health = minf(max_health, health + PHASE_HEAL)
 
 func _physics_process(delta: float) -> void:
@@ -152,10 +156,7 @@ func _physics_process(delta: float) -> void:
 		give_primary(Weapons.next_primary(primary))
 	if not locked and Input.is_action_just_pressed("reload"):
 		_start_reload()
-	if _reload_t > 0.0:
-		_reload_t -= delta
-		if _reload_t <= 0.0:
-			_finish_reload()
+	_tick_reload(delta)
 
 	# ----- estado -----
 	var wants_sprint := not locked and Input.is_action_pressed("sprint") and move_dir.length() > 0.3 and not _sprint_lock
@@ -230,12 +231,16 @@ func _physics_process(delta: float) -> void:
 	var trigger: bool = not locked and (Input.is_action_pressed("shoot") if w["auto"] else Input.is_action_just_pressed("shoot"))
 	if trigger and state == "aim":
 		if is_reloading():
-			pass
+			_interrupt_reload()
 		elif ammo[weapon] <= 0:
 			if Input.is_action_just_pressed("shoot"):
 				main.sfx.play("click", -9.0)
 				_start_reload()
 		elif _fire_cd <= 0.0:
+			_shoot()
+	if _fire_queued and not is_reloading():
+		_fire_queued = false # fora da mira o tiro da fila é descartado, para não sair de surpresa depois
+		if state == "aim" and not locked and ammo[weapon] > 0:
 			_shoot()
 
 	# ----- visual -----
@@ -248,6 +253,8 @@ func _physics_process(delta: float) -> void:
 		rig.state = state
 	rig.throw_progress = clamp(_throw_t / 0.5, 0.0, 1.0)
 	rig.pump = pump_progress()
+	rig.reload_step = reloader.step()
+	rig.reload_t = reloader.step_progress()
 	rig.update_rig(delta)
 	flashlight.visible = state == "aim" or state == "throw"
 
@@ -259,7 +266,7 @@ func _switch(w: String) -> void:
 	if w == weapon or state == "throw":
 		return
 	weapon = w
-	_reload_t = 0.0
+	cancel_reload()
 	_pump_t = 0.0
 	_fire_cd = 0.25
 	rig.set_weapon(w)
@@ -272,38 +279,46 @@ func give_primary(id: String) -> bool:
 	primary = id
 	ammo[id] = WEAPONS[id]["mag"]
 	reserve[id] = max_reserve[id]
-	_reload_t = 0.0
+	cancel_reload()
 	_pump_t = 0.0
 	weapon = id # direto: o _switch recusa durante a granada
 	rig.set_weapon(id)
 	_fire_cd = 0.25
 	return true
 
-func _reload_time(id: String) -> float:
-	var w: Dictionary = WEAPONS[id]
-	return float(w.get("reload", float(w.get("shell_time", 0.0)) * w["mag"]))
-
 func _start_reload() -> void:
-	if _reload_t > 0.0:
-		return
-	var w: Dictionary = WEAPONS[weapon]
-	if ammo[weapon] >= w["mag"]:
-		return
-	if reserve[weapon] == 0:
-		return
-	_reload_t = _reload_time(weapon)
-	main.sfx.play("reload", -5.0)
+	if not reloader.active():
+		reloader.start(WEAPONS[weapon], ammo[weapon], reserve[weapon])
 
-func _finish_reload() -> void:
-	var w: Dictionary = WEAPONS[weapon]
-	var need: int = w["mag"] - ammo[weapon]
-	if reserve[weapon] < 0:
-		ammo[weapon] = w["mag"]
-	else:
-		var take: int = min(need, reserve[weapon])
-		ammo[weapon] += take
+## Anda a recarga: toca o barulho e põe a munição na hora de cada passo.
+func _tick_reload(delta: float) -> void:
+	for e in reloader.tick(delta):
+		if e.begins_with("sound:"):
+			main.sfx.play(WEAPONS[weapon]["snd_prefix"] + e.trim_prefix("sound:"), RELOAD_VOLUME)
+		elif e == "mag_in":
+			_load_mag()
+		elif e == "shell":
+			_load_shell()
+
+func _load_mag() -> void:
+	var take: int = WEAPONS[weapon]["mag"] - ammo[weapon]
+	if reserve[weapon] >= 0:
+		take = mini(take, reserve[weapon])
 		reserve[weapon] -= take
-	_reload_t = 0.0
+	ammo[weapon] += take
+
+func _load_shell() -> void:
+	if reserve[weapon] == 0 or ammo[weapon] >= WEAPONS[weapon]["mag"]:
+		return
+	ammo[weapon] += 1
+	if reserve[weapon] > 0:
+		reserve[weapon] -= 1
+
+## Só as escopetas: com um cartucho no pente, o clique corta a recarga e o tiro sai quando ela acabar.
+func _interrupt_reload() -> void:
+	if WEAPONS[weapon]["kind"] == "shotgun" and ammo[weapon] >= 1:
+		reloader.interrupt()
+		_fire_queued = true
 
 func _shoot() -> void:
 	var w: Dictionary = WEAPONS[weapon]
@@ -411,6 +426,7 @@ func take_damage(amount: float) -> void:
 		health = 0.0
 		dead = true
 		state = "dead"
+		cancel_reload()
 		rig.play_once("Death", 0.1)
 		died.emit()
 

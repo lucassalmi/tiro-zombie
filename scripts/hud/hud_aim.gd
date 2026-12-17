@@ -44,6 +44,8 @@ static func _draw_reticle(hud: Hud, player: Player, s: float) -> void:
 	var red := Color(HudStyle.RED.r, HudStyle.RED.g, HudStyle.RED.b, fade)
 	var yellow := Color(HudStyle.YELLOW.r, HudStyle.YELLOW.g, HudStyle.YELLOW.b, fade)
 
+	var shells: bool = state == "reload" and Player.WEAPONS[player.weapon]["kind"] == "shotgun" # cartuchos entrando
+
 	# anel
 	var top := -PI * 0.5
 	_arc(hud, m, r, 0.0, TAU, Color(1, 1, 1, 0.13 * fade), w)
@@ -53,14 +55,15 @@ static func _draw_reticle(hud: Hud, player: Player, s: float) -> void:
 		"low":
 			_arc(hud, m, r, top, top + TAU * float(ammo) / float(mag), red, w)
 		"reload":
-			_arc(hud, m, r, top, top + TAU * clampf(player.reload_progress(), 0.0, 1.0), yellow, w)
+			var fill := float(ammo) / float(mag) if shells else clampf(player.reload_progress(), 0.0, 1.0)
+			_arc(hud, m, r, top, top + TAU * fill, yellow, w)
 
-	# número da munição (não aparece recarregando)
-	if state != "reload":
+	# número da munição (recarregando, só o das escopetas, que sobe a cada cartucho)
+	if state != "reload" or shells:
 		var shake := Vector2.ZERO
 		if state == "empty":
 			shake = Vector2(randf_range(-2.0, 2.0), randf_range(-2.0, 2.0)) * s
-		var num_col := cream if state == "ok" else red
+		var num_col := yellow if shells else (cream if state == "ok" else red)
 		var size := roundi(15.0 * s)
 		HudStyle.text(hud, st, m + Vector2(32.0 * s, size * 0.35) + shake, str(ammo), size, num_col)
 	# avisos embaixo
