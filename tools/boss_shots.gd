@@ -5,7 +5,8 @@ extends SceneTree
 # Cenas: chao (o piso de cima, parado, para conferir que ele não mudou),
 #        limpo (o mesmo piso depois de a terra abrir e sumir: tem de sair igual),
 #        terra (6 momentos da terra se abrindo), luta (rugido, investida, tonto, caído, cratera),
-#        anim <nome> (quadros de lado a cada 0,2 s de uma animação dele).
+#        anim <nome> (quadros de lado a cada 0,2 s de uma animação dele),
+#        rei_anim <nome> (o mesmo para o Rei dos Esporos, a cada 0,1 s).
 # Rodar as cenas do jogo com --fixed-fps 60, para os momentos saírem sempre iguais.
 
 const SIZE := Vector2i(1600, 900)
@@ -30,8 +31,8 @@ func _initialize() -> void:
 	DirAccess.make_dir_recursive_absolute(out_dir)
 	root.size = SIZE
 	await process_frame
-	if scene == "anim":
-		await _anim(args[2] if args.size() > 2 else "Walk")
+	if scene == "anim" or scene == "rei_anim":
+		await _anim(args[2] if args.size() > 2 else "Walk", scene == "rei_anim")
 		print("fotos salvas em ", out_dir)
 		quit()
 		return
@@ -166,7 +167,7 @@ func _fight_scene() -> void:
 
 # ---------------- animação de lado ----------------
 
-func _anim(n: String) -> void:
+func _anim(n: String, rei := false) -> void:
 	var stage := Node3D.new()
 	root.add_child(stage)
 	var env := WorldEnvironment.new()
@@ -179,19 +180,23 @@ func _anim(n: String) -> void:
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-45, 40, 0)
 	stage.add_child(sun)
-	var model := AbominacaoLook.build()
+	var model := ReiLook.build() if rei else AbominacaoLook.build()
 	stage.add_child(model)
 	var side := Camera3D.new()
-	side.fov = 35.0
+	side.fov = 40.0 if rei else 35.0
 	stage.add_child(side)
-	side.look_at_from_position(Vector3(7, 1.5, 0), Vector3(0, 1.35, 0))
+	if rei: # 3 m de altura e braços que sobem a 4,3 m no tapa
+		side.look_at_from_position(Vector3(10, 2.2, 0), Vector3(0, 1.9, 0))
+	else:
+		side.look_at_from_position(Vector3(7, 1.5, 0), Vector3(0, 1.35, 0))
 	var player: AnimationPlayer = model.find_children("*", "AnimationPlayer", true, false)[0]
-	var full := AbominacaoLook.anim_name(n)
+	var full := ReiLook.anim_name(n) if rei else AbominacaoLook.anim_name(n)
+	var step := 0.1 if rei else 0.2
 	player.play(full)
 	player.speed_scale = 0.0
 	var i := 0
-	while i * 0.2 < player.get_animation(full).length:
-		player.seek(i * 0.2, true)
+	while i * step < player.get_animation(full).length:
+		player.seek(i * step, true)
 		await _save("%s_%02d" % [n.to_lower(), i], 2)
 		i += 1
 

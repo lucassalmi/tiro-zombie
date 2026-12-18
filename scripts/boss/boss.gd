@@ -96,11 +96,16 @@ func _on_death() -> void:
 func _play_punch() -> Vector2:
 	return Vector2.ZERO
 
+## Começou a andar sem passar pela subida (os testes e o atalho de fotos chamam): o que o boss prepara para a luta.
+func _enter_walk() -> void:
+	pass
+
 ## Fim da subida (os testes também chamam, para pular direto para a luta).
 func start_walking() -> void:
 	model.position.y = 0.0
 	collision_layer = BOSS_LAYER
 	_set_state("walk")
+	_enter_walk()
 
 func is_dead() -> bool:
 	return state == "dead"

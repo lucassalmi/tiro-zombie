@@ -15,6 +15,7 @@ const TOES := ["mixamorig_LeftToeBase", "mixamorig_RightToeBase"]
 const SAMPLES := 24
 const WALK_SWAY := 0.3 # o balanço do corpo no ciclo, no lugar (m)
 const RUN_SWAY := 0.15
+const GAIT_TOLERANCE := 0.15 # a velocidade que o boss usa para andar fica a 15% da medida na animação
 const HURT_FEET := 0.02 # pés presos na dor (m)
 const LIE_HEIGHT := 0.6 # deitado: quadril e cabeça abaixo disto (m)
 const BLENDER_LIMIT := 0.5 # a maior diferença para o Blender, em cm do arquivo
@@ -175,6 +176,31 @@ func _span(ap: AnimationPlayer, skel: Skeleton3D, anim_name: String, bone: Strin
 			span = maxf(span, a.distance_to(b))
 	return span
 
+## A velocidade do pé apoiado, em m/s do jogo: a média da velocidade do pé para trás nos quadros em que ela passa de
+## 60% do pico (o percentil 90), dos dois pés. É o que o boss usa para tocar a animação na velocidade em que anda.
+func _stance_speed(ap: AnimationPlayer, skel: Skeleton3D, anim_name: String) -> float:
+	var length := ap.get_animation(look.anim_name(anim_name)).length
+	var frames := int(length * 60.0)
+	var total := 0.0
+	for foot in FEET:
+		var zs: Array[float] = []
+		for i in frames:
+			zs.append(_bone_at(ap, skel, anim_name, minf(float(i) / 60.0, length - 0.0001), foot).z)
+		var vel: Array[float] = []
+		for i in range(1, zs.size()):
+			vel.append((zs[i - 1] - zs[i]) * 60.0)
+		var sorted := vel.duplicate()
+		sorted.sort()
+		var peak: float = sorted[int(sorted.size() * 0.9)]
+		var sum := 0.0
+		var n := 0
+		for v in vel:
+			if v >= peak * 0.6:
+				sum += v
+				n += 1
+		total += sum / maxf(float(n), 1.0)
+	return total / float(FEET.size())
+
 func _check_motion(_model: Node3D, ap: AnimationPlayer, skel: Skeleton3D) -> void:
 	var walk := ap.get_animation(look.anim_name("Walk"))
 	var thigh := skel.find_bone(THIGH)
@@ -187,6 +213,11 @@ func _check_motion(_model: Node3D, ap: AnimationPlayer, skel: Skeleton3D) -> voi
 	check(sway < WALK_SWAY, "Walk: anda no lugar (o quadril passeia %.2f m)" % sway)
 	sway = _span(ap, skel, "Run", HIPS)
 	check(sway < RUN_SWAY, "Run: anda no lugar (o quadril passeia %.2f m)" % sway)
+	var rei: GDScript = load("res://scripts/boss/rei_dos_esporos.gd")
+	var walked := _stance_speed(ap, skel, "Walk")
+	check(absf(rei.WALK_ANIM_SPEED - walked) <= walked * GAIT_TOLERANCE, "Walk: o pé apoiado anda %.2f m/s e o boss usa %.2f" % [walked, rei.WALK_ANIM_SPEED])
+	var ran := _stance_speed(ap, skel, "Run")
+	check(absf(rei.RUN_ANIM_SPEED - ran) <= ran * GAIT_TOLERANCE, "Run: o pé apoiado anda %.2f m/s e o boss usa %.2f" % [ran, rei.RUN_ANIM_SPEED])
 	var length := ap.get_animation(look.anim_name("HitReact")).length
 	for foot in FEET:
 		var first := _bone_at(ap, skel, "HitReact", 0.0, foot)

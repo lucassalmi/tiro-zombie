@@ -5,7 +5,10 @@ extends Node3D
 
 signal boss_killed
 
-const BOSSES := {"abominacao": preload("res://scripts/boss/abominacao.gd")} # o plano 7 põe o Rei dos Esporos aqui (cada um tem `make_spec()`)
+const BOSSES := { # cada boss tem `make_spec()` e entra aqui
+	"abominacao": preload("res://scripts/boss/abominacao.gd"),
+	"rei_dos_esporos": preload("res://scripts/boss/rei_dos_esporos.gd"),
+}
 const EXTRA_GROUP := "boss_extras" # os infectados que o boss chama: não contam na fase
 const ARRIVAL_DELAY := 1.0
 const ARRIVAL_MESSAGE_TIME := 3.0
