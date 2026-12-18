@@ -41,7 +41,7 @@ func _shoot(id: String) -> void:
 	Weapons.darken(gun) # as mesmas cores que a arma tem na mão do soldado
 	gun.transform = Transform3D(Basis.from_euler(w["fix_rot"] * (PI / 180.0)), w["fix_pos"])
 	view.add_child(gun)
-	var box := gun.transform * SoldierRig._local_aabb(gun)
+	var box := gun.transform * SoldierRig.local_aabb(gun)
 
 	var cam := Camera3D.new()
 	cam.projection = Camera3D.PROJECTION_ORTHOGONAL

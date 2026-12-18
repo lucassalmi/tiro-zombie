@@ -66,7 +66,7 @@ func _material(body: Node3D, wanted: String) -> BaseMaterial3D:
 
 ## A colisão é do tamanho do que se vê (nas coordenadas do próprio obstáculo, sem o giro).
 func _check_collision_matches_model(body: Node3D, o: Dictionary) -> void:
-	var box := SoldierRig._local_aabb(body)
+	var box := SoldierRig.local_aabb(body)
 	var half := Vector2(o["size"].x, o["size"].z) / 2.0
 	var low := Vector2(box.position.x, box.position.z)
 	var high := Vector2(box.end.x, box.end.z)

@@ -17,7 +17,7 @@ func _ready() -> void:
 	add_child(_vis)
 	if kind == "grenade":
 		var g: Node3D = load("res://assets/models/grenade.glb").instantiate()
-		var box := SoldierRig._local_aabb(g)
+		var box := SoldierRig.local_aabb(g)
 		var s: float = 0.35 / max(box.size.x, box.size.y)
 		g.scale = Vector3.ONE * s
 		g.position = -box.get_center() * s

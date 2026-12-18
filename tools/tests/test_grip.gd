@@ -487,7 +487,7 @@ func _check_grenade(k: String) -> void:
 		var hand: Transform3D = pose["LeftHand"]
 		var along := hand.basis.y.normalized()
 		var palm := hand.origin + along * 0.075 + hand.basis.z.normalized() * 0.045
-		var box: AABB = SoldierRig._local_aabb(rig.grenade)
+		var box: AABB = SoldierRig.local_aabb(rig.grenade)
 		var center: Vector3 = rig.grenade.global_transform * box.get_center()
 		check(rig.grenade.is_visible_in_tree(), "%s: aparece na mão" % who)
 		_le(center.distance_to(palm), 0.02, 0.01, "%s: na palma (m)" % who)

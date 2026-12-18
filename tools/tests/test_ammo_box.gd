@@ -16,7 +16,7 @@ func _initialize() -> void:
 	check(boxes == 0, "nenhuma caixa feita em código (%d)" % boxes)
 	var piece := pickup.find_child("municao", true, false) as Node3D
 	check(piece != null and not meshes.is_empty(), "tem a caixa de munição do posto")
-	var size := SoldierRig._local_aabb(pickup).size
+	var size := SoldierRig.local_aabb(pickup).size
 	var longest := maxf(size.x, maxf(size.y, size.z))
 	check(longest >= 0.45 and longest <= 0.55, "do tamanho de uma caixa de ~50 cm (%.2f)" % longest)
 

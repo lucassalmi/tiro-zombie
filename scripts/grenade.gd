@@ -23,7 +23,7 @@ func _ready() -> void:
 	shape.shape = sph
 	add_child(shape)
 	var g: Node3D = load("res://assets/models/grenade.glb").instantiate()
-	var box := SoldierRig._local_aabb(g)
+	var box := SoldierRig.local_aabb(g)
 	var s: float = 0.16 / max(box.size.x, box.size.y)
 	g.scale = Vector3.ONE * s
 	g.position = -box.get_center() * s

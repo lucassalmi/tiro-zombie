@@ -171,6 +171,7 @@ var _placed := false
 var _on_shoulder := false # a coronha está no ombro nesta pose
 var _stance: PoseOverlay
 var _stance_w := 1.0
+var _layers_tween: Tween
 var r_pole: Node3D
 var l_pole: Node3D
 var grenade_hand: Node3D ## alvo do punho esquerdo no arremesso
@@ -239,7 +240,7 @@ func _ready() -> void:
 		Weapons.darken(g)
 		var fix := Transform3D(Basis.from_euler(w["fix_rot"] * (PI / 180.0)), w["fix_pos"])
 		g.transform = fix
-		var box := fix * _local_aabb(g)
+		var box := fix * local_aabb(g)
 		var s: float = w["length"] / box.size.x
 		var holder := Node3D.new()
 		holder.name = k
@@ -281,7 +282,7 @@ func _ready() -> void:
 	skel.add_child(palm)
 	palm.bone_name = _bone("hand_l")
 	grenade = load("res://assets/models/grenade.glb").instantiate()
-	var gb := _local_aabb(grenade)
+	var gb := local_aabb(grenade)
 	var unit: float = 1.0 / skel.global_transform.basis.get_scale().x # o esqueleto tem escala própria
 	grenade.scale *= GRENADE_SIZE / (maxf(gb.size.x, maxf(gb.size.y, gb.size.z)) * grenade.scale.x) * unit
 	grenade.position = GRENADE_IN_PALM * unit - grenade.basis * gb.get_center()
@@ -709,12 +710,39 @@ func _square_up(delta: float) -> void:
 	_stance.entries[1][1] = Vector3(0, -rad_to_deg(atan2(-look.x, -look.z)) - turn, 0)
 	_stance.entries[2][1] = Vector3(0, -REACH_DEG if rifle else 0.0, 0)
 
+## Liga ou desliga as camadas que o jogo põe por cima da animação (mira, postura, deslizar e mãos na arma).
+## O resgate e a cena final desligam: quem manda é a animação. Com `fade` > 0 a força desce até 0 nesse tempo e só então
+## cada camada desliga. Ligar volta tudo com força 1.
+func set_game_layers(on: bool, fade := 0.0) -> void:
+	var layers: Array[SkeletonModifier3D] = [ik, _stance, overlay, hand_grip]
+	if _layers_tween != null:
+		_layers_tween.kill()
+		_layers_tween = null
+	if on:
+		for m in layers:
+			m.active = true
+			m.influence = 1.0
+		_cur_anim = "" # o próximo update_rig volta a tocar a animação do jogo, mesmo que a de antes fosse a mesma
+		return
+	_on_shoulder = false
+	if fade <= 0.0:
+		for m in layers:
+			m.active = false
+		return
+	_layers_tween = create_tween()
+	_layers_tween.set_parallel(true)
+	for m in layers:
+		_layers_tween.tween_property(m, "influence", 0.0, fade)
+	_layers_tween.chain().tween_callback(func() -> void:
+		for m in layers:
+			m.active = false)
+
 ## Osso na pose só da animação (antes dos ajustes), no espaço do soldado.
 func _bone_at(key: String) -> Transform3D:
 	var bone := skel.find_bone(_bone(key))
 	return global_transform.affine_inverse() * skel.global_transform * skel.get_bone_global_pose(bone)
 
-static func _local_aabb(root: Node3D) -> AABB:
+static func local_aabb(root: Node3D) -> AABB:
 	var box := AABB()
 	var first := true
 	for mi in root.find_children("*", "MeshInstance3D", true, false):

@@ -30,7 +30,7 @@ func _test_piece(id: String) -> void:
 	var piece := PostoKit.make(id)
 	var meshes := piece.find_children("*", "MeshInstance3D", true, false)
 	check(piece.name == id and not meshes.is_empty(), "%s montada, com malha (%d)" % [id, meshes.size()])
-	var box := SoldierRig._local_aabb(piece)
+	var box := SoldierRig.local_aabb(piece)
 	var size := PostoKit.size(id)
 	check(size.is_equal_approx(box.size), "%s: size() é a caixa da peça (%s e %s)" % [id, size, box.size])
 	check(absf(box.position.y) <= 0.01, "%s: base no chão (%.3f)" % [id, box.position.y])
