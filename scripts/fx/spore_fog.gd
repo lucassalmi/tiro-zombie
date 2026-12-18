@@ -19,6 +19,9 @@ const WISP_AMOUNT_PER_AREA := 24.0 / 9.0 # a névoa de 3 m tem uns 24 fiapos
 const WISP_AMOUNT_MIN := 6
 const SPORE_AMOUNT_PER_AREA := 60.0 / 9.0 # e uns 60 esporos
 const SPORE_AMOUNT_MIN := 12
+const WISP_SCALE_MIN := 0.55 # o tamanho de um fiapo, em metros por metro de raio da névoa
+const WISP_SCALE_MAX := 0.85
+const SPORE_ALPHA := 0.9
 
 const SHADER := """
 shader_type fog;
@@ -184,8 +187,11 @@ func _apply() -> void:
 func _count(per_area: float, minimum: int) -> int:
 	return maxi(minimum, roundi(per_area * _radius * _radius))
 
-func _wisp_particles() -> CPUParticles3D:
-	var p := _particles("Fiapos", _count(WISP_AMOUNT_PER_AREA, WISP_AMOUNT_MIN), 3.0)
+## Fiapos de fumaça verde soltos no mundo (a névoa do Rei e a do túnel usam este mesmo). Quem chama escolhe de onde saem
+## (a forma), a direção, a velocidade, a vida e o tamanho (`scale_amount_*`, hoje o de uma névoa de raio 1).
+## `alpha_scale` multiplica o alfa da cor.
+static func wisp_emitter(amount: int, alpha_scale := 1.0) -> CPUParticles3D:
+	var p := _emitter(amount)
 	if _wisp_material == null:
 		_wisp_material = StandardMaterial3D.new() # iluminado e transparente: a lanterna e as luzes da arena a pintam
 		_wisp_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -200,7 +206,7 @@ func _wisp_particles() -> CPUParticles3D:
 	quad.size = Vector2.ONE
 	quad.material = _wisp_material
 	p.mesh = quad
-	p.color = WISP_COLOR
+	p.color = Color(WISP_COLOR.r, WISP_COLOR.g, WISP_COLOR.b, WISP_COLOR.a * alpha_scale)
 	p.gravity = Vector3(0.0, 0.18, 0.0)
 	p.initial_velocity_min = 0.1
 	p.initial_velocity_max = 0.35
@@ -210,13 +216,14 @@ func _wisp_particles() -> CPUParticles3D:
 	grow.add_point(Vector2(0.0, 0.5))
 	grow.add_point(Vector2(1.0, 1.0))
 	p.scale_amount_curve = grow
-	p.scale_amount_min = _radius * 0.55
-	p.scale_amount_max = _radius * 0.85
+	p.scale_amount_min = WISP_SCALE_MIN
+	p.scale_amount_max = WISP_SCALE_MAX
 	p.color_ramp = _fade_ramp(0.3)
 	return p
 
-func _spore_particles() -> CPUParticles3D:
-	var p := _particles("Esporos", _count(SPORE_AMOUNT_PER_AREA, SPORE_AMOUNT_MIN), 4.0)
+## Esporos que brilham, soltos no mundo (a névoa do Rei e a do túnel). Mesmas regras do `wisp_emitter`.
+static func spore_emitter(amount: int, alpha_scale := 1.0) -> CPUParticles3D:
+	var p := _emitter(amount)
 	if _spore_material == null:
 		_spore_material = StandardMaterial3D.new()
 		_spore_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -229,7 +236,7 @@ func _spore_particles() -> CPUParticles3D:
 	quad.size = Vector2(0.06, 0.06)
 	quad.material = _spore_material
 	p.mesh = quad
-	p.color = Color(HudStyle.SPORE.r, HudStyle.SPORE.g, HudStyle.SPORE.b, 0.9)
+	p.color = Color(HudStyle.SPORE.r, HudStyle.SPORE.g, HudStyle.SPORE.b, SPORE_ALPHA * alpha_scale)
 	p.gravity = Vector3(0.0, 0.05, 0.0)
 	p.initial_velocity_min = 0.05
 	p.initial_velocity_max = 0.25
@@ -238,27 +245,42 @@ func _spore_particles() -> CPUParticles3D:
 	p.color_ramp = _fade_ramp(0.15)
 	return p
 
-## O disco da base: do chão até a altura da névoa, dentro do raio.
-func _particles(label: String, amount: int, lifetime: float) -> CPUParticles3D:
+## A base das duas: no mundo (a fumaça fica onde nasceu) e sem sombra.
+static func _emitter(amount: int) -> CPUParticles3D:
 	var p := CPUParticles3D.new()
-	p.name = label
 	p.amount = amount
+	p.local_coords = false
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	p.layers = ZombieLook.RENDER_LAYER
+	return p
+
+func _wisp_particles() -> CPUParticles3D:
+	var p := wisp_emitter(_count(WISP_AMOUNT_PER_AREA, WISP_AMOUNT_MIN))
+	p.scale_amount_min = _radius * WISP_SCALE_MIN
+	p.scale_amount_max = _radius * WISP_SCALE_MAX
+	_shape_as_disc(p, "Fiapos", 3.0)
+	return p
+
+func _spore_particles() -> CPUParticles3D:
+	var p := spore_emitter(_count(SPORE_AMOUNT_PER_AREA, SPORE_AMOUNT_MIN))
+	_shape_as_disc(p, "Esporos", 4.0)
+	return p
+
+## O disco da base: do chão até a altura da névoa, dentro do raio.
+func _shape_as_disc(p: CPUParticles3D, label: String, lifetime: float) -> void:
+	p.name = label
 	p.lifetime = lifetime
 	p.preprocess = lifetime
-	p.local_coords = false
 	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
 	p.emission_ring_axis = Vector3.UP
 	p.emission_ring_radius = _radius * 0.9
 	p.emission_ring_inner_radius = 0.0
 	p.emission_ring_height = _height * 0.6
 	p.position.y = _height * 0.35
-	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	p.layers = ZombieLook.RENDER_LAYER
 	add_child(p)
-	return p
 
 ## Aparece depressa e some no fim da vida da partícula.
-func _fade_ramp(fade_in: float) -> Gradient:
+static func _fade_ramp(fade_in: float) -> Gradient:
 	var g := Gradient.new()
 	g.offsets = PackedFloat32Array([0.0, fade_in, 1.0])
 	g.colors = PackedColorArray([Color(1, 1, 1, 0), Color(1, 1, 1, 1), Color(1, 1, 1, 0)])

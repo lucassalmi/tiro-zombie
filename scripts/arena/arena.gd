@@ -13,6 +13,7 @@ var lighting: ArenaLighting
 var navigation: ArenaNavigation
 var decor: Node3D
 var vegetation: ArenaVegetation
+var tunnels: Array[TunnelMouth] = []
 var _wall_material: StandardMaterial3D # a luz muda a cor dele conforme a hora do dia
 
 func build() -> void:
@@ -24,6 +25,7 @@ func build() -> void:
 	_build_obstacles()
 	_build_decor()
 	_build_vegetation()
+	_build_tunnels()
 	PostoKit.size("municao") # já carrega a caixa de munição: a primeira que cair não engasga o jogo
 	navigation = ArenaNavigation.new()
 	navigation.name = "Navigation"
@@ -146,6 +148,15 @@ func _build_vegetation() -> void:
 	vegetation = ArenaVegetation.new()
 	add_child(vegetation)
 	vegetation.build()
+
+## Uma boca de túnel por linha de ArenaLayout.TUNNELS (antes do mapa de navegação: ele desvia das bocas).
+func _build_tunnels() -> void:
+	for row in ArenaLayout.TUNNELS:
+		var mouth := TunnelMouth.new()
+		mouth.name = row["id"]
+		mouth.setup(row)
+		add_child(mouth)
+		tunnels.append(mouth)
 
 ## Peças que não precisam de sombra (props pequenos, lado de fora): menos trabalho para a placa de vídeo.
 func _no_shadows(node: Node3D, layer: String) -> void:

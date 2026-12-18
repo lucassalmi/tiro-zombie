@@ -52,6 +52,17 @@ func _initialize() -> void:
 	check(walls == 4, "quatro muros de pedra (%d)" % walls)
 	check(striped == 0, "nenhum muro com faixa amarela por cima (%d com mais de uma malha)" % striped)
 
+	# buracos no chão: um por boca de túnel, do jeito que o shader lê (x mínimo, z mínimo, x máximo, z máximo)
+	var ground_mat: ShaderMaterial = arena.ground.material
+	var holes: PackedVector4Array = ground_mat.get_shader_parameter("holes")
+	check(ground_mat.get_shader_parameter("hole_count") == ArenaLayout.TUNNELS.size(), "o chão sabe quantos buracos tem (%s)" % str(ground_mat.get_shader_parameter("hole_count")))
+	check(ground_mat.get_shader_parameter("hole_count") == 4, "quatro buracos")
+	for i in ArenaLayout.TUNNELS.size():
+		var rect := ArenaLayout.tunnel_hole_rect(ArenaLayout.TUNNELS[i])
+		var want := Vector4(rect.position.x, rect.position.y, rect.end.x, rect.end.y)
+		check(holes.size() > i and (holes[i] - want).length() < 0.001, "o buraco %d é o retângulo da escada (%s)" % [i, str(holes[i] if holes.size() > i else "faltando")])
+	check(ground_mat.shader.code.contains("discard") and ArenaGround.MAX_HOLES >= ArenaLayout.TUNNELS.size(), "o shader fura o chão e cabem todos os buracos")
+
 	# desempenho: props pequenos, árvores e o lado de fora não projetam sombra (só obstáculos e postes projetam; a cerca do muro tem teste próprio)
 	var heavy := 0
 	var n_fora := 0

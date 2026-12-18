@@ -39,6 +39,8 @@ func _horizontal(v: Vector3) -> Vector3:
 	return v.normalized()
 
 const MAX_DETOUR := 1.6 # o caminho não passa de 1,6 vez a linha reta
+const MOUTH_SPAWN_GAP := 1.5 # o ponto de nascimento do meio dos muros fica tanto na frente da boca do túnel
+const AROUND_MAX := 15.0 # contornando a boca, o caminho não passa disto
 const PATH_STEP := 0.25 # de quanto em quanto se olha o caminho
 const CROWD_SEED := 1 # a mesma horda a cada rodada, para o resultado não mudar de um dia para outro
 const MIN_PAST_RATIO := 0.3 # dos que passariam em campo aberto, quantos têm de passar contornando uma peça
@@ -47,13 +49,15 @@ const MIN_OPEN_PAST := 20 # em campo aberto quase todos passam; menos que isto, 
 
 ## De 8 pontos de nascimento (cantos e meio de cada lado) até o centro: o caminho existe,
 ## não passa por dentro de obstáculo e não dá volta grande.
+## O meio dos muros de cima e de baixo tem uma boca de túnel: o ponto sai de dentro dela, 1,5 m na frente da boca.
 func _check_paths_from_spawns(map: RID) -> void:
 	var r := ArenaLayout.HALF_SIZE - ArenaLayout.SPAWN_WALL_MARGIN
+	var before_mouth := ArenaLayout.HALF_SIZE - ArenaLayout.TUNNEL_DEPTH - MOUTH_SPAWN_GAP
 	for x in [-r, 0.0, r]:
 		for z in [-r, 0.0, r]:
 			if x == 0.0 and z == 0.0:
 				continue
-			var from := Vector3(x, 0, z)
+			var from := Vector3(x, 0, signf(z) * before_mouth if x == 0.0 else z)
 			var path: PackedVector3Array = NavigationServer3D.map_get_path(map, from, Vector3.ZERO, true)
 			var length := 0.0
 			var blocked := 0
@@ -67,6 +71,37 @@ func _check_paths_from_spawns(map: RID) -> void:
 			check(arrives, "do nascimento %s há caminho até o centro" % str(from))
 			check(blocked == 0, "do nascimento %s: caminho por fora dos obstáculos (%d pontos dentro)" % [str(from), blocked])
 			check(length < from.length() * MAX_DETOUR, "do nascimento %s: %.1f m de caminho contra %.1f m em reta" % [str(from), length, from.length()])
+
+## Das 4 bocas: o caminho da frente da boca até o centro existe e não dá volta grande, e de um lado da boca ao outro
+## ele contorna a boca sem passar por cima dela.
+func _check_tunnel_paths(map: RID) -> void:
+	for t in ArenaLayout.TUNNELS:
+		var d := ArenaLayout.tunnel_dir(t)
+		var side := Vector3(d.z, 0, -d.x)
+		var start := ArenaLayout.tunnel_mouth(t) + d * 3.0
+		var to_center := NavigationServer3D.map_get_path(map, start, Vector3.ZERO, true)
+		var straight := Vector2(start.x, start.z).length()
+		var length := _path_length(to_center)
+		check(to_center.size() >= 2 and Vector2(to_center[-1].x, to_center[-1].z).length() < 1.0, "%s: da frente da boca há caminho até o centro" % t["id"])
+		check(length < straight * MAX_DETOUR, "%s: %.1f m de caminho contra %.1f m em reta" % [t["id"], length, straight])
+		var a: Vector3 = (t["pos"] as Vector3) + d * 2.0 - side * 4.0
+		var b: Vector3 = (t["pos"] as Vector3) + d * 2.0 + side * 4.0
+		var around := NavigationServer3D.map_get_path(map, a, b, true)
+		var over := 0
+		for i in range(1, around.size()):
+			var seg := around[i - 1].distance_to(around[i])
+			for k in int(seg / PATH_STEP) + 1:
+				if ArenaLayout.in_any_tunnel(around[i - 1].lerp(around[i], k * PATH_STEP / maxf(seg, PATH_STEP)), 0.0):
+					over += 1
+		check(around.size() >= 2, "%s: há caminho de um lado da boca ao outro" % t["id"])
+		check(over == 0, "%s: o caminho contorna a boca (%d pontos em cima dela)" % [t["id"], over])
+		check(_path_length(around) < AROUND_MAX, "%s: contornar a boca dá %.1f m (máximo %.0f)" % [t["id"], _path_length(around), AROUND_MAX])
+
+func _path_length(path: PackedVector3Array) -> float:
+	var total := 0.0
+	for i in range(1, path.size()):
+		total += path[i - 1].distance_to(path[i])
+	return total
 
 ## 30 infectados andando no rumo "across", com o soldado 7 m depois de "center" (uma peça ou o campo aberto).
 ## Devolve quantos passam de "center" ("past") e quantos ficam parados encostados em algo fixo ("stuck"),
@@ -198,6 +233,7 @@ func _initialize() -> void:
 	check(car_near >= need, "horda atrás do carro: %d chegam a 3 m do soldado em 15 s (campo aberto: %d; mínimo %d)" % [car_near, open_near, need])
 
 	_check_paths_from_spawns(map)
+	_check_tunnel_paths(map)
 	var free_run := await _run_around(Vector3.ZERO, Vector3.BACK)
 	check(free_run["past"] >= MIN_OPEN_PAST, "campo aberto: %d passam (a régua das peças)" % free_run["past"])
 	for id in ["barreira", "caixotes", "sacos", "barris"]: # as peças do posto

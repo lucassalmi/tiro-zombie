@@ -11,6 +11,7 @@ const OUTSIDE_OVERLAP := 0.2 # as faixas de fora entram um pouco por baixo do ch
 const OUTSIDE_Y := -0.02 # um pouco abaixo do chão de dentro (evita brilho duplo na emenda)
 const PATCH_EDGE_JITTER := 0.8 # a borda das manchas de grama varia até isso (m), só visual
 const MAX_PATCHES := 40 # tamanho do array de manchas no shader (a tabela tem que caber)
+const MAX_HOLES := 4 # buracos no chão (um por boca de túnel); o shader tem este tamanho
 
 ## Asfalto escuro e rachado, faixas de rua apagadas e manchas de grama nas rachaduras.
 const SHADER := """
@@ -26,6 +27,8 @@ const vec3 SOIL = vec3(0.040, 0.034, 0.026);
 const float EDGE_JITTER = %JITTER%;
 uniform vec4 patches[%MAXP%]; // x, z, raio, 0
 uniform int patch_count;
+uniform vec4 holes[%MAXH%]; // buracos da escada dos túneis: x mínimo, z mínimo, x máximo, z máximo
+uniform int hole_count;
 const vec3 PAINT = vec3(0.34, 0.30, 0.13);
 const float CRACK_SCALE = 0.22;   // tamanho das placas (menor = placas maiores)
 const float CRACK_WIDTH = 0.055;
@@ -56,6 +59,14 @@ void vertex() {
 	model_up = NORMAL.y;
 }
 void fragment() {
+	if (!rest_xz) {
+		for (int i = 0; i < hole_count; i++) {
+			vec4 h = holes[i];
+			if (wpos.x > h.x && wpos.z > h.y && wpos.x < h.z && wpos.z < h.w) {
+				discard;
+			}
+		}
+	}
 	vec2 p = rest_xz ? UV2 : wpos.xz;
 	float grain = vnoise(p * 2.7) * 0.5 + vnoise(p * 9.0) * 0.5;
 	vec3 col = ASPHALT * (0.75 + 0.5 * grain);
@@ -134,7 +145,7 @@ func build() -> void:
 	fmesh.mesh = bm
 	fmesh.position.y = -THICKNESS / 2.0
 	var sh := Shader.new()
-	sh.code = SHADER.replace("%MAXP%", str(MAX_PATCHES)).replace("%JITTER%", str(PATCH_EDGE_JITTER))
+	sh.code = SHADER.replace("%MAXP%", str(MAX_PATCHES)).replace("%MAXH%", str(MAX_HOLES)).replace("%JITTER%", str(PATCH_EDGE_JITTER))
 	var smat := ShaderMaterial.new()
 	smat.shader = sh
 	material = smat
@@ -145,6 +156,13 @@ func build() -> void:
 		patches[i] = Vector4(g.x, g.y, g.z, 0.0)
 	smat.set_shader_parameter("patches", patches)
 	smat.set_shader_parameter("patch_count", ArenaLayout.GRASS_PATCHES.size())
+	var holes := PackedVector4Array()
+	holes.resize(MAX_HOLES)
+	for i in ArenaLayout.TUNNELS.size():
+		var rect := ArenaLayout.tunnel_hole_rect(ArenaLayout.TUNNELS[i])
+		holes[i] = Vector4(rect.position.x, rect.position.y, rect.end.x, rect.end.y)
+	smat.set_shader_parameter("holes", holes)
+	smat.set_shader_parameter("hole_count", ArenaLayout.TUNNELS.size())
 	fmesh.material_override = smat
 	floor_body.add_child(fmesh)
 	_build_outside()

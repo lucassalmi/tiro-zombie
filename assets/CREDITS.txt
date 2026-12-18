@@ -187,3 +187,10 @@ O Rei dos Esporos (boss da fase 6)
   - rei_spit_1.ogg, rei_spit_2.ogg, rei_spit_3.ogg : "gross monster spitting belching effect 02" - autor: rubberduck9999 - https://freesound.org/s/676317/ - CC0; "zombiespit" - autor: goony124 - https://freesound.org/s/712957/ - CC BY (exige crédito)
   - rei_splat_1.ogg, rei_splat_2.ogg : "wet splat 1" - autor: nebulasnails - https://freesound.org/s/495118/ - CC0; "splatsquish 2" - autor: mrickey13 - https://freesound.org/s/515619/ - CC0
   - spore_burst_1.ogg, spore_burst_2.ogg, spore_burst_3.ogg : "steam_burst" - autor: pengo_au - https://freesound.org/s/90143/ - CC0; "poof of smoke" - autor: Planman - https://freesound.org/s/208111/ - CC0; "carbonation release and fizz" - autor: baidonovan - https://freesound.org/s/187332/ - CC0
+
+OS TÚNEIS NOS MUROS (parte 8):
+- tuneis/boca_tunel.glb : boca do túnel feita pelo Opus (Claude) no Blender, por script, para este jogo (texturas próprias)
+- tunnel_groan_1.ogg : feito pelo Opus a partir do groan_1.ogg (mesma origem), mais grave, abafado e com eco
+- tunnel_groan_2.ogg : feito pelo Opus a partir do groan_2.ogg (mesma origem), mais grave, abafado e com eco
+- tunnel_groan_3.ogg : feito pelo Opus a partir do groan_3.ogg (mesma origem), mais grave, abafado e com eco
+- tunnel_groan_4.ogg : feito pelo Opus a partir do groan_4.ogg (mesma origem), mais grave, abafado e com eco

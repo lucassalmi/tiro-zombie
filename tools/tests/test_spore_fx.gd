@@ -34,6 +34,7 @@ func _initialize() -> void:
 	await _test_ball_and_puddle()
 	await _test_jets()
 	await _test_fog()
+	_test_emitters()
 	await _test_pause()
 	finish()
 
@@ -223,6 +224,21 @@ func _fog(radius: float, height: float, life := -1.0) -> SporeFog:
 
 func _param(f: SporeFog, name: String) -> Variant:
 	return (f.fog.material as ShaderMaterial).get_shader_parameter(name)
+
+## Os fiapos e os esporos soltos da névoa (o túnel usa os mesmos): do mundo, e o alfa escala.
+func _test_emitters() -> void:
+	var makers := {"wisp_emitter": SporeFog.wisp_emitter, "spore_emitter": SporeFog.spore_emitter}
+	for kind in makers:
+		var make: Callable = makers[kind]
+		var full: CPUParticles3D = make.call(8, 1.0)
+		var half: CPUParticles3D = make.call(8, 0.5)
+		var plain: CPUParticles3D = make.call(8)
+		check(half.amount == 8 and not half.local_coords, "%s: 8 partículas, soltas no mundo" % kind)
+		check(absf(half.color.a - full.color.a * 0.5) < 0.001, "%s: alpha_scale 0,5 deixa o alfa pela metade (%.2f e %.2f)" % [kind, half.color.a, full.color.a])
+		check(absf(plain.color.a - full.color.a) < 0.001, "%s: sem alpha_scale é 1,0" % kind)
+		check(half.mesh != null and half.mesh.material != null and half.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "%s: com malha, material e sem sombra" % kind)
+		for e in [full, half, plain]:
+			(e as CPUParticles3D).free()
 
 func _test_fog() -> void:
 	var f := _fog(3.0, 2.0)

@@ -56,10 +56,8 @@ var _from: Dictionary
 var _to: Dictionary
 var _change_t := 0.0
 var _change_duration := 0.0 # 0 = sem troca de hora em andamento
-var _flicker_next := 0.0
-var _flicker_end := 0.0
-var _flicker_low := 1.0
-var _clock := 0.0
+var _flicker: LampFlicker
+var _clock := 0.0 # só para o zumbido leve da luz que falha
 
 func build() -> void:
 	var we := WorldEnvironment.new()
@@ -97,7 +95,7 @@ func build() -> void:
 		center_lights.append(l)
 	_build_post_lights()
 	_build_particles()
-	_flicker_next = randf_range(FLICKER_GAP_MIN, FLICKER_GAP_MAX)
+	_flicker = LampFlicker.new(FLICKER_GAP_MIN, FLICKER_GAP_MAX, FLICKER_BURST_MIN, FLICKER_BURST_MAX, FLICKER_LOW_MAX)
 	set_hour(DayCycle.DEFAULT_PHASE)
 
 func _build_post_lights() -> void:
@@ -168,7 +166,7 @@ func _process(delta: float) -> void:
 	if is_changing():
 		_advance_change(delta)
 	if flicker_light != null:
-		_flicker(delta)
+		_update_flicker(delta)
 
 func _advance_change(delta: float) -> void:
 	_change_t += delta
@@ -179,15 +177,10 @@ func _advance_change(delta: float) -> void:
 	apply(DayCycle.blend(_from, _to, smoothstep(0.0, 1.0, _change_t / _change_duration)))
 
 ## O poste que falha; com as luzes apagadas, fica apagado.
-func _flicker(delta: float) -> void:
+func _update_flicker(delta: float) -> void:
 	_clock += delta
 	var buzz := 1.0 + sin(_clock * FLICKER_BUZZ_SPEED) * FLICKER_BUZZ
-	if _clock >= _flicker_next and _clock >= _flicker_end:
-		_flicker_end = _clock + randf_range(FLICKER_BURST_MIN, FLICKER_BURST_MAX)
-		_flicker_next = _flicker_end + randf_range(FLICKER_GAP_MIN, FLICKER_GAP_MAX)
-		_flicker_low = randf_range(0.0, FLICKER_LOW_MAX)
-	var factor := _flicker_low if _clock < _flicker_end else 1.0
-	flicker_light.light_energy = POST_LIGHT_ENERGY * lamps * factor * buzz
+	flicker_light.light_energy = POST_LIGHT_ENERGY * lamps * _flicker.step(delta) * buzz
 
 func _particle_material(color: Color) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()

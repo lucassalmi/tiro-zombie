@@ -10,7 +10,7 @@ const MIN_VARIATIONS := {
 	"ak": 3, "shotgun": 3, "shotgun_combat": 3, "bullpup": 2, "bullpup_big": 2,
 	"mag_out": 1, "mag_in": 1, "bolt": 1, "pistol_mag_out": 1, "pistol_mag_in": 1, "pistol_bolt": 1, "pump": 3, "shell": 1, "dry_fire": 1, "ammo_pickup": 1,
 	"boss_roar_long": 1, "boss_roar": 6, "boss_hit": 1, "boss_pain": 3, "boss_death": 1, "boss_crash": 1,
-	"ground_rumble": 1, "ground_burst": 1,
+	"ground_rumble": 1, "ground_burst": 1, "tunnel_groan": 4,
 	"rei_scream_long": 1, "rei_scream": 3, "rei_pain": 3, "rei_death": 1, "rei_spit": 3, "rei_splat": 2, "spore_burst": 3,
 }
 
@@ -34,6 +34,12 @@ func _initialize() -> void:
 	for nm in MIN_VARIATIONS:
 		var have: int = found.get(nm, 0)
 		check(have >= MIN_VARIATIONS[nm], "'%s' tem pelo menos %d variações (tem %d)" % [nm, MIN_VARIATIONS[nm], have])
+
+	# o gemido do túnel dura uns 4 s (o plano 8 conta 4,0 s entre um e outro)
+	for f in files:
+		if f.begins_with("tunnel_groan_") and f.ends_with(".ogg"):
+			var tg := load(DIR.path_join(f)) as AudioStream
+			check(tg != null and tg.get_length() >= 3.2 and tg.get_length() <= 4.2, "%s dura de 3,2 a 4,2 s (dura %.2f s)" % [f, tg.get_length() if tg != null else -1.0])
 
 	# tiro de rifle curto, para não embolar no automático (11 tiros/s)
 	for f in files:
