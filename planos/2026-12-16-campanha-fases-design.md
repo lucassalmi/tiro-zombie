@@ -919,12 +919,12 @@ Medidas exatas, cores de "passar o mouse", nomes das funções internas e se os 
 - o bombardeio é de **caças soltando bombas**
 - a última bomba em **câmera lenta, com clarão**
 - morrer depois do pouso: **"RESGATE · NÃO CONSEGUIU CHEGAR ATÉ O HELICÓPTERO"**
-- já decidido antes (16 e 17/12): o atirador tem a skin do soldado e uma M4 e não morre; a cena final toca inteira e não pode ser pulada; os bosses do bombardeio são cópias; não tem texto final além de "VOCÊ SOBREVIVEU"
+- já decidido antes (16 e 17/12): o atirador tem a skin do soldado e uma M4 e não morre; a cena final toca inteira e não pode ser pulada; os bosses do bombardeio são cópias; o único texto da cena final é "VOCÊ FOI RESGATADO" e "VOCÊ SOBREVIVEU" (veja "O fim")
 - **os túneis nos muros entram antes** (plano 8, pedido do Lucas em 17/12: "adiciona elas também")
 - **mais decisões dele (17/12, quando mandou os arquivos):**
   - **o atirador desce do helicóptero** quando ele pousa e fica de pé ao lado, com a porta livre, atirando nos infectados da tela. Na cena final, o soldado sobe enquanto o atirador ainda atira; o soldado se senta, o atirador sobe e os dois vão embora
-  - **a fumaça do pouso é azul**
-  - **o helicóptero fica azul-noturno onde era branco, com as hélices pretas** (depois, ainda em 17/12, mudou para camuflado preto: `uh1y_preto.glb`)
+  - **a fumaça do pouso é vermelha, de sinalizador** (era azul; o Lucas trocou em 18/12, vendo a prévia: "a fumaça pode ser vermelha de sinalizador")
+  - **o helicóptero fica azul-noturno onde era branco, com as hélices pretas** (depois, ainda em 17/12, mudou para camuflado preto; em 18/12 o Lucas fechou: **helicóptero e caças no mesmo camuflado azul-noturno da caminhonete**, `uh1y_camo_azul.glb` e `f35_camo_azul.glb`)
   - **a subida e a decolagem são feitas pelo código** ("siga a premissa procedural"). A animação de subir do Mixamo veio sem "In Place", e o código acerta ela no helicóptero; o atirador sobe do mesmo jeito. *(Mudou em 17/12: a "Climbing" não serviu, e a subida e o sentar foram montados no Blender; o Lucas aprovou a prévia. Veja "O atirador", em "Como fica por dentro".)* Não existe animação do helicóptero subindo: o voo é todo do código
   - **no resgate, a corrida do Shift fica mais lenta**, "pra evitar dele ficar chegando rápido"
   - o som novo da granada HE (o do robinhood76) entra no plano 3, não aqui
@@ -939,6 +939,7 @@ Medidas exatas, cores de "passar o mouse", nomes das funções internas e se os 
 - a faixa de mensagens mostra **"RESGATE EM 60s"**
 - não tem loja
 - os postes e as luzes do meio apagam (já está amanhecendo; plano 4)
+- **a lanterna do soldado apaga junto** (pergunta do Lucas, 18/12: "está incluso pra apagar a lanterna do player?"): já é de manhã. Ela volta a acender ao morrer ou recomeçar. Nas fases 1 a 7 ela continua sempre acesa; seguir o escuro nas outras fases continua uma pergunta para quando ele jogar
 - **o que enche** *(decisão do Opus, igual à chegada dos bosses)*: a munição enche (pente e reserva), e as granadas sobem para 3 se o soldado tiver menos. A vida não enche.
 - **a corrida fica mais lenta** (pedido do Lucas): do começo do resgate até a cena final, correr com o Shift leva o soldado a **6,0 m/s** em vez de 7,8
   - *(número do Opus)* ainda passa dos corredores mais rápidos da fase 7, que chegam a 4,9 m/s; andar continua 4,8 m/s
@@ -957,7 +958,7 @@ Medidas exatas, cores de "passar o mouse", nomes das funções internas e se os 
 - **o pouso**, aos 0:00:
   - ele desce no canto sorteado
   - nos últimos segundos da descida, o vento da hélice levanta poeira e empurra os infectados para fora do lugar do pouso
-  - quando encosta no chão, sobe a **fumaça colorida: azul** (pedido do Lucas)
+  - quando encosta no chão, sobe a **fumaça colorida: vermelha, de sinalizador** (pedido do Lucas; era azul até 18/12)
   - pousado, o corpo dele vira um obstáculo, e a horda contorna
   - **o atirador desce** (pedido do Lucas): logo depois do pouso, ele desce pela porta, dá uns passos para o lado e fica de pé no chão, ao lado do helicóptero, deixando a porta livre. Dali continua atirando. Como desce (Lucas, 17/12: "já que ele tá de frente, é só ele cair pra frente mesmo"): sentado na porta, escorrega até a borda e cai de pé para a frente. Antes de subir, ele guarda a M4 nas costas e anda até a porta (a "volta"). As duas animações estão prontas em `saidas\resgate\descida\`, aprovadas pelo Lucas em 17/12 e depois deixadas mais rápidas a pedido dele ("tá muito lerdo, tem zumbis vindo"): 2,6 s cada
 - a fita vira **"CORRA PARA O HELICÓPTERO"**, e a faixa mostra a mesma frase
@@ -984,7 +985,7 @@ Medidas exatas, cores de "passar o mouse", nomes das funções internas e se os 
 - nunca machuca o soldado
 
 **Morrer no resgate:**
-- é como qualquer morte: volta para a fase 1
+- é como qualquer morte: volta uma fase, para a loja antes da fase 6, com o que se tinha lá *(decisão do Opus, 18/12: é a regra do `Checkpoint` que o Lucas pediu em 17/12 para toda morte; o "volta para a fase 1" que estava aqui é de antes dela)*
 - **tela de morte:**
   - antes do pouso: **"RESGATE · FALTAVAM 23s"**, com os segundos que faltavam, arredondados para cima
   - depois do pouso: **"RESGATE · NÃO CONSEGUIU CHEGAR ATÉ O HELICÓPTERO"** (texto do Lucas). A frase é longa: a letra diminui para caber, se precisar.
@@ -994,9 +995,10 @@ Medidas exatas, cores de "passar o mouse", nomes das funções internas e se os 
 
 ### A cena final (não pula, uns 30 s)
 - o HUD some e entram as faixas pretas de cinema, as mesmas da abertura
+- **sem legenda nenhuma** (pedido do Lucas, 18/12, vendo a prévia: "sem legenda, irmão, na cinematográfica"). O único texto é o do fim
 - nada machuca o soldado, e a horda continua se mexendo nas tomadas da arena
 - **a câmera não mostra o que não ficou 100%** (pedido do Lucas, 17/12: "na hora de montar a cinemática, foque em não mostrar muito os pontos fora do normal que não deram para ser 100% corrigidos"). Os pontos conhecidos e como cada tomada os evita *(decisões do Opus)*:
-  - **os pés no chão:** a ponta da bota esquerda do idle do jogo entra 1 cm no chão (é do próprio idle) e, na subida, a ponta da bota afunda 1,4 cm no empurrão. Nas tomadas perto, a câmera não fica na altura do chão olhando os pés: enquadra da cintura para cima ou olha de cima. Na descida, a fumaça azul do pouso ajuda a cobrir os pés
+  - **os pés no chão:** a ponta da bota esquerda do idle do jogo entra 1 cm no chão (é do próprio idle) e, na subida, a ponta da bota afunda 1,4 cm no empurrão. Nas tomadas perto, a câmera não fica na altura do chão olhando os pés: enquadra da cintura para cima ou olha de cima. Na descida, a fumaça vermelha do pouso ajuda a cobrir os pés
   - **o atirador virando no lugar:** se ele virou para mirar, o código o vira de volta para fora antes da volta (uns 0,3 s, sem dar passo). Essa virada acontece num corte de tomada, ou com ele longe ou fora do quadro
   - **o piloto** é uma pose parada (não respira, não mexe) e os dedos entram um pouco no manche e na alavanca, porque a mão fecha em volta deles. Ele só aparece pelo vidro, de longe ou com o helicóptero se mexendo; nada de close na cabine
   - **lá dentro, a mão do soldado** passando do teto para o assento fica até 3 cm longe do apoio. A câmera de fora não dá close nessa hora
@@ -1014,11 +1016,18 @@ Medidas exatas, cores de "passar o mouse", nomes das funções internas e se os 
      - os caças passam por cima em 3 passadas, 2 caças em cada, e cada caça solta uma fileira de 4 bombas que explodem pela arena (24 bombas, mais a última). As 6 fileiras caem em faixas diferentes, todas dentro do muro, e nenhuma cai perto do lugar da última bomba *(decisão do Opus, depois da prévia: com 5 bombas por caça, as explosões viravam um tapete só e a fumaça cobria a arena inteira)*
      - as explosões matam todo mundo, com as mortes de sempre (a metade rastejando e os bosses caindo), menos **alguns infectados que voam longe** com a explosão (veja abaixo)
      - a tela treme a cada explosão
-  6. **O fim** (uns 3 s): a última bomba explode em câmera lenta, o clarão cobre a tela de branco e aparece **"VOCÊ SOBREVIVEU"** (a tela de vitória do plano 1). O recorde vira "RESGATADO".
-     - a tela de vitória fica como é hoje, com as linhas MORTES e TEMPO e a dica do Enter *(decisão do Opus: "sem texto final" quer dizer sem texto de história)*
+  6. **O fim** (uns 5 s): a última bomba explode em câmera lenta, o clarão cobre a tela de branco, o branco abre sobre a arena e aparece **"VOCÊ FOI RESGATADO"**, e logo abaixo **"VOCÊ SOBREVIVEU"** (pedido do Lucas, 18/12: "é só VOCÊ FOI RESGATADO e VOCÊ SOBREVIVEU e já era"). O recorde vira "RESGATADO".
+     - as duas frases usam as letras e as cores do HUD: a primeira menor, em creme; a segunda grande, em amarelo, uns 0,8 s depois
+     - **sem** as linhas MORTES e TEMPO *(decisão do Opus, pelo "e já era")*. A dica do Enter só aparece uns 3 s depois das duas frases, pequena, para o jogador saber como recomeçar *(decisão do Opus: sem ela ninguém sabe sair da tela)*
      - as mortes do bombardeio não contam nas MORTES, como as do atirador
      - o Enter começa a fase 1 direto, como hoje; a abertura só aparece na primeira partida
 - **os sons:** a hélice, os tiros do atirador, os caças passando e as bombas (`bomba_1` e `bomba_2` nas fileiras; a última, em câmera lenta, toca a `bomba_final`)
+- **no jogo, a cena é a prévia aprovada** *(decisões do Opus, 18/12, no plano 9)*:
+  - as faixas entram sobre a câmera do jogo; no corte para a primeira tomada, a horda de verdade, as caixas e as granadas somem e entra a horda da prévia, com o soldado a 6,8 m da porta. O corte esconde a troca
+  - o soldado aparece com a M4 na cena, como na prévia, qualquer que fosse a arma dele
+  - as câmeras ficam no espaço do helicóptero (a da tomada 5 também), então a cena é a mesma nos 4 cantos. Os 6 postes somem do corte da tomada 5 até o bombardeio
+  - o texto do fim fica na tela, sobre a arena escurecida, até o Enter (no vídeo ele escurece porque o vídeo acaba). O Enter só funciona depois que a dica aparece
+  - a cena dura uns 46 s, como a prévia aprovada (este desenho falava em uns 30 s)
 
 **O bombardeio, em detalhe** *(decisões do Opus)*:
 - uns 80 infectados da fase 7, mais as cópias: 2 Abominações e 1 Rei dos Esporos, com os jatos e a névoa dele
@@ -1087,10 +1096,10 @@ Os originais ficam em `C:\Zombie\downloads\resgate-helicoptero\`. O que o Opus j
 
 | O quê | O arquivo | Como ficou |
 |---|---|---|
-| **helicóptero** | UH-1Y Venom (Sketchfab, 42manako) | pintado de azul-noturno onde era branco e com as hélices pretas (pedido do Lucas), com as hélices separadas do corpo: `saidas\resgate\helicoptero\uh1y_azul.glb`, com os nós `Corpo`, `HeliceGrande` (gira no eixo Y) e `HelicePequena` (gira no eixo X). Em metros, com o chão no zero e a origem embaixo do mastro da hélice |
+| **helicóptero** | UH-1Y Venom (Sketchfab, 42manako) | camuflado azul-noturno, os mesmos 4 tons da caminhonete, com as hélices pretas (pedido do Lucas, 18/12), com as hélices separadas do corpo: `saidas\resgate\helicoptero\uh1y_camo_azul.glb` (feito por `_como_foi_feito\camuflar_azul.py` e `separar_helices.py`). **As placas (letras, números, estrela, material `Material__3`) vinham no mesmo plano do casco e piscavam na tela; o `separar_helices.py` agora as afasta 5 mm para fora, e sobe um pouco mais as que ficam sobre casco curvo (conferido em 12 quadros seguidos: não pisca mais).** Os nós são `Corpo`, `HeliceGrande` (gira no eixo Y) e `HelicePequena` (gira no eixo X). Em metros, com o chão no zero e a origem embaixo do mastro da hélice |
 | **som do helicóptero** | lorenzosu, "helicopterraw 30sec" | pronto em `saidas\sons\helicoptero\`: `helicoptero_loop.ogg` (12 s, repete sem emenda; só as batidas das pás, sem o fundo, e mais alto, a pedido do Lucas em 17/12) |
 | **animação de subir** | `Climbing.fbx` do Mixamo, no esqueleto do soldado (confere com o `idle.fbx`) | não serviu (é subida de escada). A subida e o sentar foram montados no Blender e aprovados pelo Lucas em 17/12: `saidas\resgate\subida\` (`soldado.json`, `atirador.json`, vídeos em `fotos\`) |
-| **caça** | F-35A Lightning II (Sketchfab, shangus930) | diminuído e camuflado igual ao helicóptero (pedido do Lucas, 17/12): `saidas\resgate\caca\f35_preto.glb` (28 mil triângulos, 5 MB, 15,7 m de comprimento, nariz para -Z) |
+| **caça** | F-35A Lightning II (Sketchfab, shangus930) | diminuído e camuflado igual ao helicóptero (pedido do Lucas, 17/12): `saidas\resgate\caca\f35_camo_azul.glb`, no camuflado azul-noturno da caminhonete (28 mil triângulos, 5 MB, 15,7 m de comprimento, nariz para -Z) |
 | **som do caça** | tetenoise, "flying military jets" (55 s) | cortado em `saidas\sons\cacas\`: `jato_1`, `jato_2` e `jato_longe` (o LEIA-ME diz quantos segundos antes da passada cada um começa) |
 | **som das bombas** | samsterbirdies, "astronomical explosion" (12 s) | pronto em `saidas\sons\bombas\`: `bomba_1` e `bomba_2` (3 s, uma mais grave) para as fileiras e `bomba_final` (quase o som inteiro, mais grave) para a última bomba, a da câmera lenta |
 
@@ -1102,8 +1111,8 @@ Os originais ficam em `C:\Zombie\downloads\resgate-helicoptero\`. O que o Opus j
 - *(decisão do Opus)* fica no tamanho de verdade, mesmo sendo maior que os 11 m pedidos antes: menor, a porta ficaria baixa demais para o soldado. Para caber, o centro dele fica perto de 20 m do meio da arena em cada eixo, com a porta virada para o meio; os pontos exatos são medidos no plano 9
 
 ### Paradas para o Lucas
-- **Antes do plano 9:** os arquivos chegaram em 17/12, e o Opus já conferiu tudo e mediu o helicóptero. As bombas já estão tratadas. A prévia da subida e do sentar foi aprovada em 17/12. Adiantado em 17/12 (Lucas: "pode adiantar"): o som da hélice repetindo sem emenda, os cortes do caça, o caça leve, as animações da subida para o Godot (`.res`, conferidas no `soldado.glb` do jogo), o piloto (`saidas\resgate\piloto\`), a descida e a volta do atirador (`saidas\resgate\descida\`). O Lucas aprovou o piloto, os sons, o caça, a descida e a volta em 17/12; depois pediu a hélice só com as batidas das pás e mais alta, o caça com o camuflado do helicóptero (`f35_preto.glb`) e a descida e a volta mais rápidas (2,6 s).
-- **A prévia da cena final** (pedido do Lucas, 17/12): um vídeo da cena inteira, com o piloto, para ele aprovar as tomadas e o ritmo antes de virar jogo. **Espera as etapas** (resposta dele: "Espera as etapas serem feitas"): é feita depois que os planos 5 a 8 estiverem no jogo, dentro do Godot, com a arena, a luz, os infectados, os bosses e os túneis de verdade. Só então o Opus escreve o plano 9.
+- **Antes do plano 9:** os arquivos chegaram em 17/12, e o Opus já conferiu tudo e mediu o helicóptero. As bombas já estão tratadas. A prévia da subida e do sentar foi aprovada em 17/12. Adiantado em 17/12 (Lucas: "pode adiantar"): o som da hélice repetindo sem emenda, os cortes do caça, o caça leve, as animações da subida para o Godot (`.res`, conferidas no `soldado.glb` do jogo), o piloto (`saidas\resgate\piloto\`), a descida e a volta do atirador (`saidas\resgate\descida\`). O Lucas aprovou o piloto, os sons, o caça, a descida e a volta em 17/12; depois pediu a hélice só com as batidas das pás e mais alta, o caça com o camuflado do helicóptero (`f35_preto.glb`; em 18/12 os dois passaram para o camuflado azul-noturno da caminhonete) e a descida e a volta mais rápidas (2,6 s).
+- **A prévia da cena final** (pedido do Lucas, 17/12): um vídeo da cena inteira, com o piloto, para ele aprovar as tomadas e o ritmo antes de virar jogo. **Espera as etapas** (resposta dele: "Espera as etapas serem feitas"): é feita depois que os planos 5 a 8 estiverem no jogo, dentro do Godot, com a arena, a luz, os infectados, os bosses e os túneis de verdade. Só então o Opus escreve o plano 9. **Feita em 18/12 e aprovada pelo Lucas** ("ficou bom", "de resto tudo ótimo"; pediu para arrumar as placas que piscavam e os últimos tiros do atirador, que não acertavam ninguém na tela: os dois corrigidos). O vídeo e o script que monta a cena ficam em `saidas\resgate\cena_final\` (LEIA-ME); o plano 9 usa as tomadas, os tempos e as câmeras de lá.
 - **No meio do plano:** fotos tiradas no jogo:
   - o helicóptero chegando
   - o pouso, com a fumaça e a seta
@@ -1117,7 +1126,7 @@ O plano 9 é o último. Vem depois dos túneis (plano 8), num ramo que sai do ra
 
 ### Não é deste plano
 - helipad (o Lucas tirou: o pouso é num canto sorteado)
-- texto final além de "VOCÊ SOBREVIVEU"
+- texto na cena final além de "VOCÊ FOI RESGATADO" e "VOCÊ SOBREVIVEU" (e da dica do Enter depois)
 - rádio durante a partida (o Lucas não quer)
 - menu principal (o Lucas quer, mas "lá pra frente", depois da campanha)
 - o som novo da granada (vai no plano 3)
@@ -1240,7 +1249,9 @@ Nomes de funções e constantes, o formato da tabela de modelos no `ZombieLook`,
 6. **O Abominação (boss da fase 3, antes "Grandão"):** `2026-12-17-abominacao-plano.md` (escrito em 17/12; desenho fechado na seção "O Abominação, o boss da fase 3 (plano 6)"). Plano aprovado pelo Lucas em 17/12. Modelo, as 8 animações do Mixamo e os 15 sons prontos (sons aprovados no ouvido em 17/12)
 7. **O Rei dos Esporos (boss da fase 6):** `2026-12-17-rei-dos-esporos-plano.md` (plano escrito e **aprovado pelo Lucas em 17/12**, já com as 3 fotos de referência e o olho verde; desenho aprovado em 17/12; desenho na seção "O Rei dos Esporos, o boss da fase 6 (plano 7)"). Modelo pronto e passado no Mixamo; 6 animações do Mixamo e 3 feitas pelo Opus (andar no lugar, dor e morte, em 17/12); 16 sons tratados pelo Opus e aprovados no ouvido em 17/12
 8. **Os túneis nos muros:** desenho, modelo e gemido aprovados pelo Lucas em 17/12 (seção "Túneis nos muros (plano 8)"). **Plano escrito e aprovado pelo Lucas em 17/12:** `planos/2026-12-17-tuneis-plano.md`. Vem antes do resgate, porque a horda do resgate já sai dos túneis
-9. **Resgate de helicóptero + cena final:** vem por último, porque o bombardeio mostra os bosses e a arena pronta. Desenho conversado em 17/12 (seção "Resgate de helicóptero e a cena final"); os arquivos chegaram em 17/12 e o helicóptero já foi medido; o plano é escrito depois do plano 8 e da prévia da subida
+9. **Resgate de helicóptero + cena final:** vem por último, porque o bombardeio mostra os bosses e a arena pronta. Desenho conversado em 17/12 (seção "Resgate de helicóptero e a cena final"); os arquivos chegaram em 17/12 e o helicóptero já foi medido. Prévia da cena final aprovada pelo Lucas em 18/12. **Plano escrito e revisado em 18/12:** `planos/2026-12-18-resgate-plano.md`.
+
+Depois da campanha, lá pra frente: o menu principal.
 
 O plano 5 vem depois do 4: as fotos de pôr do sol dos zumbis novos dependem do dia passando (decisão do Opus, 17/12).
 

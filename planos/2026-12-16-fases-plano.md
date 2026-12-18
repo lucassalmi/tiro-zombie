@@ -542,4 +542,4 @@ Esta parte é conduzida por quem estiver com o Lucas depois da revisão.
   - atualizar os valores esperados no `test_campaign.gd` e, se algum número de lá mudar, no `test_phases_game.gd` (ele confere o começo de cada fase)
   - rodar todos os testes de `tools/tests/`, esperando `OK`
   - `git add scripts/phases.gd tools/tests/test_campaign.gd tools/tests/test_phases_game.gd` e `git commit -m "Fases: tabela ajustada depois de jogar"`
-- **Quando ele aprovar:** a próxima parte é "Armas na mão" (veja a "Ordem dos planos" no desenho).
+- **Quando ele aprovar:** a próxima parte é Armas na mão (plano 2): `planos/2026-12-17-armas-na-mao-plano.md`. Numa conversa nova com o Sonnet, o Lucas pede: "execute o plano planos/2026-12-17-armas-na-mao-plano.md". A ordem completa está em "Ordem dos planos", no desenho.

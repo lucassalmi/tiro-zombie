@@ -557,4 +557,4 @@ Esta parte é conduzida por quem estiver com o Lucas depois da revisão.
   - números de arma: só na `Weapons.TABLE`; depois, rodar `test_weapons_table.gd`, que confere "a principal mais forte que a pistola"
   - pegada ou mão: só nos `hands` e `offset`, com as prints de novo
   - `git add scripts/weapons.gd` (e os testes, se os números esperados mudaram) e `git commit -m "Armas: ajuste depois de jogar"`
-- **Quando ele aprovar:** a próxima parte é a loja e o dinheiro (plano 3).
+- **Quando ele aprovar:** a próxima parte é a loja e o dinheiro (plano 3): `planos/2026-12-17-loja-dinheiro-plano.md`. Numa conversa nova com o Sonnet, o Lucas pede: "execute o plano planos/2026-12-17-loja-dinheiro-plano.md". A ordem completa está em "Ordem dos planos", no desenho.
