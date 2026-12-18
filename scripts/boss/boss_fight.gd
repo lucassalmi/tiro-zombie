@@ -274,8 +274,7 @@ func _on_burst(point: Vector3) -> void:
 		_set_fog(true)
 	_main.hud.notify(spec.arrival_text, ARRIVAL_MESSAGE_TIME)
 	var p: Player = _main.player
-	p.refill_ammo()
-	p.grenades = maxi(p.grenades, MIN_GRENADES)
+	p.top_up(MIN_GRENADES)
 
 func _on_boss_killed(_boss: Boss) -> void:
 	_since_death = 0.0

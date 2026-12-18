@@ -35,6 +35,8 @@ var _attack_cd := 0.0
 var _attack_hit := false
 var _stagger := 0.0
 var _knock := Vector3.ZERO
+var _wind := Vector3.ZERO # vento da hélice (velocidade em m/s): entra uma vez no próximo quadro e zera
+var last_hit_by := "" # quem deu o último dano ("" = soldado, granada...); o sinal killed já sai com o valor certo
 var _cur := ""
 var _stride := 1.0 # passada do modelo em relação ao de referência (ZombieLook.stride)
 var _groan_t := 0.0
@@ -91,12 +93,12 @@ func _ready() -> void:
 	# sai do chão
 	state = "rise"
 	model.position.y = -RISE_DEPTH
-	_play("Walk", 0.0)
+	play_anim("Walk", 0.0)
 	anim.speed_scale = 1.4
 	_groan_t = randf_range(1.0, 6.0)
 	collision_layer = 0
 
-func _play(n: String, blend := 0.2) -> void:
+func play_anim(n: String, blend := 0.2) -> void:
 	var full := ZombieLook.anim_name(n)
 	if _cur != full:
 		anim.play(full, blend)
@@ -104,6 +106,8 @@ func _play(n: String, blend := 0.2) -> void:
 
 func _physics_process(delta: float) -> void:
 	_t += delta
+	var wind_v := _wind # o vento vale só neste quadro, aconteça o que acontecer
+	_wind = Vector3.ZERO
 	match state:
 		"rise":
 			model.position.y = min(0.0, model.position.y + delta * 2.4)
@@ -140,13 +144,13 @@ func _physics_process(delta: float) -> void:
 	var dir := chase_direction(target.global_position)
 
 	if target.dead:
-		_play("Idle", 0.3)
+		play_anim("Idle", 0.3)
 		velocity = Vector3.ZERO
 		return
 
 	if state == "attack":
 		_t_attack(delta, dist)
-		velocity = _knock
+		velocity = _knock + wind_v
 		if not runner and _t < LUNGE_TIME and not _attack_hit and dist > ATTACK_RANGE * 0.5: # os corredores, que são muitos, não avançam
 			velocity += to.normalized() * LUNGE_SPEED
 		_knock = _knock.move_toward(Vector3.ZERO, delta * 12.0)
@@ -160,26 +164,26 @@ func _physics_process(delta: float) -> void:
 		_t = 0.0
 		_attack_hit = false
 		main.sfx.play_at("zombie_attack", global_position, -8.0)
-		_play("Punch", 0.12)
+		play_anim("Punch", 0.12)
 		anim.speed_scale = PUNCH_ANIM_SPEED
 		return
 
 	var sp := speed * (0.25 if _stagger > 0.0 else 1.0)
 	if dist < ATTACK_RANGE * 0.8:
 		sp = 0.0
-	velocity = dir * sp + _knock
+	velocity = dir * sp + _knock + wind_v
 	_knock = _knock.move_toward(Vector3.ZERO, delta * 12.0)
 	move_and_slide()
 	global_position.y = 0.0
 	_face_target(delta, 7.0, look_direction(to, dir, dist, ATTACK_RANGE))
 	if _stagger > 0.0:
-		_play("HitReact", 0.08)
+		play_anim("HitReact", 0.08)
 		anim.speed_scale = 1.6
 	elif runner:
-		_play("Run", 0.2)
+		play_anim("Run", 0.2)
 		anim.speed_scale = speed / (RUN_ANIM_SPEED * _stride)
 	else:
-		_play("Walk", 0.2)
+		play_anim("Walk", 0.2)
 		anim.speed_scale = speed / (WALK_ANIM_SPEED * _stride)
 
 ## Direção em que o zumbi anda: reta até o soldado, contornando obstáculo no meio (ChasePath).
@@ -215,9 +219,10 @@ func _face_target(delta: float, rate: float, look_dir := Vector3.ZERO) -> void:
 	var yaw := atan2(-to.x, -to.z)
 	rotation.y = lerp_angle(rotation.y, yaw, 1.0 - exp(-delta * rate))
 
-func take_damage(amount: float, dir: Vector3, at: Vector3, knock := 1.6) -> void:
+func take_damage(amount: float, dir: Vector3, at: Vector3, knock := 1.6, source := "") -> void:
 	if state == "dead" or state == "crawl":
 		return
+	last_hit_by = source
 	hp -= amount
 	main.fx.blood_hit(at, dir, 10)
 	main.sfx.play("hit", -12.0)
@@ -233,6 +238,7 @@ func take_damage(amount: float, dir: Vector3, at: Vector3, knock := 1.6) -> void
 func explode_damage(amount: float, push: Vector3) -> void:
 	if state == "dead" or state == "crawl":
 		return
+	last_hit_by = ""
 	hp -= amount
 	_knock += push
 	main.fx.blood_hit(global_position + Vector3(0, 1.0, 0), push.normalized(), 16)
@@ -240,6 +246,17 @@ func explode_damage(amount: float, push: Vector3) -> void:
 		_die(push.normalized(), true)
 	else:
 		_stagger = 0.6
+
+## Vento da hélice: velocidade (m/s) que entra uma vez no próximo quadro de física, só no chão.
+## Quem quer vento chama todo quadro. Morto ou saindo do chão não pega.
+func wind(v: Vector3) -> void:
+	if state == "dead" or state == "crawl" or state == "rise":
+		return
+	_wind += Vector3(v.x, 0.0, v.z)
+
+## Morre inteiro (não pela granada): os corpos que a bomba joga longe.
+func die_whole(dir: Vector3) -> void:
+	_die(dir, false)
 
 func _die(dir: Vector3, by_grenade: bool) -> void:
 	state = "dead"
@@ -253,11 +270,11 @@ func _die(dir: Vector3, by_grenade: bool) -> void:
 		# a explosão leva as pernas: a metade de cima rasteja uns segundos e some
 		state = "crawl"
 		add_to_group("crawlers")
-		_play("CrawlHalf", 0.1)
+		play_anim("CrawlHalf", 0.1)
 		anim.speed_scale = 1.0
 		main.fx.blood_hit(global_position + Vector3(0, CRAWL_BLOOD_HEIGHT, 0), dir, 20)
 	else:
-		_play("Death", 0.1)
+		play_anim("Death", 0.1)
 		anim.speed_scale = 1.0
 		ZombieEyeBeam.set_on(model, false)
 	killed.emit(self)

@@ -56,6 +56,14 @@ var _fire_queued := false # clique no meio da recarga de cartuchos: atira quando
 var _slide_t := 0.0
 var _slide_dir := Vector3.ZERO
 var _push := Vector3.ZERO # empurrão do boss, por fora do andar
+var _wind := Vector3.ZERO # vento da hélice (velocidade em m/s), vale só no próximo quadro de física
+
+## Velocidade da corrida; o resgate diminui (RescueRules.SPRINT) e volta ao normal ao recomeçar.
+var sprint_speed := SPRINT_SPEED
+## Ligado, o soldado não sofre dano nem queimadura (resgate e cena final). Não é o modo imortal dos testes.
+var untouchable := false
+## A lanterna só acende com ele ligado (apaga no resgate, quando amanhece).
+var flashlight_on := true
 var _throw_t := 0.0
 var _threw := false
 var _sprint_lock := false
@@ -126,6 +134,11 @@ func refill_ammo() -> void:
 		if max_reserve[w] >= 0:
 			reserve[w] = max_reserve[w]
 	cancel_reload()
+
+## Enche munição e granadas (no mínimo `min_grenades`); a vida não muda.
+func top_up(min_grenades: int) -> void:
+	refill_ammo()
+	grenades = maxi(grenades, min_grenades)
 
 ## Pausa entre fases: enche a munição e recupera um pouco de vida.
 func refill_for_phase() -> void:
@@ -211,7 +224,7 @@ func _physics_process(delta: float) -> void:
 	var target_vel := Vector3.ZERO
 	match state:
 		"sprint":
-			target_vel = move_dir * SPRINT_SPEED
+			target_vel = move_dir * sprint_speed
 		"slide":
 			var k := _slide_t / SLIDE_TIME
 			var sp: float = lerp(WALK_SPEED * 0.6, SLIDE_SPEED, k * k)
@@ -268,7 +281,7 @@ func _physics_process(delta: float) -> void:
 	rig.reload_step = reloader.step() if reloading else ""
 	rig.reload_t = reloader.step_progress()
 	rig.update_rig(delta)
-	flashlight.visible = state == "aim" or state == "throw"
+	flashlight.visible = flashlight_on and (state == "aim" or state == "throw")
 
 ## Empurrão (investida e soco do boss): soma só na hora de mover, para não entrar na aceleração do andar.
 func push(v: Vector3) -> void:
@@ -276,13 +289,20 @@ func push(v: Vector3) -> void:
 		return
 	_push += Vector3(v.x, 0.0, v.z)
 
+## Vento da hélice: velocidade (m/s) que entra uma vez no próximo movimento. Quem quer vento chama todo quadro.
+func wind(v: Vector3) -> void:
+	if dead:
+		return
+	_wind += Vector3(v.x, 0.0, v.z)
+
 func _move_with_push(delta: float) -> void:
 	var walk := velocity
-	velocity = walk + _push
+	velocity = walk + _push + _wind
 	move_and_slide()
-	if _push != Vector3.ZERO: # sem empurrão, o que o move_and_slide devolveu vale (desliza na parede)
+	if _push != Vector3.ZERO or _wind != Vector3.ZERO: # sem empurrão nem vento, o que o move_and_slide devolveu vale (desliza na parede)
 		velocity = walk
 		_push = _push.move_toward(Vector3.ZERO, PUSH_DECAY * delta)
+		_wind = Vector3.ZERO
 	global_position.y = 0.0
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -445,7 +465,7 @@ func _release_grenade() -> void:
 	main.sfx.play("whoosh", -18.0)
 
 func take_damage(amount: float) -> void:
-	if dead:
+	if dead or untouchable:
 		return
 	health -= amount
 	_since_hurt = 0.0
@@ -458,7 +478,7 @@ func take_damage(amount: float) -> void:
 ## Queimadura (a névoa do Rei dos Esporos): tira vida na hora, a cada chamada, mas o aviso de dor e o som saem
 ## só de tempos em tempos, senão disparariam todo quadro.
 func burn(amount: float) -> void:
-	if dead:
+	if dead or untouchable:
 		return
 	health -= amount
 	_since_hurt = 0.0
