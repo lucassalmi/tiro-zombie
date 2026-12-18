@@ -11,7 +11,7 @@ const DEEP_POINT := "PontoLuzCorredor"
 const BULB_NODE := "Lampada"
 const BULB_MATERIAL := "LuzLampada"
 const FUNGUS_NODE := "Fungo"
-const NO_SHADOW_NODES: Array[String] = ["Fungo", "Entulho"]
+const NO_SHADOW_NODES: Array[String] = ["Fungo"] # sem sombra, e fica separado na junção das peças (cada boca tem o seu material)
 
 const LIGHT_COLOR := Color(1.0, 0.70, 0.36)
 const ENTRANCE_ENERGY := 1.4
@@ -64,13 +64,22 @@ var _last_groan := -GROAN_GAP
 var _bulb_material: StandardMaterial3D
 var _bulb_glow := 0.0
 
+## As malhas já juntadas, montadas uma vez e divididas pelas 4 bocas (chave -> ArrayMesh).
+static var _merged_meshes := {}
+## O modelo carregado, guardado aqui: sem isto o Godot solta a cena entre uma boca e outra e carrega tudo de novo, com malhas
+## novas, e as bocas deixam de dividir as mesmas malhas.
+static var _model_scene: PackedScene
+
 ## Põe a boca no lugar da linha da tabela e monta o resto. Chame antes de pôr o nó na cena.
 func setup(p_row: Dictionary) -> void:
 	row = p_row
 	position = row["pos"]
 	rotation_degrees.y = row["rot_y"]
-	var model := (load(ArenaLayout.TUNNEL_MODEL) as PackedScene).instantiate() as Node3D
+	if _model_scene == null:
+		_model_scene = load(ArenaLayout.TUNNEL_MODEL) as PackedScene
+	var model := _model_scene.instantiate() as Node3D
 	model.name = "Modelo"
+	_merge_pieces(model)
 	add_child(model)
 	_build_collision()
 	entrance_light = _build_light(model, ENTRANCE_POINT, ENTRANCE_ENERGY, ENTRANCE_RANGE)
@@ -107,6 +116,86 @@ func groan_position() -> Vector3:
 	return to_global(GROAN_POINT)
 
 # ---------------- montagem ----------------
+
+## Cada superfície do modelo é uma chamada de desenho. As peças que usam o mesmo material (e a mesma regra de sombra) viram uma
+## malha só, com os vértices já no lugar (o entulho entra nos degraus e passa a fazer sombra com eles). Ficam como estão o fungo
+## (NO_SHADOW_NODES) e a superfície da luz da lâmpada (cada boca troca o material dela); o metal da lâmpada entra no metal do resto.
+func _merge_pieces(model: Node3D) -> void:
+	var nodes: Array[MeshInstance3D] = []
+	for n in model.find_children("*", "MeshInstance3D", true, false):
+		if not NO_SHADOW_NODES.has(String(n.name)):
+			nodes.append(n as MeshInstance3D)
+	var groups := {} # chave -> {"material", "shadow", "parts": [{"mesh", "surface", "xform", "node"}]}
+	for node in nodes:
+		var xform := _transform_in(model, node)
+		for i in node.mesh.get_surface_count():
+			var mat := node.get_active_material(i)
+			if mat == null or mat.resource_name == BULB_MATERIAL:
+				continue
+			var key := "%d|%d" % [mat.get_instance_id(), node.cast_shadow]
+			if not groups.has(key):
+				groups[key] = {"material": mat, "shadow": node.cast_shadow, "parts": []}
+			groups[key]["parts"].append({"mesh": node.mesh, "surface": i, "xform": xform, "node": node})
+	var consumed := {} # nó -> as superfícies que já foram para uma malha junta
+	for key in groups:
+		var group: Dictionary = groups[key]
+		var parts: Array = group["parts"]
+		if parts.size() < 2:
+			continue # sozinha, fica onde está
+		var piece := MeshInstance3D.new()
+		piece.name = "Junto_" + String(group["material"].resource_name)
+		piece.mesh = _merged_mesh(key, group["material"], parts)
+		piece.cast_shadow = group["shadow"]
+		model.add_child(piece)
+		for part in parts:
+			var node: MeshInstance3D = part["node"]
+			if not consumed.has(node):
+				consumed[node] = []
+			consumed[node].append(part["surface"])
+	for node in consumed:
+		var left: Array = []
+		for i in node.mesh.get_surface_count():
+			if not consumed[node].has(i):
+				left.append(i)
+		if left.is_empty():
+			node.get_parent().remove_child(node)
+			node.free()
+		else:
+			node.mesh = _subset_mesh(node.mesh, left)
+
+## A malha que junta as superfícies de `parts` (cada uma com a sua posição no modelo). Montada uma vez só.
+static func _merged_mesh(key: String, material: Material, parts: Array) -> ArrayMesh:
+	if _merged_meshes.has(key):
+		return _merged_meshes[key]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for part in parts:
+		st.append_from(part["mesh"], part["surface"], part["xform"])
+	st.set_material(material)
+	var merged := st.commit()
+	_merged_meshes[key] = merged
+	return merged
+
+## Uma cópia da malha só com as superfícies `left` (as que não foram para a malha junta). Montada uma vez só.
+static func _subset_mesh(mesh: Mesh, left: Array) -> ArrayMesh:
+	var key := "resto|%d|%s" % [mesh.get_instance_id(), str(left)]
+	if _merged_meshes.has(key):
+		return _merged_meshes[key]
+	var out := ArrayMesh.new()
+	for s in left:
+		out.add_surface_from_arrays(mesh.surface_get_primitive_type(s), mesh.surface_get_arrays(s))
+		out.surface_set_material(out.get_surface_count() - 1, mesh.surface_get_material(s))
+	_merged_meshes[key] = out
+	return out
+
+## A posição de `node` dentro de `model` (os nós do modelo ainda não estão na cena).
+static func _transform_in(model: Node3D, node: Node3D) -> Transform3D:
+	var t := Transform3D.IDENTITY
+	var n: Node = node
+	while n != model and n is Node3D:
+		t = (n as Node3D).transform * t
+		n = n.get_parent()
+	return t
 
 ## O painel segura tiro e granada como o muro; o poço é baixo (o tiro sai a 1,35 m e passa por cima), mas segura o
 ## soldado, os infectados e a granada.

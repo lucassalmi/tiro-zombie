@@ -7,6 +7,7 @@ const DT := 1.0 / 60.0
 const EPS := 0.001
 const SHOT_HEIGHT := 1.35 # de onde o tiro sai
 const GROAN_FRAMES := 240 # 4,0 s
+const MAX_DRAW_UNITS := 8 # superfícies de uma boca (cada uma é uma chamada de desenho); o modelo cru tem 16
 
 var main: Node
 var tunnels: Array[TunnelMouth]
@@ -24,6 +25,7 @@ func _initialize() -> void:
 	tunnels = main.arena.tunnels
 	main.sfx.played.connect(func(sound: String, _positional: bool) -> void: groans.append(sound))
 	_test_built()
+	_test_merged_pieces()
 	_test_collision_shapes()
 	await _test_shots()
 	await _test_lights()
@@ -53,9 +55,81 @@ func _test_built() -> void:
 		check(m.name == row["id"], "%s: o nó leva o id da linha" % row["id"])
 		check(m.global_position.distance_to(row["pos"]) < EPS, "%s: na posição da linha" % row["id"])
 		check(absf(wrapf(rad_to_deg(m.rotation.y) - float(row["rot_y"]), -180.0, 180.0)) < 0.01, "%s: com o giro da linha" % row["id"])
-		check(m.find_child("Painel", true, false) != null, "%s: o modelo tem o painel" % row["id"])
+		check(_has_material(m, "Concreto"), "%s: o modelo tem o concreto (o painel e as muretas)" % row["id"])
 		check(m.find_child(TunnelMouth.ENTRANCE_POINT, true, false) != null and m.find_child(TunnelMouth.DEEP_POINT, true, false) != null, "%s: e os dois pontos de luz" % row["id"])
 		check(m.get_parent() == main.arena or main.world.is_ancestor_of(m), "%s: dentro do mundo, que pausa com o jogo" % row["id"])
+
+func _has_material(node: Node, material_name: String) -> bool:
+	for mi in node.find_children("*", "MeshInstance3D", true, false):
+		for i in (mi as MeshInstance3D).mesh.get_surface_count():
+			var mat := (mi as MeshInstance3D).get_active_material(i)
+			if mat != null and mat.resource_name == material_name:
+				return true
+	return false
+
+## O que há de desenho num modelo: quantas superfícies (cada uma é uma chamada de desenho), triângulos, se tem normal e UV e a caixa
+## que envolve os vértices (já no lugar do modelo), tudo por material, e as chaves (material + sombra) de cada superfície.
+func _inventory(model: Node3D) -> Dictionary:
+	var units := 0
+	var tris := {}
+	var has_uv := {}
+	var has_normal := {}
+	var boxes := {}
+	var keys := []
+	for mi in model.find_children("*", "MeshInstance3D", true, false):
+		var node := mi as MeshInstance3D
+		for i in node.mesh.get_surface_count():
+			var mat := node.get_active_material(i)
+			var arrays := node.mesh.surface_get_arrays(i)
+			var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			for v in verts:
+				var p := node.transform * v
+				var b: AABB = boxes.get(mat.resource_name, AABB(p, Vector3.ZERO))
+				boxes[mat.resource_name] = b.expand(p)
+			var index = arrays[Mesh.ARRAY_INDEX]
+			var count: int = (index.size() if index != null and index.size() > 0 else verts.size()) / 3
+			var nm := mat.resource_name
+			tris[nm] = int(tris.get(nm, 0)) + count
+			has_uv[nm] = arrays[Mesh.ARRAY_TEX_UV] != null
+			has_normal[nm] = arrays[Mesh.ARRAY_NORMAL] != null
+			keys.append("%d|%d" % [mat.get_instance_id(), node.cast_shadow])
+			units += 1
+	return {"units": units, "tris": tris, "uv": has_uv, "normal": has_normal, "boxes": boxes, "keys": keys}
+
+## Cada superfície da boca é uma chamada de desenho: as peças que usam o mesmo material (e a mesma regra de sombra) viram uma
+## malha só, sem perder triângulo, UV, normal nem um centímetro do tamanho, e as 4 bocas dividem as mesmas malhas.
+func _test_merged_pieces() -> void:
+	var original := (load(ArenaLayout.TUNNEL_MODEL) as PackedScene).instantiate() as Node3D
+	var want := _inventory(original)
+	original.free()
+	check(int(want["units"]) == 16, "o modelo cru tem 16 superfícies (%d)" % int(want["units"]))
+	var mesh_ids := {}
+	for m in tunnels:
+		var got := _inventory(m.get_node("Modelo") as Node3D)
+		var id := String(m.name)
+		check(int(got["units"]) <= MAX_DRAW_UNITS, "%s: no máximo %d superfícies (%d)" % [id, MAX_DRAW_UNITS, int(got["units"])])
+		check(got["tris"] == want["tris"], "%s: os mesmos triângulos por material (%s)" % [id, str(got["tris"])])
+		check(got["uv"] == want["uv"] and got["normal"] == want["normal"], "%s: com UV e normal onde havia" % id)
+		for nm in want["boxes"]:
+			var wb: AABB = want["boxes"][nm]
+			var gb: AABB = got["boxes"].get(nm, AABB())
+			check(gb.position.distance_to(wb.position) < EPS and gb.size.distance_to(wb.size) < EPS, "%s: %s fica no mesmo lugar e do mesmo tamanho (%s)" % [id, nm, str(gb)])
+		var keys: Array = got["keys"]
+		var seen := {}
+		var repeated := 0
+		for k in keys:
+			repeated += 1 if seen.has(k) else 0
+			seen[k] = true
+		check(repeated == 0, "%s: nenhum material repetido com a mesma sombra (%d repetidos)" % [id, repeated])
+		var joined := 0
+		var joined_cast := 0
+		for mi in (m.get_node("Modelo") as Node3D).find_children("*", "MeshInstance3D", true, false):
+			mesh_ids[(mi as MeshInstance3D).mesh.get_instance_id()] = true
+			if String(mi.name).begins_with("Junto_"):
+				joined += 1
+				joined_cast += 1 if (mi as MeshInstance3D).cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON else 0
+		check(joined == 3 and joined_cast == joined, "%s: 3 malhas juntas (degrau, concreto e metal), todas projetam sombra como antes (%d de %d)" % [id, joined_cast, joined])
+	check(mesh_ids.size() <= MAX_DRAW_UNITS, "as 4 bocas dividem as mesmas malhas (%d malhas no total)" % mesh_ids.size())
 
 func _test_collision_shapes() -> void:
 	for m in tunnels:
