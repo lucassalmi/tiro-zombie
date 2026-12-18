@@ -1,6 +1,8 @@
 extends "res://tools/tests/test_base.gd"
 ## Testa mato (baixo, sem colisão, posições fixas) e árvores extras (só fora da arena).
 
+const TUNNEL_PLANT_CHECK := 0.25 # folga da conta: o mato fica fora da boca com esta margem
+
 func _initialize() -> void:
 	await process_frame
 	var a := ArenaVegetation.grass_positions()
@@ -79,6 +81,11 @@ func _initialize() -> void:
 		if maxf(absf(p.x), absf(p.z)) >= ArenaLayout.HALF_SIZE or maxf(absf(p.x), absf(p.z)) < ArenaLayout.HALF_SIZE - 1.2:
 			wall_bad += 1
 	check(wall_bad == 0, "plantas da barricada coladas por dentro do muro (%d fora da faixa)" % wall_bad)
+	var in_tunnel := 0
+	for p in a + wall:
+		if ArenaLayout.in_any_tunnel(p, TUNNEL_PLANT_CHECK):
+			in_tunnel += 1
+	check(in_tunnel == 0, "nenhum mato nem planta de muro dentro de uma boca de túnel (%d)" % in_tunnel)
 
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	get_root().add_child(main)

@@ -45,6 +45,22 @@ const POSTS: Array[Dictionary] = [
 	{"model": "res://assets/models/arena/StreetLights.gltf", "pos": Vector3(-28.4, 0, 0), "rot_y": 90, "tilt_deg": 6, "flicker": false},
 ]
 
+## Túneis nos muros: a boca (painel colado no muro e poço aberto com escada) do modelo `boca_tunel.glb`. "pos" é o meio da boca,
+## no chão, na face de dentro do muro; "rot_y" vira o +Z do modelo para dentro da arena. A boca é bloqueada como um obstáculo.
+const TUNNEL_MODEL := "res://assets/models/tuneis/boca_tunel.glb"
+const TUNNELS: Array[Dictionary] = [
+	{"id": "tunel_norte", "pos": Vector3(0, 0, -28), "rot_y": 0},
+	{"id": "tunel_sul", "pos": Vector3(0, 0, 28), "rot_y": 180},
+	{"id": "tunel_oeste", "pos": Vector3(-28, 0, 3.5), "rot_y": 90},
+	{"id": "tunel_leste", "pos": Vector3(28, 0, 3.5), "rot_y": -90},
+]
+const TUNNEL_WIDTH := 3.12 # a pegada da boca no chão (painel e poço): largura, ao longo do muro
+const TUNNEL_DEPTH := 3.45 # e profundidade, para dentro da arena
+const TUNNEL_PANEL_DEPTH := 0.38 # o painel colado no muro (até 1,44 m de altura)
+const TUNNEL_PIT_HEIGHT := 0.7 # altura das muretas em volta do poço
+## O poço aberto no espaço da boca (x ao longo do muro, y = z do modelo), com 2 cm a mais de cada lado: ficam embaixo das muretas e do painel.
+const TUNNEL_HOLE := Rect2(-1.12, 0.28, 2.24, 3.04)
+
 ## Decoração do lado de fora do muro (sem colisão).
 const OUTSIDE: Array[Dictionary] = [
 	{"model": "res://assets/models/arena/Vehicle_Truck.gltf", "pos": Vector3(-38, 0, 12), "rot_y": 70, "scale": 1.0},
@@ -100,7 +116,7 @@ const INSIDE_DECOR: Array[Dictionary] = [
 	{"model": "res://assets/models/arena/Pallet_Broken.gltf", "pos": Vector3(-11.2, 0, 18.1), "rot_y": 135, "scale": 1.00},
 	{"model": "res://assets/models/arena/CinderBlock.gltf", "pos": Vector3(-2, 0, -2.1), "rot_y": 292, "scale": 1.00},
 	{"model": "res://assets/models/arena/TrashBag_2.gltf", "pos": Vector3(19.9, 0, 8.7), "rot_y": 112, "scale": 0.50},
-	{"model": "res://assets/models/arena/RockPath_Square_Wide.gltf", "pos": Vector3(-0.8, 0, -24.7), "rot_y": 128, "scale": 1.00},
+	{"model": "res://assets/models/arena/RockPath_Square_Wide.gltf", "pos": Vector3(-0.8, 0, -21.6), "rot_y": 128, "scale": 1.00},
 	{"model": "res://assets/models/arena/Pebble_Round_2.gltf", "pos": Vector3(22.8, 0, 1.2), "rot_y": 286, "scale": 1.00},
 	{"model": "res://assets/models/arena/Pallet_Broken.gltf", "pos": Vector3(-6.4, 0, 11.6), "rot_y": 50, "scale": 1.00},
 	{"model": "res://assets/models/arena/CinderBlock.gltf", "pos": Vector3(12, 0, 24.9), "rot_y": 7, "scale": 1.00},
@@ -188,12 +204,12 @@ static func footprint_radius(o: Dictionary) -> float:
 		return s.x / 2.0
 	return Vector2(s.x / 2.0, s.z / 2.0).length()
 
-## Verdadeiro se o ponto (no chão) está dentro da pegada de algum obstáculo aumentada de "margin".
+## Verdadeiro se o ponto (no chão) está dentro da pegada de algum obstáculo ou de alguma boca de túnel, aumentada de "margin".
 static func is_blocked(pos: Vector3, margin: float) -> bool:
 	for o in OBSTACLES:
 		if in_footprint(o, pos, margin):
 			return true
-	return false
+	return in_any_tunnel(pos, margin)
 
 ## Verdadeiro se o ponto está dentro da pegada deste obstáculo aumentada de "margin".
 static func in_footprint(o: Dictionary, pos: Vector3, margin: float) -> bool:
@@ -203,3 +219,41 @@ static func in_footprint(o: Dictionary, pos: Vector3, margin: float) -> bool:
 		return Vector2(pos.x - c.x, pos.z - c.z).length() <= s.x / 2.0 + margin
 	var d := Vector2(pos.x - c.x, pos.z - c.z).rotated(deg_to_rad(o["rot_y"]))
 	return absf(d.x) <= s.x / 2.0 + margin and absf(d.y) <= s.z / 2.0 + margin
+
+## A direção para dentro da arena, a partir do muro.
+static func tunnel_dir(t: Dictionary) -> Vector3:
+	return Basis(Vector3.UP, deg_to_rad(t["rot_y"])) * Vector3.BACK
+
+## O meio da beira da frente da boca.
+static func tunnel_mouth(t: Dictionary) -> Vector3:
+	return (t["pos"] as Vector3) + tunnel_dir(t) * TUNNEL_DEPTH
+
+## A pegada da boca no mesmo formato das linhas de OBSTACLES (para o in_footprint).
+static func tunnel_footprint(t: Dictionary) -> Dictionary:
+	return {
+		"pos": (t["pos"] as Vector3) + tunnel_dir(t) * TUNNEL_DEPTH / 2.0,
+		"rot_y": t["rot_y"],
+		"shape": "box",
+		"size": Vector3(TUNNEL_WIDTH, 0, TUNNEL_DEPTH),
+	}
+
+## O buraco no chão levado para o x/z do mundo. Os giros são múltiplos de 90°: o retângulo que contém os 4 cantos é o buraco.
+static func tunnel_hole_rect(t: Dictionary) -> Rect2:
+	var turn := Basis(Vector3.UP, deg_to_rad(t["rot_y"]))
+	var origin: Vector3 = t["pos"]
+	var local: Array[Vector2] = [
+		TUNNEL_HOLE.position, TUNNEL_HOLE.end,
+		Vector2(TUNNEL_HOLE.position.x, TUNNEL_HOLE.end.y), Vector2(TUNNEL_HOLE.end.x, TUNNEL_HOLE.position.y),
+	]
+	var rect := Rect2()
+	for i in local.size():
+		var w := origin + turn * Vector3(local[i].x, 0, local[i].y)
+		rect = Rect2(w.x, w.z, 0, 0) if i == 0 else rect.expand(Vector2(w.x, w.z))
+	return rect
+
+## Verdadeiro se o ponto (no chão) está dentro da pegada de alguma boca de túnel aumentada de "margin".
+static func in_any_tunnel(pos: Vector3, margin: float) -> bool:
+	for t in TUNNELS:
+		if in_footprint(tunnel_footprint(t), pos, margin):
+			return true
+	return false

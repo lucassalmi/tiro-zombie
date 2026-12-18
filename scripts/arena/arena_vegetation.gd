@@ -21,6 +21,7 @@ const RING_FAR := 0.6
 const TOP_INSET := 0.3 # plantas do teto ficam essa distância para dentro da borda
 const WALL_PLANT_NEAR := 0.1 # plantas da barricada: de 0,1 a 0,9 m do muro, por dentro
 const WALL_PLANT_FAR := 0.9
+const TUNNEL_PLANT_MARGIN := 0.3 # as plantas do muro não nascem em cima de uma boca de túnel
 const WALL_SCALE_MIN := 0.30 # plantas da barricada são maiores (até ~0,58 m, abaixo de GRASS_MAX_HEIGHT)
 const WALL_SCALE_MAX := 0.44
 const TREE_INNER_LIMIT := 32.0 # árvores extras começam além daqui
@@ -146,6 +147,8 @@ static func wall_positions() -> Array[Vector3]:
 					1: q = Vector3(-depth, 0.0, along)
 					2: q = Vector3(along, 0.0, depth)
 					3: q = Vector3(along, 0.0, -depth)
+				if ArenaLayout.in_any_tunnel(q, TUNNEL_PLANT_MARGIN):
+					continue
 				out.append(q)
 			t += seg + gap
 	return out
