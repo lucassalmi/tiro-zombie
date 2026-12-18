@@ -68,7 +68,7 @@ func _test_every_phase() -> void:
 		check(always_two, "fase %d: cada chamada traz 2 (ou nada)" % n)
 		check(line == 0, "fase %d: não sobra ninguém (sobrou %d)" % [n, line])
 		check(called == g, "fase %d: chamou exatamente %d (chamou %d)" % [n, g, called])
-		var last: String = "won" if n == 7 else ("boss" if Phases.boss_of(n) != "" else "phase_done")
+		var last: String = "rescue" if n == 7 else ("boss" if Phases.boss_of(n) != "" else "phase_done")
 		check(ev == last, "fase %d: termina com %s" % [n, ev])
 
 func _test_break() -> void:
@@ -106,8 +106,11 @@ func _test_win_and_limits() -> void:
 		ev = c.on_kill()
 	check(ev == "kill", "a 249ª ainda é 'kill'")
 	check(c.remaining() == 1, "falta 1")
-	check(c.on_kill() == "won" and c.state == "won", "a 250ª ganha")
-	check(c.done_phase == 0, "a vitória não marca fase fechada")
+	check(c.on_kill() == "rescue" and c.state == "rescue", "a 250ª abre o resgate, não a vitória")
+	check(c.done_phase == 7 and c.rescue_left == 60.0, "a fase 7 fecha completa e o relógio do resgate começa")
+	check(c.on_kill() == "rescue_kill" and c.phase_kills == 250, "no resgate, a morte só chama mais")
+	c.finish()
+	check(c.state == "won", "finish() é a vitória")
 	check(c.on_kill() == "", "depois de ganhar, nada")
 	var t := c.time
 	check(c.tick(5.0) == "" and c.time == t, "o tempo para na vitória")
@@ -160,5 +163,9 @@ func _test_boss_args() -> void:
 	check(ms.wants_boss_arg(PackedStringArray(["--fase=3b"])), "3b pede o boss")
 	check(ms.wants_boss_arg(PackedStringArray(["--fase=6b"])) and ms.parse_phase_arg(PackedStringArray(["--fase=6b"])) == 6, "6b pede o Rei dos Esporos na fase 6")
 	check(ms.parse_phase_arg(PackedStringArray(["--fase=3B"])) == 3 and ms.wants_boss_arg(PackedStringArray(["--fase=3B"])), "3B maiúsculo vale igual")
+	var rescue := PackedStringArray(["--fase=7r"])
+	check(ms.parse_phase_arg(rescue) == 7 and ms.has_phase_arg(rescue) and ms.wants_rescue_arg(rescue), "7r é a fase 7 pedindo o resgate")
+	check(not ms.wants_boss_arg(rescue), "7r não pede boss")
+	check(not ms.wants_rescue_arg(PackedStringArray(["--fase=6r"])) and not ms.wants_rescue_arg(PackedStringArray(["--fase=7"])), "6r e 7 não pedem o resgate")
 	for args in [["--fase=3"], ["--fase=2b"], ["--fase=xb"]]:
 		check(not ms.wants_boss_arg(PackedStringArray(args)), "%s não pede boss" % str(args))

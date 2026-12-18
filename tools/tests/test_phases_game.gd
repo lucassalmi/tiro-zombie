@@ -163,18 +163,9 @@ func _test_cap_and_victory() -> void:
 	var g7: int = Phases.get_phase(7)["goal"]
 	main.hud.logic.pop_t = 0.0
 	_close_phase(7, z)
-	check(c.state == "won" and main.pending == 0, "o último da fase 7 ganha")
-	check(main.hud.logic.pop_t > 0.0 and HudTape.row_numbers(c) == [7, g7, g7], "na vitória o número pula e fica completo")
-	check(player.controls_locked, "soldado travado na vitória")
-	_clear_zombies()
-	player.health = 20.0
-	main.explode(player.global_position)
-	check(player.health >= 20.0 and not player.dead, "a própria granada não mata depois da vitória")
-	Input.action_press("pause")
-	await _frames(3)
-	Input.action_release("pause")
-	await _frames(2)
-	check(not paused, "Esc não pausa depois de ganhar")
+	check(c.state == "rescue" and not main.shop_open, "o último da fase 7 abre o resgate, sem loja")
+	check(main.hud.logic.pop_t > 0.0 and HudTape.row_numbers(c) == [7, g7, g7], "no último o número pula e a fita fica completa")
+	check(not player.controls_locked, "o soldado continua andando no resgate")
 
 func _test_record() -> void:
 	var c: Campaign = main.campaign
@@ -194,15 +185,15 @@ func _test_record() -> void:
 	check(main.best_phase == 0, "arquivo com lixo não vira recorde")
 	main.start_phase(7)
 	_close_phase(7, z)
-	check(main.record_now() == 8, "zerou")
-	check(_record_text() == "8", "grava por cima do lixo (%s)" % _record_text())
+	check(main.record_now() == 7, "fechar a fase 7 deixa o recorde em 7: o 8 só vem no fim da cena final")
+	check(_record_text() == "7", "grava por cima do lixo (%s)" % _record_text())
 
 	main.best_phase = 2
 	main.start_phase(1)
 	_close_phase(1, z)
 	_pass_shop()
 	check(main.hud.logic.message != "NOVO RECORDE", "igualar a fase do recorde não é novo recorde")
-	check(_record_text() == "8", "nunca grava um recorde menor")
+	check(_record_text() == "7", "nunca grava um recorde menor")
 	main.best_phase = 1
 	main.start_phase(1)
 	_close_phase(1, z)
@@ -250,8 +241,7 @@ func _test_dead_soldier_and_restart() -> void:
 	node_added.connect(redirect)
 	z = await _wait_zombie()
 	main.start_phase(7)
-	z = await _wait_zombie()
-	_close_phase(7, z)
+	main.campaign.finish() # a cena final tem o seu teste (test_final_scene.gd); aqui só o Enter fora dela
 	var old := main
 	Input.action_press("restart")
 	await process_frame

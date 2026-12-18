@@ -134,7 +134,9 @@ func _ready() -> void:
 		_resume(retry)
 	else:
 		Checkpoint.forget()
-		if dev_run and wants_boss_arg(args): # "3b": direto na luta
+		if dev_run and wants_rescue_arg(args): # "7r": direto no resgate
+			start_rescue_test()
+		elif dev_run and wants_boss_arg(args): # "3b": direto na luta
 			start_boss_test(first)
 		elif dev_run and first >= 2: # testar uma fase começa pela loja de antes dela
 			start_at_shop(first)
@@ -181,10 +183,10 @@ func _actions_held() -> bool:
 
 # ---------------- campanha ----------------
 
-## Número da fase pedida em --fase=N (Jogar fase.bat; "3b" = a fase 3 direto no boss); sem pedido válido, a fase 1.
+## Número da fase pedida em --fase=N (Jogar fase.bat; "3b" = a fase 3 direto no boss, "7r" = direto no resgate); sem pedido válido, a fase 1.
 static func parse_phase_arg(args: PackedStringArray) -> int:
 	for a in args:
-		var v := a.trim_prefix("--fase=").to_lower().trim_suffix("b")
+		var v := a.trim_prefix("--fase=").to_lower().trim_suffix("b").trim_suffix("r")
 		if a.begins_with("--fase=") and v.is_valid_int():
 			return clampi(v.to_int(), 1, Phases.count())
 	return 1
@@ -203,6 +205,14 @@ static func wants_boss_arg(args: PackedStringArray) -> bool:
 			return Phases.boss_of(v.trim_suffix("b").to_int()) != ""
 	return false
 
+## "--fase=7r": começar já no resgate (só a última fase tem resgate).
+static func wants_rescue_arg(args: PackedStringArray) -> bool:
+	for a in args:
+		var v := a.trim_prefix("--fase=").to_lower()
+		if a.begins_with("--fase=") and v.ends_with("r") and v.trim_suffix("r").is_valid_int():
+			return v.trim_suffix("r").to_int() == Phases.count()
+	return false
+
 ## Só há vivos quando testes e ferramentas trocam de fase.
 func _clear_infected() -> void:
 	for z in get_tree().get_nodes_in_group("zombies"):
@@ -210,6 +220,7 @@ func _clear_infected() -> void:
 		z.queue_free()
 
 func start_phase(n: int) -> void:
+	_end_rescue()
 	_clear_infected()
 	_end_boss_fight()
 	campaign.start(n)
@@ -247,8 +258,8 @@ func _on_fight_over() -> void:
 			_phase_done()
 			if boss_fight != null:
 				boss_fight.clear()
-		"won":
-			_win()
+		"rescue":
+			_start_rescue()
 
 ## "3b" no Jogar fase.bat: a fase com a horda já vencida, direto na luta, com a arma em que a vida do boss foi pensada.
 func start_boss_test(n: int) -> void:
@@ -260,6 +271,15 @@ func start_boss_test(n: int) -> void:
 	player.give_primary(weapon)
 	_start_boss()
 
+## "7r" no Jogar fase.bat: a fase 7 com a horda vencida, direto no resgate, com a bullpup grande e a pistola nível 2.
+func start_rescue_test() -> void:
+	start_phase(Phases.count())
+	campaign.skip_to_rescue()
+	shop.owned.assign(["rifle", ReiDosEsporos.TEST_WEAPON])
+	player.give_primary(ReiDosEsporos.TEST_WEAPON)
+	player.pistol_level = 2
+	_start_rescue()
+
 ## Caiu o último da fase: paga, avisa e começa a esperar a loja.
 func _phase_done() -> void:
 	pending = 0
@@ -270,6 +290,25 @@ func _phase_done() -> void:
 	hud.show_phase_banner(0.0) # a fita mostra a fase que acabou completa, sem faixa por cima
 	_save_record(campaign.phase)
 	_shop_wait = 0.0
+
+# ---------------- resgate ----------------
+
+## Os 250 da fase 7 caíram: começa a corrida de 60 s. A vida não enche; munição e granadas sim.
+func _start_rescue() -> void:
+	pending = campaign.take(RescueRules.START_CALL)
+	player.top_up(RescueRules.MIN_GRENADES)
+	player.sprint_speed = RescueRules.SPRINT
+	player.flashlight_on = false
+	var h := DayCycle.hour(Phases.count()).duplicate() # a tabela do DayCycle é const: só se escreve numa cópia
+	h["lamps"] = 0.0
+	arena.lighting.go_to(h, RescueRules.LIGHTS_OFF_TIME)
+	hud.notify(RescueRules.START_MESSAGE, RescueRules.START_MESSAGE_TIME)
+
+## Desfaz o que o resgate mudou; toda troca de fase chama isto primeiro.
+func _end_rescue() -> void:
+	player.sprint_speed = Player.SPRINT_SPEED
+	player.flashlight_on = true
+	player.untouchable = false
 
 func _win() -> void:
 	pending = 0
@@ -344,6 +383,7 @@ func shop_upgrade_pistol() -> bool:
 
 ## Teste pelo Jogar fase.bat: começa na loja de antes da fase n, com o dinheiro das anteriores.
 func start_at_shop(n: int) -> void:
+	_end_rescue()
 	_clear_infected()
 	_end_boss_fight()
 	campaign.start(n)
@@ -422,7 +462,7 @@ func _process(delta: float) -> void:
 	# horda
 	_spawn_cd -= delta
 	var alive_cap := mini(MAX_ALIVE, campaign.stats()["alive"])
-	if campaign.state == "fight" and pending > 0 and _spawn_cd <= 0.0 and not player.dead and alive_count() < alive_cap:
+	if (campaign.state == "fight" or campaign.state == "rescue") and pending > 0 and _spawn_cd <= 0.0 and not player.dead and alive_count() < alive_cap:
 		_spawn_zombie()
 		pending -= 1
 		_spawn_cd = 0.12 if pending > 6 else 0.35
@@ -483,7 +523,8 @@ func _on_extra_killed(z: Zombie) -> void:
 		boss_fight.on_extra_killed() # o último extra com o boss já caído fecha a luta (mesmo com o soldado morto)
 
 func _on_zombie_killed(z: Zombie) -> void:
-	kills += 1
+	if z.last_hit_by != "atirador": # as mortes do atirador do helicóptero não contam nas MORTES
+		kills += 1
 	if player.dead: # granada que ainda estava no ar: a campanha não anda depois da morte
 		return
 	var ev := campaign.on_kill()
@@ -498,8 +539,12 @@ func _on_zombie_killed(z: Zombie) -> void:
 			_start_boss()
 		"phase_done":
 			_phase_done()
-		"won":
-			_win()
+		"rescue": # o 250º: começa o resgate
+			_roll_drop(z.global_position)
+			_start_rescue()
+		"rescue_kill":
+			pending += campaign.take(RescueRules.PER_KILL)
+			_roll_drop(z.global_position)
 
 func _roll_drop(pos: Vector3, allow_grenade := true) -> void:
 	var r := randf()

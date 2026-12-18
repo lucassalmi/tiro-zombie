@@ -208,7 +208,7 @@ func _test_escape_while_waiting() -> void:
 
 func _test_last_phase() -> void:
 	await _close_phase(7)
-	check(main.campaign.state == "won", "a fase 7 ganha")
+	check(main.campaign.state == "rescue", "a fase 7 leva ao resgate")
 	await _frames(360)
 	check(not main.shop_open, "não há loja depois da fase 7")
 

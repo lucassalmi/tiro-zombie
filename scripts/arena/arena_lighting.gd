@@ -154,8 +154,12 @@ func set_hour(phase: int) -> void:
 
 ## Troca aos poucos, do que está na tela até a hora da fase.
 func go_to_hour(phase: int, duration: float) -> void:
+	go_to(DayCycle.hour(phase), duration)
+
+## Troca aos poucos, do que está na tela até a hora `h` (o resgate usa uma cópia da hora 7 com os postes apagados).
+func go_to(h: Dictionary, duration: float) -> void:
 	_from = current
-	_to = DayCycle.hour(phase)
+	_to = h
 	_change_t = 0.0
 	_change_duration = duration
 

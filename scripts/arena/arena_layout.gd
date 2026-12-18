@@ -54,6 +54,20 @@ const TUNNELS: Array[Dictionary] = [
 	{"id": "tunel_oeste", "pos": Vector3(-28, 0, 3.5), "rot_y": 90},
 	{"id": "tunel_leste", "pos": Vector3(28, 0, 3.5), "rot_y": -90},
 ]
+## Os 4 cantos onde o helicóptero pode pousar: "mast" é o mastro da hélice (no chão) e "yaw_deg" o giro que deixa a porta
+## (o +X do helicóptero) virada para o meio. Foram aprovados na prévia da cena final: não mudam de lugar.
+const HELI_CORNERS: Array[Dictionary] = [
+	{"mast": Vector3(18.94, 0, 18.94), "yaw_deg": 135.0},
+	{"mast": Vector3(18.94, 0, -18.94), "yaw_deg": -135.0},
+	{"mast": Vector3(-18.94, 0, -18.94), "yaw_deg": -45.0},
+	{"mast": Vector3(-18.94, 0, 18.94), "yaw_deg": 45.0},
+]
+
+## Onde o helicóptero fica pousado no canto `corner`.
+static func heli_rest(corner: int) -> Transform3D:
+	var c: Dictionary = HELI_CORNERS[corner]
+	return Transform3D(Basis(Vector3.UP, deg_to_rad(c["yaw_deg"])), c["mast"])
+
 const TUNNEL_WIDTH := 3.12 # a pegada da boca no chão (painel e poço): largura, ao longo do muro
 const TUNNEL_DEPTH := 3.45 # e profundidade, para dentro da arena
 const TUNNEL_PANEL_DEPTH := 0.38 # o painel colado no muro (até 1,44 m de altura)
