@@ -523,7 +523,7 @@ func _on_extra_killed(z: Zombie) -> void:
 		boss_fight.on_extra_killed() # o último extra com o boss já caído fecha a luta (mesmo com o soldado morto)
 
 func _on_zombie_killed(z: Zombie) -> void:
-	if z.last_hit_by != "atirador": # as mortes do atirador do helicóptero não contam nas MORTES
+	if z.last_hit_by != DoorGunner.SOURCE: # as mortes do atirador do helicóptero não contam nas MORTES
 		kills += 1
 	if player.dead: # granada que ainda estava no ar: a campanha não anda depois da morte
 		return
