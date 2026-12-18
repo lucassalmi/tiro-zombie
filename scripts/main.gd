@@ -448,15 +448,33 @@ func _pick_spawn_point() -> Vector3:
 	return pos
 
 func _spawn_zombie() -> void:
-	var pos := _pick_spawn_point()
+	var z := _make_zombie(_pick_spawn_point())
+	z.killed.connect(_on_zombie_killed)
+
+## Um infectado da força da fase, saindo do chão em `pos` (a ordem dos sorteios é a de sempre).
+func _make_zombie(pos: Vector3) -> Zombie:
 	var z := Zombie.new()
 	z.setup_phase(self, player, campaign.stats())
 	z.position = pos
 	z.rotation.y = randf() * TAU
-	z.killed.connect(_on_zombie_killed)
 	zombies_node.add_child(z)
 	fx.dirt_burst(pos)
 	sfx.play_at("zombie_rise", pos, -12.0)
+	return z
+
+## Extra da luta do boss: infectado igual aos outros, fora da conta da fase (a horda é a do boss).
+func spawn_extra(pos: Vector3) -> Zombie:
+	var z := _make_zombie(pos)
+	z.add_to_group(BossFight.EXTRA_GROUP)
+	z.killed.connect(_on_extra_killed)
+	return z
+
+## O extra caiu: entra em kills e pode soltar munição, mas não anda a fase nem a fita.
+func _on_extra_killed(z: Zombie) -> void:
+	kills += 1
+	if player.dead:
+		return
+	_roll_drop(z.global_position, false)
 
 func _on_zombie_killed(z: Zombie) -> void:
 	kills += 1
@@ -477,11 +495,11 @@ func _on_zombie_killed(z: Zombie) -> void:
 		"won":
 			_win()
 
-func _roll_drop(pos: Vector3) -> void:
+func _roll_drop(pos: Vector3, allow_grenade := true) -> void:
 	var r := randf()
 	if r < 0.16 and player.reserve[player.primary] < player.max_reserve[player.primary]:
 		_drop("ammo", pos)
-	elif r < 0.22 and player.grenades < 6:
+	elif r < 0.22 and allow_grenade and player.grenades < 6:
 		_drop("grenade", pos)
 
 func _drop(kind: String, pos: Vector3) -> void:

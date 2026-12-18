@@ -6,6 +6,7 @@ extends Node3D
 signal boss_killed
 
 const BOSSES := {"abominacao": preload("res://scripts/boss/abominacao.gd")} # o plano 7 põe o Rei dos Esporos aqui (cada um tem `make_spec()`)
+const EXTRA_GROUP := "boss_extras" # os infectados que o boss chama: não contam na fase
 const ARRIVAL_DELAY := 1.0
 const ARRIVAL_MESSAGE_TIME := 3.0
 const MIN_GRENADES := 3
@@ -46,6 +47,14 @@ static func title(boss_id: String) -> String:
 	return spec_of(boss_id).title if BOSSES.has(boss_id) else ""
 
 ## Cabe na tela inteiro (chão em volta e o alto da cabeça), na arena e longe de obstáculo.
+## Quantos extras ainda estão vivos. A metade rastejando sai de "zombies" ao morrer, então não conta.
+static func count_extras(tree: SceneTree) -> int:
+	var n := 0
+	for z in tree.get_nodes_in_group(EXTRA_GROUP):
+		if z.is_in_group("zombies"):
+			n += 1
+	return n
+
 static func arrival_ok(p: Vector3, cam: Camera3D, height: float) -> bool:
 	var radius := GroundBreak.SLAB_RADIUS_PER_HEIGHT * height
 	var limit := ArenaLayout.HALF_SIZE - WALL_KEEP

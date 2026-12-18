@@ -12,6 +12,26 @@ func _frames(n: int) -> void:
 	for i in n:
 		await process_frame
 
+## A névoa em volume da luta do Rei: desligada de saída, e a hora do dia não mexe nela nem ela na hora.
+func _check_spore_fog(arena: Arena) -> void:
+	var light := arena.lighting
+	var env: Environment = light.env
+	check(not light.spore_fog_on() and not env.volumetric_fog_enabled, "a névoa em volume começa desligada")
+	light.set_hour(4)
+	var fog_density := env.fog_density
+	var fog_color := env.fog_light_color
+	var sky := env.background_color
+	light.set_spore_fog(true)
+	check(light.spore_fog_on() and env.volumetric_fog_enabled, "ligada")
+	check(is_zero_approx(env.volumetric_fog_density), "sem densidade própria (o resto da arena não ganha névoa)")
+	check(is_equal_approx(env.volumetric_fog_length, light.SPORE_FOG_LENGTH), "com o alcance de %.0f m" % light.SPORE_FOG_LENGTH)
+	light.set_hour(5)
+	check(light.spore_fog_on() and env.volumetric_fog_enabled, "trocar a hora com ela ligada não a desliga")
+	light.set_hour(4)
+	light.set_spore_fog(false)
+	check(not light.spore_fog_on() and not env.volumetric_fog_enabled, "desligada")
+	check(is_equal_approx(env.fog_density, fog_density) and env.fog_light_color.is_equal_approx(fog_color) and env.background_color.is_equal_approx(sky), "a névoa comum e o céu ficam como antes")
+
 ## Acende/apaga e a troca aos poucos (as horas do dia).
 func _check_hours(arena: Arena) -> void:
 	var light := arena.lighting
@@ -121,6 +141,7 @@ func _initialize() -> void:
 	check(arena.lighting.find_children("*", "CollisionObject3D", true, false).is_empty(), "luz e partículas sem colisão")
 
 	await _check_hours(arena)
+	_check_spore_fog(arena)
 
 	main.queue_free()
 	await process_frame

@@ -15,6 +15,7 @@ const LAMP_COLOR := Color(1.0, 0.62, 0.3)
 const LAMP_ENERGY := 1.6
 const LAMP_RANGE := 11.0
 const LAMP_ATTENUATION := 1.2
+const SPORE_FOG_LENGTH := 40.0 # alcance da névoa em volume do Rei dos Esporos; a câmera fica a uns 17 m do soldado
 
 # postes de luz (na linha do muro; o braço aponta para dentro)
 const POST_LIGHT_COLOR := Color(1.0, 0.74, 0.42)
@@ -115,6 +116,17 @@ func _build_post_lights() -> void:
 		post_lights.append(l)
 		if row["flicker"]:
 			flicker_light = l
+
+## A névoa em volume da luta do Rei: liga e desliga sem mexer na névoa comum de distância nem na hora do dia.
+## A densidade fica em 0: só os FogVolume do Rei (a aura e as nuvens) enchem de névoa; o resto da arena não.
+func set_spore_fog(on: bool) -> void:
+	env.volumetric_fog_enabled = on
+	if on:
+		env.volumetric_fog_density = 0.0
+		env.volumetric_fog_length = SPORE_FOG_LENGTH
+
+func spore_fog_on() -> bool:
+	return env.volumetric_fog_enabled
 
 ## Põe uma hora do dia na tela.
 func apply(h: Dictionary) -> void:

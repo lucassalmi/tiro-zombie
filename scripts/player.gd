@@ -9,6 +9,7 @@ signal fired
 signal hit_enemy
 
 const WALK_SPEED := 4.8
+const BURN_FEEDBACK_INTERVAL := 0.6 # a queimadura avisa (dor e som) no máximo a cada tanto
 const SPRINT_SPEED := 7.8
 const SLIDE_SPEED := 12.0
 const SLIDE_TIME := 0.8
@@ -60,6 +61,8 @@ var _throw_t := 0.0
 var _threw := false
 var _sprint_lock := false
 var _since_hurt := 99.0
+var _since_feedback := 99.0 # desde o último aviso de dor (de tiro ou de queimadura)
+var _burned := 0.0 # o que queimou desde o último aviso
 var spread_bonus := 0.0
 var _pump_t := 0.0 # quanto falta da bombeada
 var _pump_sounded := false
@@ -141,6 +144,7 @@ func _physics_process(delta: float) -> void:
 		return
 
 	_since_hurt += delta
+	_since_feedback += delta
 	if _since_hurt > 4.0 and health < max_health:
 		health = min(max_health, health + 7.0 * delta)
 
@@ -454,15 +458,35 @@ func take_damage(amount: float) -> void:
 		return
 	health -= amount
 	_since_hurt = 0.0
+	_since_feedback = 0.0
 	hurt.emit(amount)
 	main.sfx.play("hurt", -4.0)
 	if health <= 0.0:
-		health = 0.0
-		dead = true
-		state = "dead"
-		cancel_reload()
-		rig.play_once("Death", 0.1)
-		died.emit()
+		_die()
+
+## Queimadura (a névoa do Rei dos Esporos): tira vida na hora, a cada chamada, mas o aviso de dor e o som saem
+## só de tempos em tempos, senão disparariam todo quadro. O modo imortal vale aqui também.
+func burn(amount: float) -> void:
+	if dead or god:
+		return
+	health -= amount
+	_since_hurt = 0.0
+	_burned += amount
+	if _since_feedback >= BURN_FEEDBACK_INTERVAL or health <= 0.0:
+		hurt.emit(_burned)
+		main.sfx.play("hurt", -4.0)
+		_burned = 0.0
+		_since_feedback = 0.0
+	if health <= 0.0:
+		_die()
+
+func _die() -> void:
+	health = 0.0
+	dead = true
+	state = "dead"
+	cancel_reload()
+	rig.play_once("Death", 0.1)
+	died.emit()
 
 ## Caixa de munição: enche a reserva da principal e diz quanto entrou.
 func add_primary_ammo() -> int:
