@@ -13,17 +13,17 @@ const TEST_WEAPON := "ak" # a vida dele foi pensada nela
 const MAX_HP := 10540.0 # 310 tiros de 34 (AK e pistola); a AK leva 330, então quem erra muito usa granada ou pistola
 const DAZED_FACTOR := 2.0
 
-const WALK_SPEED := 1.2
-const RUN_SPEED := 5.5
+const CHASE_SPEED := 6.5 # perto e na tela: alcança o soldado andando (4,8) mas não quem corre com Shift (7,8)
+const RUN_SPEED := 7.0 # de longe ou fora da tela
 const RUN_START_DIST := 10.0
 const RUN_STOP_DIST := 8.0
 
-const CHARGE_MIN_DIST := 4.0
-const CHARGE_MAX_DIST := 10.0
-const CHARGE_COOLDOWN_MIN := 5.0
-const CHARGE_COOLDOWN_MAX := 7.0
+const CHARGE_MIN_DIST := 3.0
+const CHARGE_MAX_DIST := 12.0
+const CHARGE_COOLDOWN_MIN := 3.0
+const CHARGE_COOLDOWN_MAX := 4.5
 const WARN_TIME := 1.0
-const CHARGE_SPEED := 9.0
+const CHARGE_SPEED := 11.0
 const CHARGE_LENGTH := 16.0
 const BRAKE_TIME := 0.5
 const CHARGE_DAMAGE := 65.0
@@ -153,7 +153,7 @@ func _tick_chase(delta: float) -> void:
 	if state == "run":
 		_chase(RUN_SPEED, RUN_ANIM_SPEED, delta, "Run")
 	else:
-		_chase(WALK_SPEED, WALK_ANIM_SPEED, delta, "Walk")
+		_chase(CHASE_SPEED, RUN_ANIM_SPEED, delta, "Run") # a 6,5 m/s a passada de andar ficaria 2,6 vezes rápida demais
 
 func _start_warn() -> void:
 	_set_state("warn")

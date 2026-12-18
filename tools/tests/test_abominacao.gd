@@ -35,6 +35,10 @@ func _initialize() -> void:
 	await _test_charge_into_obstacle()
 	await _test_charge_into_nothing()
 	await _test_far_runs_before_charging()
+	_test_balance_pins()
+	await _test_chase_speed()
+	await _test_catches_a_walking_soldier()
+	await _test_charge_frequency()
 	await _test_punch()
 	await _test_grenade_and_bullets()
 	await _test_dies_once()
@@ -90,7 +94,7 @@ func _flat(v: Vector3) -> float:
 func _test_rules() -> void:
 	var s := boss_script
 	check(s.wants_charge(6.0, true, 0.0), "investe a 6 m, visível e descansado")
-	for c in [[3.0, true, 0.0], [11.0, true, 0.0], [6.0, false, 0.0], [6.0, true, 0.5]]:
+	for c in [[s.CHARGE_MIN_DIST - 0.5, true, 0.0], [s.CHARGE_MAX_DIST + 0.5, true, 0.0], [6.0, false, 0.0], [6.0, true, 0.5]]:
 		check(not s.wants_charge(c[0], c[1], c[2]), "não investe com %s" % str(c))
 	check(s.keeps_running(false, 10.5, true), "corre quando fica a mais de 10 m")
 	check(s.keeps_running(false, 9.0, false), "corre quando sai da tela")
@@ -161,7 +165,7 @@ func _test_charge_hits_once() -> void:
 				moved = _flat(p.global_position - hit_at)
 	check(hits.size() == 1 and hits[0] == 65.0, "uma investida tira 65, uma vez só (%s)" % str(hits))
 	check(moved > 3.0, "e empurra o soldado longe (%.2f m)" % moved)
-	check(b.state == "walk" or b.state == "run", "acabou a investida (%s)" % b.state)
+	check(b.state == "walk" or b.state == "run" or b.state == "punch", "acabou a investida e já voltou atrás dele (%s)" % b.state)
 	check(b.collision_mask == 3, "e volta a não atravessar o soldado")
 
 func _test_charge_into_obstacle() -> void:
@@ -211,8 +215,9 @@ func _test_charge_into_nothing() -> void:
 			break
 	var dist := _flat(b.global_position - start)
 	check(braked and (b.state == "walk" or b.state == "run"), "sem bater em nada, freia e volta")
-	check(dist > 12.0 and dist <= 16.0 + 2.4, "anda no máximo 16 m mais o freio (%.1f)" % dist)
-	check(hits.is_empty() and b.charge_cd >= 4.9, "não pegou ninguém e vai esperar a próxima")
+	var brake_reach: float = boss_script.CHARGE_SPEED * boss_script.BRAKE_TIME / 2.0
+	check(dist > 12.0 and dist <= boss_script.CHARGE_LENGTH + brake_reach + 0.4, "anda no máximo 16 m mais o freio (%.1f)" % dist)
+	check(hits.is_empty() and b.charge_cd >= boss_script.CHARGE_COOLDOWN_MIN - 0.1, "não pegou ninguém e vai esperar a próxima")
 
 func _test_far_runs_before_charging() -> void:
 	var b := await _spawn(Vector3(14, 0, 0))
@@ -222,14 +227,112 @@ func _test_far_runs_before_charging() -> void:
 	var from := b.global_position
 	await _frames(30)
 	var speed := _flat(b.global_position - from) / 0.5
-	check(absf(speed - 5.5) <= 0.3, "correndo a 5,5 m/s (%.2f)" % speed)
+	check(absf(speed - boss_script.RUN_SPEED) <= 0.3, "correndo a %.1f m/s (%.2f)" % [boss_script.RUN_SPEED, speed])
 	var at_warn := -1.0
 	for i in 240:
 		await physics_frame
 		if b.state == "warn":
 			at_warn = _flat(b.global_position - p.global_position)
 			break
-	check(at_warn > 0.0 and at_warn <= 10.0, "só avisa a até 10 m (%.1f)" % at_warn)
+	check(at_warn > 0.0 and at_warn <= boss_script.CHARGE_MAX_DIST, "só avisa a até %.0f m (%.1f)" % [boss_script.CHARGE_MAX_DIST, at_warn])
+
+## Os números do pedido do Lucas (18/12): ele é um boss sozinho, então alcança quem anda e investe seguido.
+func _test_balance_pins() -> void:
+	var s := boss_script
+	check(s.CHASE_SPEED > Player.WALK_SPEED + 1.0, "perto e na tela ele é bem mais rápido que o soldado andando (%.1f)" % s.CHASE_SPEED)
+	check(s.CHASE_SPEED < Player.SPRINT_SPEED and s.RUN_SPEED < Player.SPRINT_SPEED, "mas quem corre com Shift ainda escapa dele")
+	check(s.RUN_SPEED >= s.CHASE_SPEED, "de longe ele não corre menos do que de perto")
+	check(s.CHARGE_SPEED >= 11.0 and s.CHARGE_SPEED > Player.SPRINT_SPEED, "a investida é mais rápida que o soldado correndo (%.1f)" % s.CHARGE_SPEED)
+	check(s.CHARGE_COOLDOWN_MIN >= 2.0 and s.CHARGE_COOLDOWN_MAX <= 4.5, "investe a cada 2 a 4,5 s (%.1f a %.1f)" % [s.CHARGE_COOLDOWN_MIN, s.CHARGE_COOLDOWN_MAX])
+	check(s.CHARGE_MIN_DIST <= 3.0 and s.CHARGE_MAX_DIST >= 12.0, "investe de 3 a 12 m (%.1f a %.1f)" % [s.CHARGE_MIN_DIST, s.CHARGE_MAX_DIST])
+	check(s.wants_charge(s.CHARGE_MIN_DIST - 0.5, true, 0.0) == false and s.wants_charge(s.CHARGE_MAX_DIST + 0.5, true, 0.0) == false, "fora da janela de distância ele não investe")
+
+## Soldado parado a 7 m, na tela: ele chega nele na velocidade de perseguição, e não devagar.
+func _test_chase_speed() -> void:
+	var b := await _spawn(Vector3(7, 0, 0))
+	b.charge_cd = 100.0
+	await _frames(2)
+	check(b.state == "walk" or b.state == "run", "persegue (%s)" % b.state)
+	var from := b.global_position
+	await _frames(20)
+	var speed := _flat(b.global_position - from) / (20 * DT)
+	check(absf(speed - boss_script.CHASE_SPEED) <= 0.3, "persegue a %.1f m/s (%.2f)" % [boss_script.CHASE_SPEED, speed])
+	check(speed > Player.WALK_SPEED + 1.0, "e passa o soldado andando (%.2f > %.1f)" % [speed, Player.WALK_SPEED])
+
+## Um trecho livre em linha reta para o soldado fugir andando: devolve o z da linha (ou INF se nenhum serve).
+func _free_lane(x_from: float, x_to: float) -> float:
+	for z in [0.0, 6.0, -6.0, 12.0, -12.0, 16.0, -16.0]:
+		var clear := true
+		var x := x_from
+		while x <= x_to:
+			clear = clear and not ArenaLayout.is_blocked(Vector3(x, 0, z), 1.2)
+			x += 0.5
+		if clear:
+			return z
+	return INF
+
+## O soldado foge em linha reta, quadro a quadro, na velocidade dele: andando é alcançado; correndo com Shift escapa.
+func _test_catches_a_walking_soldier() -> void:
+	var lane := _free_lane(-20.0, 6.0)
+	check(lane != INF, "existe uma pista livre para o teste de fuga")
+	if lane == INF:
+		return
+	for run in [false, true]:
+		var speed: float = Player.SPRINT_SPEED if run else Player.WALK_SPEED
+		var b := await _spawn(Vector3(-18, 0, lane), Vector3(-12, 0, lane))
+		b.charge_cd = 100.0
+		var caught := -1.0
+		var gap_start := _flat(b.global_position - p.global_position)
+		var gap := gap_start
+		var t := 0.0
+		var limit := 2.0 if run else 4.0
+		while t < limit:
+			await physics_frame
+			t += DT
+			p.global_position += Vector3(speed * DT, 0, 0)
+			main._cam_pos = p.global_position
+			gap = _flat(b.global_position - p.global_position)
+			if caught < 0.0 and (gap < boss_script.PUNCH_RANGE or b.state == "punch"):
+				caught = t
+		if run:
+			check(caught < 0.0 and gap > gap_start, "correndo com Shift o soldado escapa (vão %.1f → %.1f m)" % [gap_start, gap])
+		else:
+			check(caught > 0.0, "andando a %.1f m/s o soldado é alcançado em %.1f s (vão %.1f → %.1f m)" % [speed, caught, gap_start, gap])
+
+## Depois de cada investida ele espera pouco: de volta à perseguição até o próximo aviso passa no máximo o teto da espera.
+## O soldado fica a 8 m (dentro da janela da investida e na tela), desvia de cada investida e volta para os 8 m.
+func _test_charge_frequency() -> void:
+	var b := await _spawn(Vector3(6, 0, 0))
+	TestImmortal.set_on(p, true)
+	b.charge_cd = 0.0
+	var rests: Array[float] = []
+	var last: String = b.state
+	var rest_from := -1.0
+	var t := 0.0
+	var charges := 0
+	while t < 40.0 and rests.size() < 3:
+		await physics_frame
+		t += DT
+		var now: String = b.state
+		if now == "charge" and last == "warn":
+			charges += 1
+			var side := Vector3(-b._dir.z, 0, b._dir.x) # sai da frente: ele investe no vazio
+			p.global_position = b.global_position + side * 3.0
+			main._cam_pos = p.global_position
+		if (now == "walk" or now == "run") and (last == "brake" or last == "dazed"):
+			rest_from = t
+		if now == "walk" or now == "run":
+			p.global_position = b.global_position + Vector3(-8.0 if b.global_position.x > 0.0 else 8.0, 0, 0)
+			main._cam_pos = p.global_position
+		if now == "warn" and last != "warn" and rest_from >= 0.0:
+			rests.append(t - rest_from)
+			rest_from = -1.0
+		last = now
+	check(rests.size() >= 2, "investiu várias vezes em 40 s (%d esperas, %d investidas)" % [rests.size(), charges])
+	var worst := 0.0
+	for r in rests:
+		worst = maxf(worst, r)
+	check(worst <= boss_script.CHARGE_COOLDOWN_MAX + 0.3, "espera entre investidas de no máximo %.1f s (pior %.2f)" % [boss_script.CHARGE_COOLDOWN_MAX, worst])
 
 func _test_punch() -> void:
 	var b := await _spawn(Vector3(1.8, 0, 0))
