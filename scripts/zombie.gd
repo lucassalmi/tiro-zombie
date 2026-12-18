@@ -17,6 +17,8 @@ const WALK_ANIM_SPEED := 1.1 # idem para a de andar
 const PUNCH_ANIM_SPEED := 2.0 # o soco do Mixamo é longo; acelera para o golpe cair em ~0,35 s
 const ATTACK_RANGE := 1.35
 const ATTACK_DAMAGE := 12.0
+const LUNGE_SPEED := 3.5 # enquanto levanta o braço ele dá um passo à frente: quem só anda para trás ainda leva o golpe
+const LUNGE_TIME := 0.35 # até a hora do golpe
 
 var main: Node
 var target: Player
@@ -145,6 +147,8 @@ func _physics_process(delta: float) -> void:
 	if state == "attack":
 		_t_attack(delta, dist)
 		velocity = _knock
+		if _t < LUNGE_TIME and not _attack_hit and dist > ATTACK_RANGE * 0.5:
+			velocity += to.normalized() * LUNGE_SPEED
 		_knock = _knock.move_toward(Vector3.ZERO, delta * 12.0)
 		move_and_slide()
 		global_position.y = 0.0
@@ -183,7 +187,7 @@ func chase_direction(goal: Vector3) -> Vector3:
 	return _path.direction(main, goal, get_physics_process_delta_time())
 
 func _t_attack(_delta: float, dist: float) -> void:
-	if not _attack_hit and _t >= 0.35:
+	if not _attack_hit and _t >= LUNGE_TIME:
 		_attack_hit = true
 		if dist < ATTACK_RANGE + 0.45 and not target.dead:
 			target.take_damage(ATTACK_DAMAGE)

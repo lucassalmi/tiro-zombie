@@ -18,6 +18,7 @@ const PUNCH_RANGE := 2.2
 const PUNCH_DAMAGE := 20.0
 const PUNCH_PUSH := 7.0
 const PUNCH_COOLDOWN := 1.5 # conta depois que o tapa acaba
+const PUNCH_LUNGE_SPEED := 6.0 # levantando a garra ele avança: quem só anda para trás ainda leva o tapa, quem corre com Shift escapa
 const RISE_ANIM := "Roar" # a animação enquanto sobe (e o grito de chegada continua depois)
 const PLAYER_RADIUS := 0.35
 const CLAW_HEIGHT := 1.5 # altura em que se confere se há parede no meio: passa por cima dos obstáculos baixos
@@ -232,8 +233,12 @@ func _tick_punch(delta: float) -> void:
 	var to := _to_target()
 	if not _punch_hit:
 		_face(to, delta, 6.0)
+		velocity = to.normalized() * PUNCH_LUNGE_SPEED if to.length() > PUNCH_RANGE * 0.6 else Vector3.ZERO
+		move_and_slide()
+		global_position.y = 0.0
 		if _t >= _punch_hit_time:
 			_punch_hit = true
+			velocity = Vector3.ZERO
 			if to.length() < PUNCH_RANGE + 0.5 and _clear_line():
 				target.take_damage(PUNCH_DAMAGE)
 				target.push(to.normalized() * PUNCH_PUSH)
