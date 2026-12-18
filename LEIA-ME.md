@@ -11,6 +11,7 @@ Campanha de 7 fases: cada fase tem um total de infectados, e **cada um que você
 - No `Jogar fase.bat`, a tecla T troca a arma principal (só para testar).
 - No `Jogar fase.bat`, digite **3b** para começar já no chefe (o Abominação), com a AK, ou **6b** para começar já no Rei dos Esporos, com a bullpup grande.
 - A partir da fase 2, o Jogar fase.bat começa na loja, com o dinheiro das fases anteriores.
+- Os infectados nascem **perto das 4 bocas de túnel nos muros, fora da tela** (mais chance no túnel mais perto de você), e a boca geme quando solta um. Parado em cima de uma boca, a horda vem dos outros túneis.
 - Os `.bat` acham o Godot sozinhos (`tools/achar-godot.bat`): procuram a instalação do winget, a pasta Downloads e o PATH.
   Se o seu Godot estiver em outro lugar, crie a variável de ambiente `GODOT_EXE` com o caminho do `.exe`.
 
@@ -30,12 +31,13 @@ Campanha de 7 fases: cada fase tem um total de infectados, e **cada um que você
 - `scenes/main.tscn` → cena principal (o resto é montado por código)
 - `scripts/main.gd` → câmera, horda (fases e +2 por morte), granadas
 - `scripts/phases.gd` → tabela das 7 fases (total, força e quantos vivos)
+- `scripts/spawn_picker.gd` → quem escolhe onde o infectado nasce: perto da boca de um túnel (mais chance no mais perto do soldado), fora da tela e longe do soldado
 - `scripts/campaign.gd` → andamento da campanha (fase atual, +2 até o total, pausa entre fases, vitória)
 - `scripts/checkpoint.gd` → o que você tinha ao chegar em cada loja, para voltar uma fase quando morre
 - `scripts/shop.gd` → regras da loja entre as fases (dinheiro, o que está à venda, comprar, equipar, melhorar a pistola)
 - `scripts/shop/` → tela da loja: `shop_view.gd` (a tela), `shop_card.gd` (cartão de arma), `shop_widgets.gd` (caixas, botões, barras e fita)
 - `scripts/intro.gd` → abertura da história do fungo (câmera sobre a arena, texto e faixas de cinema; qualquer tecla pula; só na primeira partida)
-- `scripts/arena/` → a arena, um arquivo por assunto: `arena_layout.gd` (tabela com a posição de tudo), `arena.gd` (monta muros, obstáculos e decoração), `arena_fence.gd` (a cerca de arame em cima dos muros, com os postes de luz como postes da cerca), `arena_ground.gd` (chão de asfalto e chão de fora), `arena_lighting.gd` (céu, sol, luzes, postes, névoa e partículas), `arena_navigation.gd` (por onde os zumbis contornam os obstáculos), `arena_vegetation.gd` (mato e árvores)
+- `scripts/arena/` → a arena, um arquivo por assunto: `arena_layout.gd` (tabela com a posição de tudo), `arena.gd` (monta muros, obstáculos e decoração), `arena_fence.gd` (a cerca de arame em cima dos muros, com os postes de luz como postes da cerca), `arena_ground.gd` (chão de asfalto e chão de fora), `arena_lighting.gd` (céu, sol, luzes, postes, névoa e partículas), `arena_navigation.gd` (por onde os zumbis contornam os obstáculos), `arena_vegetation.gd` (mato e árvores), `tunnel_mouth.gd` (a boca de cada túnel nos muros: o modelo com as peças juntas por material, a colisão, a luz da entrada que falha, o fungo, a névoa, os esporos e o gemido) e `lamp_flicker.gd` (a falha da lâmpada, que o poste da arena e o túnel dividem)
 - `scripts/arena/posto_kit.gd` → peças do posto militar (sacos de areia, concreto, cerca, caixotes, barris, caixa de munição), separadas dos modelos do Sketchfab
 - `scripts/arena/day_cycle.gd` → as 7 horas do dia, uma por fase (do fim de tarde à noite fechada e ao amanhecer)
 - `scripts/arena/fireflies.gd` + `firefly.gdshader` → os vaga-lumes (pequenos insetos que aparecem quando as luzes acendem)
@@ -56,10 +58,12 @@ Campanha de 7 fases: cada fase tem um total de infectados, e **cada um que você
 - `scripts/fx.gd`, `scripts/sfx.gd` → efeitos e sons (os arquivos de som ficam em `assets/sounds`)
 - `tools/` → testes automáticos (bot que joga sozinho e tira prints)
 - `tools/fence_shots.gd` → fotos da cerca de arame nos muros (de cima, no jogo, nos postes de luz e nos cantos)
+- `tools/tunel_shots.gd` → fotos das 4 bocas de túnel (de dia e de noite), da arena de cima e da horda chegando
 - `tools/boss_shots.gd` → fotos dos chefes (Abominação e Rei dos Esporos) e da terra se abrindo
 - `assets/ui/guns/` → fotos das armas que aparecem na loja (feitas por `tools/shop_icons.gd`)
 - `assets/models/arena/` → modelos da arena (caminhonete, container, caminhão, árvores...)
 - `assets/models/posto/` → modelos do posto (Sketchfab; autores e licenças no `assets/CREDITS.txt`)
+- `assets/models/tuneis/` → o modelo da boca do túnel (feito no Blender por script, texturas próprias)
 - `assets/models/zombies/` → os 4 zumbis do Sketchfab e as animações (licenças no `assets/CREDITS.txt`)
 - `tools/zombie_bone_map.gd` → grava o mapa de ossos que encaixa as animações nos 4 zumbis
 - `assets/CREDITS.txt` → origem e licença dos modelos e dos sons (nem tudo é CC0: confira lá antes de publicar o jogo)
