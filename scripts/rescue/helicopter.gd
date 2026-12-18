@@ -90,11 +90,16 @@ var _spin := 0.0
 
 ## Carrega o modelo, as animações e o som e monta e apaga um helicóptero (o modelo tem 10,6 MB: sem isso o jogo
 ## engasga no 250º).
+## Os recursos pesados ficam guardados aqui: sem uma referência o Godot os descarta e o `load` seguinte lê o arquivo de novo.
+static var _kept: Array[Resource] = []
+
 static func prewarm() -> void:
-	load(SCENE)
-	load(LOOP)
+	_kept.clear()
+	_kept.append(load(SCENE))
+	_kept.append(load(LOOP))
+	_kept.append(load(FinalBombing.JET_SCENE)) # o caça leva ~0,7 s para carregar: não pode ser no corte da cena final
 	for n in ["subida_soldado", "subida_atirador", "descida_atirador", "volta_atirador", "piloto"]:
-		load(RescuePuppet.ANIMS + n + ".res")
+		_kept.append(load(RescuePuppet.ANIMS + n + ".res"))
 	var tree := Engine.get_main_loop() as SceneTree
 	var h := Helicopter.new()
 	tree.root.add_child(h)
