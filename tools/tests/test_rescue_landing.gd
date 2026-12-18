@@ -66,6 +66,7 @@ func _initialize() -> void:
 	await _test_tail()
 	await _test_wind()
 	await _test_under()
+	_test_exit_inside_arena()
 	await _test_door()
 	await _test_hand_over()
 	await _test_corners()
@@ -259,6 +260,26 @@ func _test_under() -> void:
 	check(not ArenaLayout.HELI_FOOTPRINT.has_point(Vector2(lz.x, lz.z)), "o infectado em cima do mastro termina fora da pegada (%s)" % str(lz))
 	check(not is_instance_valid(rising) or rising.is_queued_for_deletion() or not rising.is_in_group("zombies"), "o que ainda saía do chão ali é apagado")
 
+## Quem está perto da ponta da cauda não pode ser posto atrás do muro: a saída escolhida fica sempre dentro da arena.
+func _test_exit_inside_arena() -> void:
+	var rect := ArenaLayout.HELI_FOOTPRINT.grow(RescueRules.CLEAR_MARGIN + 0.15)
+	var lim := ArenaLayout.HALF_SIZE - 0.5
+	var bad := 0
+	var tried := 0
+	for c in 4:
+		var rest := _rest(c)
+		var x := ArenaLayout.HELI_FOOTPRINT.position.x
+		while x <= ArenaLayout.HELI_FOOTPRINT.end.x:
+			var z := ArenaLayout.HELI_FOOTPRINT.position.y
+			while z <= ArenaLayout.HELI_FOOTPRINT.end.y:
+				tried += 1
+				var w: Vector3 = rest * Rescue._exit_point(rect, Vector3(x, 0, z), rest)
+				if absf(w.x) > lim or absf(w.z) > lim:
+					bad += 1
+				z += 0.25
+			x += 0.25
+	check(tried > 1000 and bad == 0, "a saída do pouso fica dentro do muro nos 4 cantos (%d de %d fora)" % [bad, tried])
+
 func _test_door() -> void:
 	await _begin(0)
 	var rest := _rest(0)
@@ -318,7 +339,7 @@ func _test_hand_over() -> void:
 	var gunner := rescue.gunner
 	rescue.hand_over()
 	await _frames(3)
-	check(rescue.gunner == null and not is_instance_valid(gunner) or gunner.get_parent() == null, "depois do hand_over o atirador não existe mais")
+	check(rescue.gunner == null and (not is_instance_valid(gunner) or gunner.get_parent() == null), "depois do hand_over o atirador não existe mais")
 	check(not rescue.heli.loop_3d.playing, "o som do rotor parou")
 	var a := rescue.heli.spin_angle()
 	await _frames(10)

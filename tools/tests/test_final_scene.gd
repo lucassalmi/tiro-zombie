@@ -77,6 +77,7 @@ func _initialize() -> void:
 	await _test_takeoff()
 	await _test_end()
 	await _test_restart_in_the_middle()
+	await _test_restart_before_cut()
 	await _test_cameras_every_corner()
 	_test_record_label()
 	finish()
@@ -191,6 +192,15 @@ func _test_restart_in_the_middle() -> void:
 		check(p.visible and p.collision_layer == 2, "o soldado volta inteiro")
 		check(not p.untouchable and not p.controls_locked, "o soldado volta tocável e solto")
 		check(main.zombies_node.get_child_count() == 0, "sem restos da horda")
+
+## Recomeçar enquanto as faixas ainda entram (antes do corte): o soldado volta solto e tocável.
+func _test_restart_before_cut() -> void:
+	await _begin(1)
+	check(not scene._cut_done and p.controls_locked, "antes do corte o soldado está travado")
+	main.start_phase(1)
+	await _frames(3)
+	check(not p.controls_locked and not p.untouchable, "recomeçar antes do corte devolve o soldado solto e tocável")
+	check(main.final_scene == null and main.hud.visible, "e o HUD volta")
 
 ## A tomada 5 funciona nos 4 cantos: o helicóptero fica no meio da imagem.
 func _test_cameras_every_corner() -> void:

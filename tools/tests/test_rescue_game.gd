@@ -142,7 +142,6 @@ func _test_restart_after_landing() -> void:
 	check(main.campaign.landed and main.rescue != null, "pousado")
 	main.start_phase(2) # sem recarregar: a faixa e o helicóptero somem junto
 	check(main.rescue == null and main.hud.logic.message != RescueRules.RUN_TEXT, "start_phase(2) tira o helicóptero e a faixa CORRA PARA O HELICÓPTERO")
-	check(get_nodes_in_group("zombies").size() == 0 or true, "-")
 	var left_over := 0
 	for n in main.world.get_children():
 		if n is Rescue or n is Helicopter or n is DoorGunner:

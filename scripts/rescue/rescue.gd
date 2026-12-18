@@ -5,6 +5,7 @@ extends Node3D
 
 signal door_reached # uma vez só, quando o soldado chega na porta
 
+const EXIT_WALL_MARGIN := 0.6 # m: a saída do pouso fica pelo menos tanto para dentro do muro
 const CLEAR_SOLDIER := 1.6 # m: quem estava embaixo no pouso vai para tanto à frente da porta (1,5 já contaria como chegar)
 
 var heli: Helicopter
@@ -173,22 +174,24 @@ func _clear_under() -> void:
 			z.remove_from_group("zombies")
 			z.queue_free()
 			continue
-		z.global_position = _rest * _exit_point(rect.grow(0.15), zl)
+		z.global_position = _rest * _exit_point(rect.grow(0.15), zl, _rest)
 
-## O ponto mais perto, fora do retângulo (no espaço do helicóptero), a partir de um ponto de dentro.
-static func _exit_point(rect: Rect2, p: Vector3) -> Vector3:
-	var left := p.x - rect.position.x
-	var right := rect.end.x - p.x
-	var back := p.z - rect.position.y
-	var front := rect.end.y - p.z
-	var best := minf(minf(left, right), minf(back, front))
-	if best == left:
-		return Vector3(rect.position.x, 0.0, p.z)
-	if best == right:
-		return Vector3(rect.end.x, 0.0, p.z)
-	if best == back:
-		return Vector3(p.x, 0.0, rect.position.y)
-	return Vector3(p.x, 0.0, rect.end.y)
+## O ponto mais perto, fora do retângulo (no espaço do helicóptero), a partir de um ponto de dentro. Só vale saída que
+## fique dentro do muro (`rest` leva o ponto para o mundo): perto da ponta da cauda a mais próxima podia ser atrás dele.
+static func _exit_point(rect: Rect2, p: Vector3, rest := Transform3D.IDENTITY) -> Vector3:
+	var options: Array[Array] = [
+		[p.x - rect.position.x, Vector3(rect.position.x, 0.0, p.z)],
+		[rect.end.x - p.x, Vector3(rect.end.x, 0.0, p.z)],
+		[p.z - rect.position.y, Vector3(p.x, 0.0, rect.position.y)],
+		[rect.end.y - p.z, Vector3(p.x, 0.0, rect.end.y)],
+	]
+	options.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	var lim := ArenaLayout.HALF_SIZE - EXIT_WALL_MARGIN
+	for o: Array in options:
+		var w: Vector3 = rest * (o[1] as Vector3)
+		if absf(w.x) <= lim and absf(w.z) <= lim:
+			return o[1]
+	return options[0][1]
 
 func _tick_landed() -> void:
 	heli.spin()

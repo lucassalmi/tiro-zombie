@@ -122,7 +122,11 @@ func _test_whole() -> void:
 	check(not final_log.is_empty() and final_log["tossed"] <= FinalBombing.FINAL_TOSS_MAX, "a final joga no máximo %d" % FinalBombing.FINAL_TOSS_MAX)
 	check(min_dist > 11.0, "nenhuma das 24 cai a menos de 11 m do meio (%.1f)" % min_dist)
 	check(bombing.bomb_log.back()["final"], "a última é a final")
-	check(final_log["bosses"] == 1 or final_log["bosses"] >= 0, "a final pega os bosses que restam")
+	var bosses_alive := 0
+	for b: Array in bombing._bosses:
+		if b[4]:
+			bosses_alive += 1
+	check(final_log["bosses"] >= 1 and bosses_alive == 0, "a final pega os bosses que restam e nenhum sobra (%d pegos, %d vivos)" % [final_log["bosses"], bosses_alive])
 	var alive := 0
 	for z in main.zombies_node.get_children():
 		if z is Zombie and (z as Zombie).state != "dead" and (z as Zombie).global_position.distance_to(FinalBombing.FINAL_POS) < 40.0:
@@ -140,4 +144,25 @@ func _test_cleanup() -> void:
 			left += 1
 	check(left == 0, "nada do bombardeio sobra no mundo (%d)" % left)
 	var wall: Node = main.arena.find_child("barreira", true, false)
-	check(wall == null or (wall as Node3D).visible, "a barreira volta")
+	check(wall != null and (wall as Node3D).visible, "a barreira volta")
+	await _test_cleanup_in_slowmo()
+
+## Recomeçar no meio da câmera lenta: o tempo volta ao normal e nada sobra.
+func _test_cleanup_in_slowmo() -> void:
+	await _begin()
+	await _run_to(FinalScene.BOMB0 + 0.05)
+	bombing = scene.bombing
+	Engine.time_scale = 6.0
+	var guard := 0
+	while bombing.final_t < 0.0 and guard < 4000:
+		await process_frame
+		guard += 1
+	check(is_equal_approx(Engine.time_scale, FinalBombing.SLOWMO), "estamos na câmera lenta (%f)" % Engine.time_scale)
+	main.start_phase(1)
+	await _frames(3)
+	check(is_equal_approx(Engine.time_scale, 1.0), "recomeçar na câmera lenta devolve o tempo normal")
+	var left := 0
+	for n in main.world.get_children():
+		if n is FinalBombing or n is FinalScene or n is BombFx or n is SporeFog:
+			left += 1
+	check(left == 0, "e nada do bombardeio sobra (%d)" % left)

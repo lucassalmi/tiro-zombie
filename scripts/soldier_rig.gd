@@ -336,6 +336,8 @@ func _ready() -> void:
 
 ## O ombro já com a postura de tiro e o deslizar (só dá para ler depois dos modificadores).
 func _read_shoulder(arm: int) -> void:
+	if not is_inside_tree(): # o boneco já saiu da cena (o esqueleto ainda avisa uma última vez)
+		return
 	_shoulder = global_transform.affine_inverse() * (skel.global_transform * skel.get_bone_global_pose(arm).origin)
 
 ## Ponta de trás da arma (espaço do gun_pivot): o meio dos vértices mais para trás.

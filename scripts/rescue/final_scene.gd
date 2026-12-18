@@ -540,6 +540,8 @@ func free_now() -> void:
 		_free_actors()
 		_restore_world()
 		main.cam.make_current()
+	if not _cut_done: # recomeçou antes do corte: o soldado só estava travado e intocável, o resto da cena nem existia
+		soldier_free_early()
 	main.hud.visible = true
 	main.hud.logic.clear_message()
 	if _ended:
@@ -547,6 +549,11 @@ func free_now() -> void:
 	if get_parent() != null:
 		get_parent().remove_child(self)
 	queue_free()
+
+func soldier_free_early() -> void:
+	var pl: Player = main.player
+	pl.controls_locked = false
+	pl.untouchable = false
 
 ## O soldado volta a ser o de sempre, em pé e num ponto seguro dentro do muro.
 func _restore_soldier() -> void:
