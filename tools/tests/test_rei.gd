@@ -179,6 +179,35 @@ func _test_rules() -> void:
 	check(not s.cloud_ok(Vector3(5.5, 0, 5), others) and s.cloud_ok(Vector3(7, 0, 5), others), "e a 1,5 m das outras nuvens")
 	var car: Dictionary = ArenaLayout.OBSTACLES[0]
 	check(not s.cloud_ok(car["pos"], none), "nunca dentro de um obstáculo")
+	_test_spit_avoids_mouths(s)
+
+## A poça e o anel do cuspe são desenhados no chão: se a bola cai perto de uma boca, eles ficariam no ar em cima do poço
+## aberto. Com o soldado em qualquer lugar onde ele possa ficar (a 0,4 m da pegada ou mais), nenhum alvo chega nessa zona.
+func _test_spit_avoids_mouths(s: GDScript) -> void:
+	var bosses: Array[Vector3] = [Vector3.ZERO, Vector3(20, 0, 0), Vector3(-20, 0, 0), Vector3(0, 0, 20), Vector3(0, 0, -20)]
+	var limit: float = ArenaLayout.HALF_SIZE - s.ARENA_KEEP
+	var tried := 0
+	var inside := 0
+	var out_of_arena := 0
+	for t in ArenaLayout.TUNNELS:
+		var pos: Vector3 = t["pos"]
+		var d := ArenaLayout.tunnel_dir(t)
+		var side := Vector3(d.z, 0, -d.x)
+		for depth in range(0, 13):
+			for lateral in range(-10, 11):
+				var soldier := pos + d * (float(depth) * 0.75) + side * (float(lateral) * 0.6)
+				if ArenaLayout.in_any_tunnel(soldier, 0.4) or absf(soldier.x) > limit or absf(soldier.z) > limit:
+					continue
+				for boss in bosses:
+					for count in [1, 3]:
+						var targets: Array[Vector3] = s.fan_targets(boss, soldier, count)
+						tried += 1
+						for target in targets:
+							inside += 1 if ArenaLayout.in_any_tunnel(target, SporeSpit.RADIUS - 0.05) else 0
+							out_of_arena += 1 if absf(target.x) > limit + 0.001 or absf(target.z) > limit + 0.001 else 0
+	check(tried > 1000, "a varredura cobre os lugares perto das 4 bocas (%d casos)" % tried)
+	check(inside == 0, "nenhum alvo do cuspe cai a menos de 1,2 m de uma boca, onde a poça ficaria no ar sobre o poço (%d)" % inside)
+	check(out_of_arena == 0, "e todos seguem dentro da arena (%d)" % out_of_arena)
 
 # ---------------- corpo e cartão ----------------
 

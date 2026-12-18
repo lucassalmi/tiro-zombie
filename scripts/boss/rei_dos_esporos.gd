@@ -116,7 +116,8 @@ static func wants_spit(dist: float, visible: bool, cd_left: float) -> bool:
 	return visible and cd_left <= 0.0 and dist >= SPIT_MIN_DIST
 
 ## Onde caem as bolas: a primeira no soldado; com 3, as outras duas a 2,5 m para cada lado, na reta que cruza a
-## linha dele ao soldado. Todas no chão e a pelo menos 0,5 m do muro.
+## linha dele ao soldado. Todas no chão, a pelo menos 0,5 m do muro e fora das bocas dos túneis (o anel e a poça são
+## desenhados no chão: caindo perto do poço aberto, ficariam no ar em cima da escada).
 static func fan_targets(boss_pos: Vector3, soldier_pos: Vector3, count: int) -> Array[Vector3]:
 	var center := Vector3(soldier_pos.x, 0.0, soldier_pos.z)
 	var out: Array[Vector3] = [_keep_inside(center)]
@@ -129,7 +130,9 @@ static func fan_targets(boss_pos: Vector3, soldier_pos: Vector3, count: int) -> 
 
 static func _keep_inside(p: Vector3) -> Vector3:
 	var limit := ArenaLayout.HALF_SIZE - ARENA_KEEP
-	return Vector3(clampf(p.x, -limit, limit), 0.0, clampf(p.z, -limit, limit))
+	var inside := Vector3(clampf(p.x, -limit, limit), 0.0, clampf(p.z, -limit, limit))
+	var clear := ArenaLayout.push_out_of_tunnels(inside, SporeSpit.RADIUS)
+	return Vector3(clampf(clear.x, -limit, limit), 0.0, clampf(clear.z, -limit, limit))
 
 ## A nuvem do chamado cabe aqui? Dentro da arena (longe do muro), fora dos obstáculos e longe das outras nuvens.
 static func cloud_ok(p: Vector3, others: Array[Vector3]) -> bool:

@@ -37,6 +37,7 @@ func _initialize() -> void:
 	await _test_pause_fell_clock()
 	await _test_phase_change()
 	_test_arrival_grid()
+	_test_arrival_near_mouths()
 	await _test_boss_shortcut()
 	finish()
 
@@ -451,10 +452,29 @@ func _test_arrival_grid() -> void:
 			main.cam.look_at(at)
 			var point: Vector3 = fight_script.pick_arrival_point(at, main.cam, 3.0, rng)
 			var dist := Vector2(point.x - at.x, point.z - at.z).length()
-			if not fight_script.arrival_ok(point, main.cam, 3.0) or dist < 4.0 or dist > 10.0:
+			if not fight_script.arrival_ok(point, main.cam, 3.0) or dist < 4.0 or dist > 10.0 or ArenaLayout.in_any_tunnel(point, GroundBreak.CRACK_REACH_PER_HEIGHT * 3.0):
 				bad.append("%s → %s" % [str(at), str(point)])
 	check(tried > 150, "a grade cobre a arena (%d pontos)" % tried)
 	check(bad.is_empty(), "com 3 m sempre há lugar para ele nascer (%d falhas: %s)" % [bad.size(), str(bad.slice(0, 4))])
+	main.set_process(true)
+
+## As rachaduras da chegada vão até 1,3 × a altura do chefe e são desenhadas no chão: não podem alcançar o poço aberto.
+func _test_arrival_near_mouths() -> void:
+	main.set_process(false)
+	var reach: float = GroundBreak.CRACK_REACH_PER_HEIGHT * 3.0
+	var bad: Array[String] = []
+	for t in ArenaLayout.TUNNELS:
+		var front := ArenaLayout.tunnel_mouth(t)
+		var d := ArenaLayout.tunnel_dir(t)
+		for gap in [2.4, 3.0, 3.6]: # acima da folga das placas (2,25 m) e abaixo do alcance das rachaduras (3,9 m)
+			var p: Vector3 = front + d * float(gap)
+			main.cam.global_position = p + main.CAM_OFFSET
+			main.cam.look_at(p)
+			if fight_script.arrival_ok(p, main.cam, 3.0):
+				bad.append("%s a %.1f m da frente" % [t["id"], gap])
+		var far: Vector3 = front + d * (reach + 0.4)
+		check(ArenaLayout.in_any_tunnel(far, reach) == false, "%s: a %.1f m da frente já está fora do alcance das rachaduras" % [t["id"], reach + 0.4])
+	check(bad.is_empty(), "o chefe não chega a menos do alcance das rachaduras de uma boca (%s)" % str(bad))
 	main.set_process(true)
 
 func _test_boss_shortcut() -> void:

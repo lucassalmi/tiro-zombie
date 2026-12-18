@@ -66,11 +66,14 @@ static func count_extras(tree: SceneTree) -> int:
 			n += 1
 	return n
 
-## Cabe na tela inteiro (chão em volta e o alto da cabeça), na arena e longe de obstáculo.
+## Cabe na tela inteiro (chão em volta e o alto da cabeça), na arena e longe de obstáculo. De uma boca de túnel fica tão
+## longe quanto as rachaduras chegam: elas são desenhadas no chão e não podem passar por cima do poço aberto.
 static func arrival_ok(p: Vector3, cam: Camera3D, height: float) -> bool:
 	var radius := GroundBreak.SLAB_RADIUS_PER_HEIGHT * height
 	var limit := ArenaLayout.HALF_SIZE - WALL_KEEP
 	if absf(p.x) > limit or absf(p.z) > limit or ArenaLayout.is_blocked(p, radius + 0.3):
+		return false
+	if ArenaLayout.in_any_tunnel(p, GroundBreak.CRACK_REACH_PER_HEIGHT * height):
 		return false
 	for offset in [Vector3.ZERO, Vector3(radius, 0, 0), Vector3(-radius, 0, 0), Vector3(0, 0, radius), Vector3(0, 0, -radius), Vector3(0, height, 0)]:
 		if not BossScreen.on_screen(cam, p + offset):
@@ -105,8 +108,9 @@ static func _last_resort(player_pos: Vector3, height: float) -> Vector3:
 	var p := player_pos + Vector3(0, 0, -ARRIVAL_MIN)
 	p = Vector3(clampf(p.x, -limit, limit), 0.0, clampf(p.z, -limit, limit))
 	var radius := GroundBreak.SLAB_RADIUS_PER_HEIGHT * height
+	var crack_reach := GroundBreak.CRACK_REACH_PER_HEIGHT * height
 	for i in 100:
-		if not ArenaLayout.is_blocked(p, radius):
+		if not ArenaLayout.is_blocked(p, radius) and not ArenaLayout.in_any_tunnel(p, crack_reach):
 			break
 		p = p.move_toward(Vector3.ZERO, 0.5)
 	return p

@@ -220,6 +220,33 @@ static func in_footprint(o: Dictionary, pos: Vector3, margin: float) -> bool:
 	var d := Vector2(pos.x - c.x, pos.z - c.z).rotated(deg_to_rad(o["rot_y"]))
 	return absf(d.x) <= s.x / 2.0 + margin and absf(d.y) <= s.z / 2.0 + margin
 
+const PUSH_EPSILON := 0.02 # quanto o ponto passa da beira ao ser empurrado para fora
+
+## Empurra o ponto para fora da pegada da boca aumentada de `margin`, pelo caminho mais curto (para a frente ou para um lado).
+## O que é desenhado no chão (a poça e o anel do cuspe) não pode ficar no ar em cima do poço aberto.
+static func push_out_of_tunnels(pos: Vector3, margin: float) -> Vector3:
+	var p := pos
+	for t in TUNNELS:
+		var fp := tunnel_footprint(t)
+		if not in_footprint(fp, p, margin):
+			continue
+		var dir := tunnel_dir(t)
+		var side := Vector3(dir.z, 0.0, -dir.x)
+		var size: Vector3 = fp["size"]
+		var center: Vector3 = fp["pos"]
+		var along := (p - center).dot(dir)
+		var across := (p - center).dot(side)
+		var half_depth := size.z / 2.0 + margin + PUSH_EPSILON
+		var half_width := size.x / 2.0 + margin + PUSH_EPSILON
+		# as saídas: para a frente da boca ou para um dos lados (para trás é o muro)
+		var exits: Array[Vector3] = [dir * (half_depth - along), side * (half_width - across), -side * (half_width + across)]
+		var best := exits[0]
+		for e in exits:
+			if e.length() < best.length():
+				best = e
+		p += best
+	return p
+
 ## A direção para dentro da arena, a partir do muro.
 static func tunnel_dir(t: Dictionary) -> Vector3:
 	return Basis(Vector3.UP, deg_to_rad(t["rot_y"])) * Vector3.BACK

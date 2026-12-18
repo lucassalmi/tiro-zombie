@@ -227,7 +227,7 @@ func _test_arrival_grid() -> void:
 			main.cam.look_at(at)
 			var point: Vector3 = fight_script.pick_arrival_point(at, main.cam, 2.7, rng)
 			var dist := Vector2(point.x - at.x, point.z - at.z).length()
-			if not fight_script.arrival_ok(point, main.cam, 2.7) or dist < 4.0 or dist > 10.0:
+			if not fight_script.arrival_ok(point, main.cam, 2.7) or dist < 4.0 or dist > 10.0 or ArenaLayout.in_any_tunnel(point, GroundBreak.CRACK_REACH_PER_HEIGHT * 2.7):
 				bad.append("%s → %s" % [str(at), str(point)])
 	check(tried > 250, "a grade cobre a arena (%d pontos)" % tried)
 	check(bad.is_empty(), "sempre há lugar para ele nascer (%d falhas: %s)" % [bad.size(), str(bad.slice(0, 4))])

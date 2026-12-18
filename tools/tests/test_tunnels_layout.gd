@@ -17,6 +17,7 @@ func _initialize() -> void:
 		_test_footprint(t)
 		_test_hole(t)
 		_test_clearance(t)
+		_test_push_out(t)
 	_test_decor_outside()
 	finish()
 
@@ -62,6 +63,39 @@ func _test_footprint(t: Dictionary) -> void:
 	check(ArenaLayout.is_blocked(fp["pos"], 0.0), "%s: o meio da pegada é bloqueado" % t["id"])
 	check(not ArenaLayout.is_blocked(ArenaLayout.tunnel_mouth(t) + d * 1.2, 0.0), "%s: 1,2 m na frente da boca é livre" % t["id"])
 	check(ArenaLayout.in_any_tunnel(pos + d * 1.0, 0.0), "%s: in_any_tunnel acha a boca" % t["id"])
+
+## Um ponto dentro da pegada aumentada sai pelo caminho mais curto (para a frente ou para o lado); fora dela, não muda.
+func _test_push_out(t: Dictionary) -> void:
+	var pos: Vector3 = t["pos"]
+	var d := ArenaLayout.tunnel_dir(t)
+	var side := _side(t)
+	var fp := ArenaLayout.tunnel_footprint(t)
+	var size: Vector3 = fp["size"]
+	var margin := 1.2
+	var moved := 0
+	var wrong := 0
+	var too_far := 0
+	var outside_changed := 0
+	var out_of_arena := 0
+	for depth in range(2, 40):
+		for lateral in range(-30, 31):
+			var p := pos + d * (float(depth) * 0.2 + 0.1) + side * (float(lateral) * 0.12)
+			var q := ArenaLayout.push_out_of_tunnels(p, margin)
+			if not ArenaLayout.in_footprint(fp, p, margin):
+				outside_changed += 0 if q == p else 1
+				continue
+			moved += 1
+			wrong += 1 if ArenaLayout.in_footprint(fp, q, margin - 0.001) else 0
+			var center: Vector3 = fp["pos"]
+			var along: float = (p - center).dot(d)
+			var forward_exit: float = size.z / 2.0 + margin - along
+			too_far += 1 if p.distance_to(q) > forward_exit + 0.05 else 0
+			out_of_arena += 1 if absf(q.x) > ArenaLayout.HALF_SIZE or absf(q.z) > ArenaLayout.HALF_SIZE else 0
+	check(moved > 100, "%s: a grade pega pontos dentro da pegada aumentada (%d)" % [t["id"], moved])
+	check(wrong == 0, "%s: todo ponto empurrado sai da pegada aumentada (%d ainda dentro)" % [t["id"], wrong])
+	check(too_far == 0, "%s: ninguém anda mais que a saída pela frente (%d)" % [t["id"], too_far])
+	check(outside_changed == 0, "%s: ponto fora da pegada aumentada não muda (%d mudaram)" % [t["id"], outside_changed])
+	check(out_of_arena == 0, "%s: e continua dentro da arena (%d fora)" % [t["id"], out_of_arena])
 
 func _test_hole(t: Dictionary) -> void:
 	var pos: Vector3 = t["pos"]
