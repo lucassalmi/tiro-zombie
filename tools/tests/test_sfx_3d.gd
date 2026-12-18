@@ -50,7 +50,7 @@ func _initialize() -> void:
 
 	# 4. zumbi que nasce e morre faz som 3D
 	events.clear()
-	main._spawn_zombie()
+	main._spawn_zombie(Zombie.Kind.ROMERO)
 	var z: Zombie = main.zombies_node.get_child(main.zombies_node.get_child_count() - 1)
 	check(events.any(func(e: Array) -> bool: return e[0] == "zombie_rise" and e[1] == true), "nascer toca zombie_rise em 3D")
 	z.take_damage(999.0, Vector3.FORWARD, z.global_position)

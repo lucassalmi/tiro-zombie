@@ -22,7 +22,7 @@ func _initialize() -> void:
 	get_root().add_child(main)
 	await process_frame
 	await process_frame
-	main.pending = 0
+	main.waves.break_left = 999.0 # sem ondas: o teste controla os zumbis
 	main.player.global_position = Vector3.ZERO
 
 	# (e) morto a tiro: morte normal

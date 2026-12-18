@@ -1,10 +1,13 @@
 class_name HudTape
 extends RefCounted
-## Topo do HUD: fita de quarentena rasgada com INFECTADOS e MORTES, +N com esporos
-## e a faixa de mensagens logo abaixo.
+## Topo do HUD: fita de quarentena rasgada com INFECTADOS e MORTES, +N com esporos,
+## a faixa de mensagens logo abaixo e o aviso grande de onda no meio da tela.
 
 const TILT_DEG := -1.5
 const TEETH := 6
+## Aviso de onda: sobe um pouco enquanto aparece e some no fim.
+const BANNER_RISE := 26.0
+const BANNER_FADE := 0.5
 
 ## Retângulo da fita, sem a inclinação.
 static func tape_rect(vs: Vector2) -> Rect2:
@@ -106,6 +109,13 @@ static func draw(hud: Hud) -> void:
 			var pos := Vector2(c.x, y - 8.0 * s) + off + Vector2(cos(ang), sin(ang)) * dist * k
 			hud.draw_circle(pos, 2.5 * s, Color(HudStyle.SPORE.r, HudStyle.SPORE.g, HudStyle.SPORE.b, a))
 
+	# ---- número da onda, logo acima da fita ----
+	if logic.wave_number > 0:
+		var ws := roundi(12.0 * s)
+		var wt := "ONDA %02d" % logic.wave_number
+		var ww := _w(lb, wt, ws)
+		HudStyle.text(hud, lb, Vector2(c.x - ww * 0.5, r.position.y - 4.0 * s), wt, ws, Color(HudStyle.YELLOW.r, HudStyle.YELLOW.g, HudStyle.YELLOW.b, 0.8))
+
 	# ---- faixa de mensagens (uma por vez) ----
 	var line: String = logic.strip_text(main.kills, main.best)
 	if line != "":
@@ -121,3 +131,29 @@ static func draw(hud: Hud) -> void:
 			var ls := roundi(12.0 * s)
 			var lw := _w(lb, line, ls)
 			HudStyle.text(hud, lb, Vector2(c.x - lw * 0.5, my), line, ls, Color(HudStyle.CREAM.r, HudStyle.CREAM.g, HudStyle.CREAM.b, 0.7))
+
+	draw_wave_banner(hud, vs, s)
+
+## Aviso grande no meio da tela: "ONDA 3 / O GRANDÃO" ao começar, "ONDA LIMPA" ao acabar.
+static func draw_wave_banner(hud: Hud, vs: Vector2, s: float) -> void:
+	var logic: HudLogic = hud.logic
+	var st := HudStyle.stencil()
+	var lb := HudStyle.label()
+	var mid := vs.x * 0.5
+	if logic.wave_banner_t > 0.0:
+		var k := 1.0 - logic.wave_banner_t / HudLogic.WAVE_BANNER_TIME
+		var a := clampf(logic.wave_banner_t / BANNER_FADE, 0.0, 1.0) * clampf(k / 0.12, 0.0, 1.0)
+		var y := vs.y * 0.24 - BANNER_RISE * s * k
+		var big := roundi(40.0 * s)
+		var small := roundi(14.0 * s)
+		var topo := Color(HudStyle.RED.r, HudStyle.RED.g, HudStyle.RED.b, a)
+		var sub := Color(HudStyle.CREAM.r, HudStyle.CREAM.g, HudStyle.CREAM.b, a * 0.85)
+		HudStyle.text(hud, lb, Vector2(0, y - 16.0 * s), "ONDA %d" % logic.wave_number, small, sub, HORIZONTAL_ALIGNMENT_CENTER, vs.x)
+		HudStyle.text(hud, st, Vector2(0, y + big * 0.8), logic.wave_name, big, topo, HORIZONTAL_ALIGNMENT_CENTER, vs.x)
+		var lw := minf(vs.x * 0.3, _w(st, logic.wave_name, big) * 0.6)
+		hud.draw_line(Vector2(mid - lw, y + big * 1.1), Vector2(mid + lw, y + big * 1.1), Color(HudStyle.RED.r, HudStyle.RED.g, HudStyle.RED.b, a * 0.6), 2.0 * s)
+	elif logic.cleared_t > 0.0:
+		var a2 := clampf(logic.cleared_t / BANNER_FADE, 0.0, 1.0)
+		var y2 := vs.y * 0.24
+		HudStyle.text(hud, st, Vector2(0, y2), "ONDA LIMPA", roundi(30.0 * s), Color(HudStyle.YELLOW.r, HudStyle.YELLOW.g, HudStyle.YELLOW.b, a2), HORIZONTAL_ALIGNMENT_CENTER, vs.x)
+		HudStyle.text(hud, lb, Vector2(0, y2 + 24.0 * s), "PEGUE A MUNIÇÃO · A PRÓXIMA JÁ VEM", roundi(13.0 * s), Color(HudStyle.CREAM.r, HudStyle.CREAM.g, HudStyle.CREAM.b, a2 * 0.8), HORIZONTAL_ALIGNMENT_CENTER, vs.x)

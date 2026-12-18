@@ -7,7 +7,7 @@ func _initialize() -> void:
 	await process_frame
 	main = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
-	main.pending = 0
+	main.waves.break_left = 999.0 # sem ondas: o teste controla os zumbis
 	main.auto_aim = Vector3(0, Player.GUN_HEIGHT, -8)
 	await physics_frame
 	_check_horde()
@@ -19,17 +19,26 @@ func _initialize() -> void:
 	await process_frame
 	finish()
 
+## A horda vem das ondas: ao longo das 8 ondas da lista, os cinco tipos aparecem,
+## e cada onda traz exatamente o que a tabela diz.
 func _check_horde() -> void:
-	var counts := {}
-	for i in 10:
-		main._spawn_zombie()
-	for z in main.zombies_node.get_children():
-		counts[z.kind] = counts.get(z.kind, 0) + 1
-		z.queue_free()
-	check(counts == {
-		Zombie.Kind.ZOMBIEGIRL: 3, Zombie.Kind.ROMERO: 3, Zombie.Kind.PARASITE: 1,
-		Zombie.Kind.PUMPKINHULK: 1, Zombie.Kind.DOG: 2,
-	}, "a horda traz os cinco tipos (%s)" % counts)
+	var tipos := {}
+	for n in range(1, Waves.ROUNDS.size() + 1):
+		var fila := Waves.build_queue(n)
+		var conta := {}
+		for k in fila:
+			conta[k] = int(conta.get(k, 0)) + 1
+			tipos[k] = true
+		var esperado := {}
+		for g in Waves.round_data(n)["grupos"]:
+			esperado[g[0]] = int(esperado.get(g[0], 0)) + int(g[1])
+		check(conta == esperado, "onda %d traz o que a tabela diz (%s)" % [n, conta])
+	check(tipos.size() == Zombie.PROFILES.size(), "as ondas usam os cinco tipos (%d)" % tipos.size())
+	# e um zumbi solto nasce do tipo pedido
+	main._spawn_zombie(Zombie.Kind.DOG)
+	var nascido: Zombie = main.zombies_node.get_child(0)
+	check(nascido.kind == Zombie.Kind.DOG, "_spawn_zombie nasce do tipo pedido")
+	nascido.queue_free()
 	var expected := [100.0, 100.0, 200.0, 300.0, 65.0]
 	for kind in Zombie.PROFILES:
 		for difficulty in [0.0, 10.0, 50.0]:
@@ -78,19 +87,30 @@ func _check_combat(kind: Zombie.Kind) -> void:
 	main.player.health = 100.0
 	await physics_frame
 
+## Regra do cachorro: em pé a arma fica a 1,35 m e o tiro passa por cima das costas dele;
+## agachado a arma desce para 0,72 m e o tiro pega.
 func _check_shot_at_dog() -> void:
-	var dog := Zombie.new()
-	dog.setup(main, main.player, 0.0, Zombie.Kind.DOG)
-	dog.position = Vector3(3, 0, 0)
-	main.zombies_node.add_child(dog)
-	for i in 54:
-		await physics_frame
 	var player: Player = main.player
-	var point := dog.global_position + Vector3.UP * Zombie.DOG_BODY_HEIGHT
-	var origin: Vector3 = main.cam.global_position
-	# Projeta o cursor sobre o cachorro no plano usado pelo jogo.
-	player.aim_point = origin.lerp(point, (origin.y - Player.GUN_HEIGHT) / (origin.y - point.y))
-	player._shoot()
-	check(is_equal_approx(dog.hp, 65.0 - Player.WEAPONS["rifle"]["dmg"]), "o tiro da M4 alcança o tronco baixo")
-	dog.queue_free()
-	await physics_frame
+	# a cápsula do cachorro é deitada: vai de DOG_BODY_HEIGHT - raio até DOG_BODY_HEIGHT + raio
+	var costas: float = Zombie.DOG_BODY_HEIGHT + float(Zombie.PROFILES[Zombie.Kind.DOG]["radius"])
+	check(Player.CROUCH_GUN_HEIGHT < costas, "agachado a arma fica abaixo das costas do cachorro (%.2f < %.2f)" % [Player.CROUCH_GUN_HEIGHT, costas])
+	check(Player.GUN_HEIGHT > costas, "em pé a arma passa por cima do cachorro (%.2f > %.2f)" % [Player.GUN_HEIGHT, costas])
+
+	for agachado in [false, true]:
+		var dog := Zombie.new()
+		dog.setup(main, player, 0.0, Zombie.Kind.DOG)
+		dog.position = Vector3(3, 0, 0)
+		main.zombies_node.add_child(dog)
+		for i in 54:
+			await physics_frame
+		player.crouching = agachado
+		player.aim_point = dog.global_position
+		player.aim_point.y = player.gun_height()
+		player._shoot()
+		if agachado:
+			check(dog.hp < 65.0, "agachado: o tiro pega no cachorro (vida %.0f)" % dog.hp)
+		else:
+			check(is_equal_approx(dog.hp, 65.0), "em pé: o tiro passa por cima do cachorro (vida %.0f)" % dog.hp)
+		dog.queue_free()
+		await physics_frame
+	player.crouching = false

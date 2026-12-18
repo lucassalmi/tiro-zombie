@@ -2,8 +2,8 @@ extends "res://tools/tests/test_base.gd"
 ## Confere os textos das telas do HUD (lista de teclas, pausa e morte).
 
 func _initialize() -> void:
-	check(HudScreens.SPORE_LINE == "CADA INFECTADO MORTO SOLTA ESPOROS: +2", "frase da história")
-	check(HudScreens.CONTROLS.size() == 9, "9 linhas na lista de teclas")
+	check(HudScreens.SPORE_LINE == "A HORDA VEM EM ONDAS PELAS BRECHAS DO MURO", "frase da história")
+	check(HudScreens.CONTROLS.size() == 10, "10 linhas na lista de teclas")
 	var all := [HudScreens.SPORE_LINE]
 	for row in HudScreens.CONTROLS:
 		all.append(row[0])

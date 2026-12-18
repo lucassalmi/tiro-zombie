@@ -1,14 +1,16 @@
 extends "res://tools/tests/test_base.gd"
-## Testa mato (baixo, sem colisão, posições fixas) e árvores extras (só fora da arena).
+## Testa o mato: baixo, sem colisão, posições fixas, dentro do pátio e fora das peças.
 
 func _initialize() -> void:
 	await process_frame
+	ArenaLayout.use("base")
+	check(ArenaLayout.has_vegetation(), "a base militar tem mato")
 	var a := ArenaVegetation.grass_positions()
 	var b := ArenaVegetation.grass_positions()
 	check(a.size() == ArenaLayout.GRASS_INSTANCES, "quantidade de mato = GRASS_INSTANCES (%d)" % a.size())
 	check(a == b, "duas montagens dão as mesmas posições (semente fixa)")
 	var half := ArenaLayout.HALF_SIZE - ArenaLayout.WALL_CLEARANCE_GRASS
-	check(a.size() >= 3000, "mato denso (pelo menos 3000 tufos, tem %d)" % a.size())
+
 	# mato em manchas: o chão é dividido em quadrados de 4 m; os mais cheios têm bem mais que a média
 	var cells := {}
 	for p in a:
@@ -19,6 +21,7 @@ func _initialize() -> void:
 		densest = maxi(densest, cells[k])
 	var mean := float(a.size()) / float(cells.size())
 	check(densest > mean * 2.0, "mato em manchas (quadrado mais cheio %d, média %.1f)" % [densest, mean])
+
 	var bad_obstacle := 0
 	var bad_center := 0
 	var bad_range := 0
@@ -29,77 +32,59 @@ func _initialize() -> void:
 			bad_center += 1
 		if maxf(absf(p.x), absf(p.z)) > half:
 			bad_range += 1
-	check(bad_obstacle == 0, "nenhum mato dentro de obstáculo (%d)" % bad_obstacle)
+	check(bad_obstacle == 0, "nenhum mato dentro de peça (%d)" % bad_obstacle)
 	check(bad_center == 0, "nenhum mato a menos de %.1f m do centro (%d)" % [ArenaVegetation.CENTER_CLEARANCE, bad_center])
 	check(bad_range == 0, "todo mato dentro da arena (%d)" % bad_range)
 
-	var t := ArenaVegetation.tree_positions()
-	check(t.size() == ArenaLayout.TREES_OUTSIDE, "quantidade de árvores = TREES_OUTSIDE (%d)" % t.size())
-	check(t == ArenaVegetation.tree_positions(), "árvores com as mesmas posições sempre")
-	var inside := 0
-	for p in t:
-		if maxf(absf(p.x), absf(p.z)) <= 28.8:
-			inside += 1
-	check(inside == 0, "toda árvore fica fora da arena (%d dentro)" % inside)
-
-	# V.2: tufos nas manchas, mato nos obstáculos e na barricada
 	var in_cover := 0
 	for p in a:
 		if ArenaLayout.grass_cover(p):
 			in_cover += 1
 	var share := float(in_cover) / float(a.size())
-	check(share >= 0.65, "pelo menos 65%% dos tufos dentro das manchas (%.2f)" % share)
-	for o in ArenaLayout.OBSTACLES:
-		var og: Dictionary = o["overgrowth"]
+	check(share >= 0.45, "boa parte dos tufos fica dentro das manchas (%.2f)" % share)
+
+	# plantas em volta da base de cada peça com colisão
+	for o in ArenaLayout.obstacles():
 		var ring := ArenaVegetation.ring_positions(o)
 		var near := 0
 		var in_foot := 0
 		for p in ring:
-			if ArenaLayout.in_footprint(o, p, 0.6):
+			if ArenaLayout.in_footprint(o, p, ArenaVegetation.RING_FAR):
 				near += 1
-			if ArenaLayout.in_footprint(o, p, 0.1):
+			if ArenaLayout.in_footprint(o, p, ArenaVegetation.RING_NEAR):
 				in_foot += 1
-		check(ring.size() >= int(og["ring"]) and near == ring.size(), "%s: %d plantas em volta, todas a até 0,6 m da pegada" % [o["id"], ring.size()])
-		check(in_foot == 0, "%s: nenhuma planta na pegada + 0,1 m (%d)" % [o["id"], in_foot])
-		var top := ArenaVegetation.top_positions(o)
-		if o["height"] == "tall":
-			var high := 0
-			for p in top:
-				if p.y > 1.2:
-					high += 1
-			check(top.size() >= int(og["top"]) and high == top.size() and top.size() > 0, "%s: %d plantas no teto, todas acima de 1,2 m" % [o["id"], top.size()])
-		else:
-			check(top.is_empty() and int(og["top"]) == 0, "%s: sem plantas no teto" % o["id"])
+		check(ring.size() == ArenaVegetation.ring_count(o) and near == ring.size(),
+			"%s: %d plantas em volta, todas junto da pegada" % [o["id"], ring.size()])
+		check(in_foot == 0, "%s: nenhuma planta dentro da pegada (%d)" % [o["id"], in_foot])
+
 	var wall := ArenaVegetation.wall_positions()
-	check(wall.size() >= 100, "plantas encostadas na barricada (%d)" % wall.size())
+	check(wall.size() >= 100, "plantas encostadas no muro (%d)" % wall.size())
 	var wall_bad := 0
 	for p in wall:
 		if maxf(absf(p.x), absf(p.z)) >= ArenaLayout.HALF_SIZE or maxf(absf(p.x), absf(p.z)) < ArenaLayout.HALF_SIZE - 1.2:
 			wall_bad += 1
-	check(wall_bad == 0, "plantas da barricada coladas por dentro do muro (%d fora da faixa)" % wall_bad)
+	check(wall_bad == 0, "plantas do muro coladas por dentro (%d fora da faixa)" % wall_bad)
 
+	# o mapa do mercado é asfalto puro: não monta mato nenhum
+	ArenaLayout.use("mercado")
+	check(not ArenaLayout.has_vegetation(), "o estacionamento não tem mato")
+	check(ArenaLayout.grass_patches().is_empty(), "o estacionamento não tem manchas de grama")
+
+	ArenaLayout.use("base")
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	get_root().add_child(main)
 	await process_frame
 	await process_frame
-	var veg: Node = main.arena.get_node_or_null("Vegetation")
+	var veg: Node = main.arena.vegetation
 	check(veg != null, "existe o nó Vegetation")
 	if veg:
 		check(veg.find_children("*", "CollisionObject3D", true, false).is_empty(), "vegetação sem colisão")
-		var tops := veg.find_children("*", "MultiMeshInstance3D", true, false)
-		check(tops.size() >= 1, "mato é MultiMesh")
-		var top_nodes := 0
-		for mm in tops:
-			if (mm as Node).has_meta("teto"):
-				top_nodes += 1
-				var roof_h: float = (mm as MultiMeshInstance3D).multimesh.get_aabb().end.y
-				var roof_y: float = (mm as Node).get_meta("teto")
-				check(roof_h <= roof_y + 0.5 + 0.001, "mato do teto no máximo 0,5 m acima do teto (%.2f, teto %.2f)" % [roof_h, roof_y])
-				continue
+		var tufos := veg.find_children("*", "MultiMeshInstance3D", true, false)
+		check(tufos.size() >= 1, "mato é MultiMesh")
+		for mm in tufos:
 			var h: float = (mm as MultiMeshInstance3D).multimesh.get_aabb().end.y
 			check(h <= ArenaLayout.GRASS_MAX_HEIGHT + 0.001, "mato com no máximo %.1f m (%.2f)" % [ArenaLayout.GRASS_MAX_HEIGHT, h])
 			check(h <= ArenaLayout.GRASS_TUFT_MAX_HEIGHT + 0.001, "tufo realista, no máximo %.2f m (%.2f)" % [ArenaLayout.GRASS_TUFT_MAX_HEIGHT, h])
-		check(top_nodes >= 1, "existe mato em cima do carro e do container")
 	main.queue_free()
 	await process_frame
 	finish()

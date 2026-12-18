@@ -2,21 +2,28 @@ class_name HudScreens
 extends RefCounted
 ## Telas do HUD: lista de teclas (começo da partida), pausa e morte.
 
-const SPORE_LINE := "CADA INFECTADO MORTO SOLTA ESPOROS: +2"
+const SPORE_LINE := "A HORDA VEM EM ONDAS PELAS BRECHAS DO MURO"
 const CONTROLS := [
 	["WASD", "MOVER"],
 	["MOUSE", "MIRAR"],
 	["BOTÃO ESQ", "ATIRAR"],
 	["SHIFT", "CORRER (ARMA PRA CIMA, NÃO ATIRA)"],
-	["C / CTRL / ESPAÇO", "DESLIZAR (CORRENDO)"],
+	["CTRL", "AGACHAR (SÓ ASSIM PEGA NOS CACHORROS)"],
+	["C / ESPAÇO", "DESLIZAR (CORRENDO)"],
 	["R", "RECARREGAR"],
-	["1 / 2", "PISTOLA / M4"],
+	["1 / 2 / 3", "PISTOLA / M4 / SHOTGUN"],
 	["G / BOTÃO DIR", "GRANADA"],
 	["ESC", "PAUSA"],
 ]
 
 static func death_lines(max_infected: int, kills: int, best: int) -> Array[String]:
 	return ["MÁXIMO DE INFECTADOS  %d" % max_infected, "MORTES  %d" % kills, "RECORDE  %d" % best]
+
+## Linhas da tela de morte, com a onda em que o soldado caiu.
+static func death_lines_wave(wave: int, max_infected: int, kills: int, best: int) -> Array[String]:
+	var out: Array[String] = ["ONDA  %d" % wave]
+	out.append_array(death_lines(max_infected, kills, best))
+	return out
 
 static func _w(font: Font, t: String, size: int) -> float:
 	return font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
@@ -76,7 +83,7 @@ static func _draw_death(hud: Hud, vs: Vector2, s: float) -> void:
 	var main: Node = hud.main
 	var y := vs.y * 0.4 + 56.0 * s
 	var mid := vs.x * 0.5
-	for line in death_lines(main.max_infected, main.kills, main.best):
+	for line in death_lines_wave(hud.logic.wave_number, main.max_infected, main.kills, main.best):
 		var parts := line.rsplit("  ", true, 1)
 		var nw := _w(lb, parts[0], roundi(16.0 * s))
 		HudStyle.text(hud, lb, Vector2(mid - 14.0 * s - nw, y), parts[0], roundi(16.0 * s), HudStyle.CREAM)

@@ -24,28 +24,36 @@ func _initialize() -> void:
 	for i in 10:
 		await process_frame
 	check(main.hud.logic != null, "o HUD tem a lógica nova")
-	check(main.infected_count() == main.alive_count() + main.pending, "infected_count = vivos + fila")
+	check(main.infected_count() == main.waves.remaining(), "infected_count = quantos faltam na onda")
 
 	# morte de zumbi avisa o HUD
+	main.waves.break_left = 0.05 # não espera a pausa da primeira onda
 	var t0 := Time.get_ticks_msec()
 	while main.alive_count() == 0 and Time.get_ticks_msec() - t0 < 4000:
 		await process_frame
 	check(main.alive_count() > 0, "um zumbi nasceu em até 4 s")
 	var z: Node = get_root().get_tree().get_nodes_in_group("zombies")[0]
 	var k: int = main.kills
-	var p: int = main.pending
+	var faltavam: int = main.infected_count()
 	main._on_zombie_killed(z)
 	check(main.kills == k + 1, "morte conta")
-	check(main.pending == p + 2, "morte põe +2 na fila")
-	check(main.hud.logic.gain == 2, "morte avisa o HUD (+2)")
+	check(main.infected_count() == faltavam - 1, "morte tira um da onda")
+	check(main.hud.logic.gain == 1, "morte avisa o HUD (+1)")
 
 	await process_frame
 	await process_frame
-	check(main.max_infected >= main.infected_count(), "máximo de infectados acompanha (%d >= %d)" % [main.max_infected, main.infected_count()])
+	check(main.max_infected >= main.alive_count(), "máximo de infectados acompanha (%d >= %d)" % [main.max_infected, main.alive_count()])
 
 	# mensagem
 	main.hud.notify("+1 GRANADA")
 	check(main.hud.logic.message == "+1 GRANADA", "notify vai para a faixa de mensagens")
+
+	# avisos de onda
+	main.hud.on_wave_start("OS MAGROS", 3)
+	check(main.hud.logic.wave_number == 3 and main.hud.logic.wave_name == "OS MAGROS", "o HUD guarda a onda que começou")
+	check(main.hud.logic.wave_banner_t > 0.0, "o aviso grande de onda aparece")
+	main.hud.on_wave_cleared(3)
+	check(main.hud.logic.cleared_t > 0.0 and main.hud.logic.wave_banner_t == 0.0, "onda limpa troca o aviso")
 
 	# pausa congela
 	get_root().get_tree().paused = true

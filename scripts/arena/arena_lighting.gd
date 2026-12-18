@@ -1,6 +1,7 @@
 class_name ArenaLighting
 extends Node3D
-## Luz da arena: ambiente noturno, lua com sombra, as 5 luzes laranja do meio, postes (um deles falha) e partículas leves.
+## Luz da arena: noite fechada, lua com sombra, as luzes do meio, postes (um deles falha) e partículas leves.
+## As cores e as energias vêm do mapa (ArenaLayout.ambience()); as constantes abaixo são o padrão.
 
 const BACKGROUND := Color(0.02, 0.025, 0.035)
 const AMBIENT_COLOR := Color(0.38, 0.44, 0.58)
@@ -17,8 +18,8 @@ const FOG_COLOR := Color(0.045, 0.060, 0.085) # azulado da noite
 const FOG_DENSITY := 0.008
 const LAMP_HEIGHT := 5.5
 const LAMP_COLOR := Color(1.0, 0.62, 0.3)
-const LAMP_ENERGY := 1.6
-const LAMP_RANGE := 11.0
+const LAMP_ENERGY := 2.6
+const LAMP_RANGE := 15.0
 const LAMP_ATTENUATION := 1.2
 
 # postes de luz (na linha do muro; o braço aponta para dentro)
@@ -59,14 +60,19 @@ var _flicker_end := 0.0
 var _flicker_low := 1.0
 var _clock := 0.0
 
+## Lê um valor do mapa, caindo no padrão quando o mapa não diz nada.
+func _amb(chave: String, padrao: Variant) -> Variant:
+	return ArenaLayout.ambience().get(chave, padrao)
+
 func build() -> void:
+	var amb := ArenaLayout.ambience()
 	var we := WorldEnvironment.new()
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = BACKGROUND
+	env.background_color = amb.get("ceu", BACKGROUND)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = AMBIENT_COLOR
-	env.ambient_light_energy = AMBIENT_ENERGY
+	env.ambient_light_color = amb.get("ambiente_cor", AMBIENT_COLOR)
+	env.ambient_light_energy = amb.get("ambiente_energia", AMBIENT_ENERGY)
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	env.tonemap_exposure = 1.0
 	env.glow_enabled = true
@@ -77,25 +83,26 @@ func build() -> void:
 	env.ssao_radius = SSAO_RADIUS
 	env.ssao_intensity = SSAO_INTENSITY
 	env.fog_enabled = true
-	env.fog_light_color = FOG_COLOR
-	env.fog_density = FOG_DENSITY
+	env.fog_light_color = amb.get("nevoa_cor", FOG_COLOR)
+	env.fog_density = amb.get("nevoa_densidade", FOG_DENSITY)
 	we.environment = env
 	add_child(we)
 
 	var moon := DirectionalLight3D.new()
 	moon.light_color = MOON_COLOR
-	moon.light_energy = MOON_ENERGY
+	moon.light_energy = amb.get("lua_energia", MOON_ENERGY)
 	moon.rotation_degrees = MOON_ROTATION
 	moon.shadow_enabled = true
 	moon.directional_shadow_max_distance = MOON_SHADOW_DISTANCE
 	add_child(moon)
 
-	for i in ArenaLayout.CENTER_LIGHTS.size():
-		var p: Vector3 = ArenaLayout.CENTER_LIGHTS[i]
+	var luzes := ArenaLayout.center_lights()
+	for i in luzes.size():
+		var p: Vector3 = luzes[i]
 		var l := OmniLight3D.new()
-		l.light_color = LAMP_COLOR
-		l.light_energy = LAMP_ENERGY
-		l.omni_range = LAMP_RANGE
+		l.light_color = amb.get("lampada_cor", LAMP_COLOR)
+		l.light_energy = amb.get("lampada_energia", LAMP_ENERGY)
+		l.omni_range = amb.get("lampada_alcance", LAMP_RANGE)
 		l.omni_attenuation = LAMP_ATTENUATION
 		l.shadow_enabled = false
 		l.position = p + Vector3(0, LAMP_HEIGHT, 0)
@@ -106,8 +113,9 @@ func build() -> void:
 	_flicker_next = randf_range(FLICKER_GAP_MIN, FLICKER_GAP_MAX)
 
 func _build_post_lights() -> void:
-	for i in ArenaLayout.POSTS.size():
-		var row: Dictionary = ArenaLayout.POSTS[i]
+	var postes := ArenaLayout.posts()
+	for i in postes.size():
+		var row: Dictionary = postes[i]
 		var base: Vector3 = row["pos"]
 		var yaw := deg_to_rad(row["rot_y"])
 		var l := OmniLight3D.new()
@@ -120,7 +128,7 @@ func _build_post_lights() -> void:
 		l.position = base + Vector3(sin(yaw) * POST_LIGHT_ARM, POST_LIGHT_UP, cos(yaw) * POST_LIGHT_ARM)
 		add_child(l)
 		post_lights.append(l)
-		if row["flicker"]:
+		if row.get("pisca", false):
 			flicker_light = l
 
 func _process(delta: float) -> void:
@@ -167,8 +175,9 @@ func _emitter(label: String, amount: int, lifetime: float, box: Vector3, size: f
 
 func _build_particles() -> void:
 	# vaga-lumes em volta de cada luz do meio
-	for i in ArenaLayout.CENTER_LIGHTS.size():
-		var c: Vector3 = ArenaLayout.CENTER_LIGHTS[i]
+	var luzes := ArenaLayout.center_lights()
+	for i in luzes.size():
+		var c: Vector3 = luzes[i]
 		var f := _emitter("Fireflies%d" % i, FIREFLY_PER_LIGHT, 7.0, FIREFLY_AREA, FIREFLY_SIZE, FIREFLY_COLOR, c + Vector3(0, FIREFLY_HEIGHT, 0))
 		f.initial_velocity_min = 0.1
 		f.initial_velocity_max = 0.35
@@ -176,6 +185,8 @@ func _build_particles() -> void:
 	var d := _emitter("Dust", DUST_AMOUNT, 10.0, DUST_AREA, DUST_SIZE, DUST_COLOR, Vector3(0, DUST_AREA.y, 0))
 	d.initial_velocity_min = 0.02
 	d.initial_velocity_max = 0.12
+	if not ArenaLayout.has_vegetation():
+		return # sem mato no mapa, sem folhas no vento
 	# folhas levadas pelo vento, atravessando a arena devagar
 	var lf := _emitter("Leaves", LEAF_AMOUNT, 22.0, Vector3(1.0, 0.6, ArenaLayout.HALF_SIZE), LEAF_SIZE, LEAF_COLOR, Vector3(-ArenaLayout.HALF_SIZE - 2.0, 1.2, 0))
 	lf.direction = LEAF_WIND.normalized()

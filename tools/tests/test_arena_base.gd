@@ -1,31 +1,38 @@
 extends "res://tools/tests/test_base.gd"
-## Testa que a arena (chão, muros, luzes, lua, ambiente) mora no nó Arena e é igual à de antes.
+## Testa a arena montada: muro com brechas, luzes do meio, lua, ambiente e chão com colisão.
 
 func _initialize() -> void:
 	await process_frame
+	ArenaLayout.use("base")
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	get_root().add_child(main)
 	await process_frame
 	await process_frame
 	var world: Node = main.get_node("World")
-	var arena: Node = world.find_children("*", "Arena", false, false).front() if world.find_children("*", "Arena", false, false).size() > 0 else null
-	check(arena != null, "existe um nó Arena dentro do World")
-	if arena == null:
-		finish()
-		return
+	var arena: Arena = main.arena
+	check(arena != null and arena.get_parent() == world, "existe um nó Arena dentro do World")
 
 	var h := ArenaLayout.HALF_SIZE
 	var t := ArenaLayout.WALL_THICKNESS
-	var want := [Vector3(0, 0, -(h + t / 2)), Vector3(0, 0, h + t / 2), Vector3(-(h + t / 2), 0, 0), Vector3(h + t / 2, 0, 0)]
-	var walls := arena.get_children().filter(func(c: Node) -> bool: return c is StaticBody3D and c.collision_layer == 1 and (c as Node3D).position.y > 0.1 and (c as Node3D).position.y < 1.0)
-	check(walls.size() == 4, "4 muros na camada 1 (tem %d)" % walls.size())
-	for w in want:
-		var found := false
-		for b in walls:
-			var p: Vector3 = (b as Node3D).position
-			if absf(p.x - w.x) < 0.01 and absf(p.z - w.z) < 0.01:
-				found = true
-		check(found, "muro em %s" % str(w))
+	var limit := h + t
+	# um corpo por trecho de muro: os quatro lados menos as brechas
+	var trechos := 0
+	for lado in ["norte", "sul", "oeste", "leste"]:
+		trechos += Arena.wall_runs(lado, ArenaLayout.gates(), -limit, limit).size()
+	var walls := arena.get_children().filter(func(c: Node) -> bool:
+		return c is StaticBody3D and c.collision_layer == 1 and (c as Node3D).position.y > 0.1 and (c as Node3D).position.y < 2.0)
+	check(walls.size() == trechos, "um corpo por trecho de muro (%d de %d)" % [walls.size(), trechos])
+	check(trechos > 4, "o muro é cortado pelas brechas (%d trechos)" % trechos)
+
+	# a boca de cada brecha não tem muro: o tiro e o zumbi passam
+	var space: PhysicsDirectSpaceState3D = main.get_world_3d().direct_space_state
+	await physics_frame
+	for g in ArenaLayout.gate_list():
+		var dir: Vector3 = g["dir"]
+		var meio: Vector3 = (g["pos"] as Vector3) - dir * ArenaLayout.GATE_DEPTH
+		var q := PhysicsRayQueryParameters3D.create(meio - dir * 2.0 + Vector3(0, 1.0, 0), meio + dir * 2.0 + Vector3(0, 1.0, 0), 1)
+		check(space.intersect_ray(q).is_empty(), "brecha do lado %s está aberta" % g["lado"])
+
 	# textura de pedra (PBR) nos muros, repetindo a cada 4 m no mundo todo (sem esticar)
 	for b in walls:
 		var mi := (b as Node).get_child(1) as MeshInstance3D
@@ -33,19 +40,18 @@ func _initialize() -> void:
 		check(m != null and m.albedo_texture != null and m.normal_enabled and m.normal_texture != null and m.roughness_texture != null, "muro com textura de cor, relevo e aspereza")
 		check(m != null and m.uv1_triplanar and m.uv1_world_triplanar and absf(m.uv1_scale.x - 0.25) < 0.001, "textura do muro em triplanar de mundo, 4 m por repetição")
 
-	# só as luzes do meio (os postes têm luzes próprias, testadas em test_arena_lighting.gd)
+	# luzes do meio: uma por linha da tabela do mapa
 	var lights := arena.find_children("CenterLight*", "OmniLight3D", true, false)
-	check(lights.size() == 5, "5 luzes do meio (tem %d)" % lights.size())
-	for pos in ArenaLayout.CENTER_LIGHTS:
+	check(lights.size() == ArenaLayout.center_lights().size(), "uma luz do meio por linha da tabela (%d)" % lights.size())
+	for pos in ArenaLayout.center_lights():
 		var ok := false
 		for l in lights:
-			var ol := l as OmniLight3D
-			if ol.position.distance_to(pos + Vector3(0, 5.5, 0)) < 0.01 \
-					and ol.light_color.is_equal_approx(Color(1.0, 0.62, 0.3)) \
-					and is_equal_approx(ol.light_energy, 1.6) and is_equal_approx(ol.omni_range, 11.0) \
-					and is_equal_approx(ol.omni_attenuation, 1.2) and not ol.shadow_enabled:
+			if (l as OmniLight3D).position.distance_to(pos + Vector3(0, ArenaLighting.LAMP_HEIGHT, 0)) < 0.01:
 				ok = true
-		check(ok, "luz do meio em %s com cor, energia, alcance e atenuação de sempre" % str(pos))
+		check(ok, "luz do meio em %s" % str(pos))
+
+	# luz vermelha em cada brecha
+	check(arena.gate_lights.size() == ArenaLayout.gates().size(), "uma luz de emergência por brecha (%d)" % arena.gate_lights.size())
 
 	var envs := arena.find_children("*", "WorldEnvironment", true, false)
 	check(envs.size() == 1 and (envs[0] as WorldEnvironment).environment.glow_enabled, "WorldEnvironment com glow")

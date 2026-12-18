@@ -1,19 +1,21 @@
+class_name Main
 extends Node3D
-## Cena principal: monta o mapa teste, câmera, jogador, HUD e a horda.
-## Regra da horda: começa com 1 zumbi; cada zumbi morto faz nascer +2.
+## Cena principal: monta o mapa, câmera, jogador, HUD e as ondas de infectados.
+## A horda vem em ondas (scripts/waves.gd): os infectados entram pelas brechas do muro.
 
-const MAX_ALIVE := 90 # limite de zumbis vivos ao mesmo tempo (o resto espera na fila)
 const CAM_OFFSET := Vector3(0, 14.5, 8.0)
 const BEST_PATH := "user://recorde.txt"
-## Cada grupo de dez nasce em ordem aleatória, com os cinco tipos garantidos.
-const HORDE: Array[Zombie.Kind] = [
-	Zombie.Kind.ZOMBIEGIRL, Zombie.Kind.ZOMBIEGIRL, Zombie.Kind.ZOMBIEGIRL,
-	Zombie.Kind.ROMERO, Zombie.Kind.ROMERO, Zombie.Kind.ROMERO,
-	Zombie.Kind.PARASITE, Zombie.Kind.PUMPKINHULK, Zombie.Kind.DOG, Zombie.Kind.DOG,
-]
+## Chance de cair alguma coisa quando um infectado morre.
+const DROP_CHANCE := 0.26
+## Itens garantidos no fim de cada onda (caem perto do soldado).
+const WAVE_DROPS := ["caixa_municao", "granada"]
 
 ## Fica verdadeiro depois da primeira abertura; sobrevive ao reload_current_scene.
 static var intro_done := false
+## Mapa escolhido na tela inicial; sobrevive ao reload_current_scene.
+static var chosen_map := "base"
+## Verdadeiro depois que o mapa foi escolhido: ao recomeçar não pergunta de novo.
+static var map_chosen := false
 
 var fx: Fx
 var sfx: Sfx
@@ -26,25 +28,62 @@ var arena: Arena
 var zombies_node: Node3D
 
 var kills := 0
-var pending := 1
 var best := 0
-var _spawn_cd := 1.5
-var _spawn_order: Array[Zombie.Kind] = []
+var waves := Waves.new()
+var _lost_t := 0.0 ## quanto tempo a onda está sem ninguém vivo no pátio
 var _trauma := 0.0
 var _cam_pos := Vector3.ZERO
 var auto_aim: Variant = null # usado só pelo teste automático (tools/playtest.gd)
 var in_intro := false
-var max_infected := 0 # maior número de infectados da partida (tela de morte)
+var max_infected := 0 # maior número de infectados vivos da partida (tela de morte)
 var _intro: Intro
 var _release_lock := false # soldado continua travado até soltar as teclas de ação
 var _intro_end_frame := -1
+var _last_gate := -1
+var _built := false
+var _menu: MapMenu
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	GameInput.setup()
 	randomize()
 	_load_best()
+	if needs_menu():
+		_show_menu()
+	else:
+		build_world()
 
+# ---------------- tela de escolha do mapa ----------------
+
+## Só a cena que o jogo abriu mostra a escolha do mapa (testes e ferramentas não), e só uma vez.
+func needs_menu() -> bool:
+	return get_tree().current_scene == self and not map_chosen
+
+func _show_menu() -> void:
+	var layer := CanvasLayer.new()
+	layer.name = "MenuLayer"
+	add_child(layer)
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_menu = MapMenu.new()
+	_menu.name = "MapMenu"
+	_menu.chosen.connect(_on_map_chosen)
+	layer.add_child(_menu)
+
+func _on_map_chosen(id: String) -> void:
+	if _built or _menu == null:
+		return # uma confirmação só: o mundo não pode ser montado duas vezes
+	chosen_map = id
+	map_chosen = true
+	_menu.get_parent().queue_free()
+	_menu = null
+	build_world()
+
+# ---------------- mundo ----------------
+
+## Monta o mapa, o soldado, a câmera e o HUD. Separado do _ready por causa da tela de escolha.
+func build_world() -> void:
+	_built = true
+	ArenaLayout.use(chosen_map)
 	world = Node3D.new()
 	world.name = "World"
 	world.process_mode = Node.PROCESS_MODE_PAUSABLE
@@ -68,6 +107,7 @@ func _ready() -> void:
 	player = Player.new()
 	player.name = "Player"
 	player.main = self
+	player.position = ArenaLayout.spawn_point()
 	world.add_child(player)
 	player.hurt.connect(func(_a): hud.flash_hurt())
 	player.hit_enemy.connect(func(): hud.flash_hit())
@@ -97,6 +137,7 @@ func _ready() -> void:
 	layer.add_child(hud)
 
 	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
+	hud.notify(ArenaLayout.map_name(), HudStyle.YELLOW, 3.0)
 	if should_play_intro():
 		start_intro()
 
@@ -137,11 +178,14 @@ func _actions_held() -> bool:
 
 # ---------------- loop ----------------
 
+## Quantos infectados ainda faltam nesta onda (vivos + os que não nasceram).
 func infected_count() -> int:
-	return alive_count() + pending
+	return waves.remaining()
 
 func _process(delta: float) -> void:
-	max_infected = maxi(max_infected, infected_count())
+	if not _built:
+		return # ainda na tela de escolha do mapa
+	max_infected = maxi(max_infected, alive_count())
 	if _release_lock and not in_intro and not _actions_held():
 		player.controls_locked = false
 		_release_lock = false
@@ -158,7 +202,7 @@ func _process(delta: float) -> void:
 	if in_intro:
 		return # a abertura cuida da câmera; nada nasce e a mira fica parada
 
-	# mira: projeta o mouse num plano na altura da arma
+	# mira: projeta o mouse num plano na altura da arma (muda quando o soldado agacha)
 	if auto_aim != null:
 		player.aim_point = auto_aim
 	else:
@@ -166,7 +210,7 @@ func _process(delta: float) -> void:
 		var o := cam.project_ray_origin(mouse)
 		var n := cam.project_ray_normal(mouse)
 		if absf(n.y) > 0.001:
-			var tt := (Player.GUN_HEIGHT - o.y) / n.y
+			var tt := (player.gun_height() - o.y) / n.y
 			if tt > 0.0:
 				player.aim_point = o + n * tt
 
@@ -183,12 +227,8 @@ func _process(delta: float) -> void:
 	cam.look_at(_cam_pos + off * 0.5)
 	_update_listener()
 
-	# horda
-	_spawn_cd -= delta
-	if pending > 0 and _spawn_cd <= 0.0 and not player.dead and alive_count() < MAX_ALIVE:
-		_spawn_zombie()
-		pending -= 1
-		_spawn_cd = 0.12 if pending > 6 else 0.35
+	if not player.dead:
+		_tick_waves(delta)
 
 func _update_listener() -> void:
 	listener.global_position = player.global_position + Vector3(0, 1.6, 0)
@@ -201,27 +241,83 @@ func notify(t: String) -> void:
 	hud.notify(t)
 
 func alive_count() -> int:
-	return get_tree().get_nodes_in_group("zombies").size()
+	return get_tree().get_node_count_in_group("zombies")
+
+# ---------------- ondas ----------------
+
+const LOST_GRACE := 2.0 ## segundos sem ninguém vivo antes de dar a onda por limpa
+
+func _tick_waves(delta: float) -> void:
+	var vivos := alive_count()
+	# se a onda está esperando os últimos morrerem e não sobrou ninguém no pátio,
+	# alguém se perdeu: fecha a onda em vez de travar o jogo
+	if waves.state == Waves.State.CLEARING and vivos == 0 and waves.remaining() > 0:
+		_lost_t += delta
+		if _lost_t >= LOST_GRACE and waves.force_clear():
+			_lost_t = 0.0
+			_on_wave_cleared()
+			return
+	else:
+		_lost_t = 0.0
+	match waves.tick(delta, vivos):
+		"comecar":
+			_start_wave()
+		"nascer":
+			_spawn_zombie(waves.take())
+
+func _start_wave() -> void:
+	var n := waves.start_next()
+	hud.on_wave_start(Waves.round_name(n), n)
+	var dica: String = Waves.round_data(n)["dica"]
+	if dica != "":
+		hud.notify(dica, HudStyle.YELLOW, 3.4)
+	sfx.play("zombie_rise", -4.0, 0.02)
+
+func _on_wave_cleared() -> void:
+	hud.on_wave_cleared(waves.number)
+	for kind in WAVE_DROPS:
+		_drop(kind, _drop_spot())
+
+## Um ponto livre perto do soldado para o prêmio da onda: dentro do pátio e fora
+## dos prédios, senão o item cai onde ninguém alcança.
+func _drop_spot() -> Vector3:
+	var limite := ArenaLayout.HALF_SIZE - 1.5
+	for i in 10:
+		var p := player.global_position + Vector3(randf_range(-3.5, 3.5), 0, randf_range(-3.5, 3.5))
+		p.x = clampf(p.x, -limite, limite)
+		p.z = clampf(p.z, -limite, limite)
+		if not ArenaLayout.is_blocked(p, 0.5):
+			return p
+	return player.global_position
 
 # ---------------- zumbis ----------------
 
-## Ponto de nascimento: dentro do mapa, longe do soldado e fora dos obstáculos.
+## Ponto de nascimento: numa das brechas do muro, de preferência longe do soldado.
 func _pick_spawn_point() -> Vector3:
-	var lim := ArenaLayout.HALF_SIZE - ArenaLayout.SPAWN_WALL_MARGIN
-	var pos := Vector3.ZERO
-	for i in 30:
-		pos = Vector3(randf_range(-lim, lim), 0, randf_range(-lim, lim))
-		if pos.distance_to(player.global_position) > 13.0 and not ArenaLayout.is_blocked(pos, ArenaLayout.SPAWN_OBSTACLE_MARGIN):
-			break
-	return pos
+	var gates := arena.gates()
+	if gates.is_empty():
+		return Vector3(randf_range(-10, 10), 0, randf_range(-10, 10))
+	# sorteia 3 brechas e fica com a mais distante do soldado (sem repetir a última)
+	var best_pos := Vector3.ZERO
+	var best_d := -1.0
+	for i in 3:
+		var idx := randi() % gates.size()
+		if idx == _last_gate and gates.size() > 1:
+			idx = (idx + 1) % gates.size()
+		var g: Dictionary = gates[idx]
+		var side: Vector3 = (g["dir"] as Vector3).cross(Vector3.UP)
+		var pos: Vector3 = g["pos"] + side * randf_range(-0.4, 0.4) * g["largura"]
+		var d := pos.distance_to(player.global_position)
+		if d > best_d:
+			best_d = d
+			best_pos = pos
+			_last_gate = idx
+	return best_pos
 
-func _spawn_zombie() -> void:
-	if _spawn_order.is_empty():
-		_spawn_order = HORDE.duplicate()
-		_spawn_order.shuffle()
+func _spawn_zombie(kind: Zombie.Kind) -> void:
 	var pos := _pick_spawn_point()
 	var z := Zombie.new()
-	z.setup(self, player, float(kills), _spawn_order.pop_back())
+	z.setup(self, player, float(kills), kind)
 	z.position = pos
 	z.rotation.y = randf() * TAU
 	z.killed.connect(_on_zombie_killed)
@@ -231,13 +327,30 @@ func _spawn_zombie() -> void:
 
 func _on_zombie_killed(z: Zombie) -> void:
 	kills += 1
-	pending += 2
 	hud.on_kill()
-	var r := randf()
-	if r < 0.16 and player.reserve["rifle"] < player.max_reserve["rifle"]:
-		_drop("ammo", z.global_position)
-	elif r < 0.22 and player.grenades < 6:
-		_drop("grenade", z.global_position)
+	_maybe_drop(z.global_position)
+	if waves.on_kill():
+		_on_wave_cleared()
+
+## O que cai de um infectado morto: sempre o que o soldado mais precisa agora.
+func _maybe_drop(pos: Vector3) -> void:
+	if randf() > DROP_CHANCE:
+		return
+	var opcoes: Array[String] = []
+	if player.needs_ammo("rifle", 0.75):
+		opcoes.append("municao_rifle")
+		opcoes.append("municao_rifle")
+	if player.needs_ammo("shotgun", 0.75):
+		opcoes.append("municao_shotgun")
+		opcoes.append("municao_shotgun")
+	if player.health < player.max_health * 0.6:
+		opcoes.append("vida")
+		opcoes.append("vida")
+	if player.grenades < 5:
+		opcoes.append("granada")
+	if opcoes.is_empty():
+		opcoes = ["municao_rifle", "municao_shotgun"]
+	_drop(opcoes[randi() % opcoes.size()], pos)
 
 func _drop(kind: String, pos: Vector3) -> void:
 	var p := Pickup.new()

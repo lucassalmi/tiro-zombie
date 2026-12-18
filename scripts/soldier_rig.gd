@@ -31,6 +31,7 @@ const GUNS := {
 	# fix_rot (graus) / fix_pos: ajuste do modelo se ele não vier com o cano em +X; muzzle_y: altura do cano no modelo (antes de escalar).
 	"pistol": {"path": "res://assets/models/guns/pistol.fbx", "length": 0.30, "fix_rot": Vector3.ZERO, "fix_pos": Vector3.ZERO, "muzzle_y": 0.58},
 	"rifle": {"path": "res://assets/models/guns/rifle.fbx", "length": 1.0, "fix_rot": Vector3.ZERO, "fix_pos": Vector3.ZERO, "muzzle_y": 0.64},
+	"shotgun": {"path": "res://assets/models/guns/shotgun.glb", "length": 1.05, "fix_rot": Vector3.ZERO, "fix_pos": Vector3.ZERO, "muzzle_y": 0.215},
 }
 
 ## Poses da arma relativas ao peito (pos em metros, rot em graus: x=pitch(+ cano pra cima), y=yaw(+ esquerda), z=roll)
@@ -49,7 +50,30 @@ const POSES := {
 		"reload": {"pos": Vector3(0.06, -0.02, -0.34), "rot": Vector3(-20, 20, -40)},
 		"throw": {"pos": Vector3(0.10, -0.10, -0.22), "rot": Vector3(-45, 20, -10)},
 	},
+	"shotgun": {
+		"aim": {"pos": Vector3(0.16, 0.04, -0.30), "rot": Vector3(0, 0, 0)},
+		"sprint": {"pos": Vector3(0.12, -0.03, -0.24), "rot": Vector3(60, 28, -25)},
+		"slide": {"pos": Vector3(0.14, 0.02, -0.32), "rot": Vector3(22, 10, -15)},
+		"reload": {"pos": Vector3(0.10, -0.07, -0.28), "rot": Vector3(-30, 18, -32)},
+		"throw": {"pos": Vector3(0.12, -0.14, -0.18), "rot": Vector3(-35, 25, -20)},
+	},
 }
+
+## Pose de agachar (mesmo esquema da pose de deslizar): joelhos dobrados e corpo baixo.
+const CROUCH_POSES := {
+	"mixamo": [
+		["hips", Vector3(8, 0, 0)],
+		["spine0", Vector3(6, 0, 0)],
+		["chest", Vector3(-4, 0, 0)],
+		["head", Vector3(-6, 0, 0)],
+		["upper_leg_r", Vector3(64, 0, 0)],
+		["lower_leg_r", Vector3(-104, 0, 0)],
+		["upper_leg_l", Vector3(62, 0, -8)],
+		["lower_leg_l", Vector3(-102, 0, 0)],
+	],
+}
+const CROUCH_DROP := 0.46 # quanto o quadril desce agachado (metros)
+const CROUCH_CHEST_OFFSET := Vector3(0, -0.46, 0.04) # a arma desce junto com o peito
 
 ## Pose de deslizar (graus em eixos do personagem). X positivo = gira pra trás (cabeça pra trás / perna pra frente usa negativo).
 ## Chaves de osso do perfil (ver PROFILES). Cada soldado pode ter a sua lista (os ângulos dependem do corpo).
@@ -77,6 +101,7 @@ var model: Node3D
 var skel: Skeleton3D
 var anim: AnimationPlayer
 var overlay: PoseOverlay
+var crouch_overlay: PoseOverlay
 var ik: TwoBoneIK3D
 var gun_pivot: Node3D
 var gun_models := {}
@@ -89,6 +114,7 @@ var grenade_hand: Node3D
 
 var weapon := "rifle"
 var state := "aim"
+var crouching := false
 var move_local := Vector2.ZERO  ## direção de movimento no espaço do rig (x=direita, y=frente)
 var move_speed := 0.0
 var recoil := 0.0
@@ -99,6 +125,7 @@ var _cur_anim := ""
 var _pose_pos := Vector3.ZERO
 var _pose_rot := Vector3.ZERO
 var _slide_w := 0.0
+var _crouch_w := 0.0
 var _ik_w := 1.0
 var _chest := -1
 var _reload_t := 0.0
@@ -173,6 +200,13 @@ func _ready() -> void:
 	for f in prof["feet"]:
 		overlay.feet.append([_bone(f[0]), _bone(f[1])])
 	skel.add_child(overlay)
+	crouch_overlay = PoseOverlay.new()
+	crouch_overlay.rig = self
+	crouch_overlay.entries = _pose_entries(CROUCH_POSES[profile])
+	crouch_overlay.drop = CROUCH_DROP
+	crouch_overlay.drop_bone = prof["drop_bone"]
+	crouch_overlay.feet = overlay.feet.duplicate()
+	skel.add_child(crouch_overlay)
 	ik = TwoBoneIK3D.new()
 	skel.add_child(ik)
 	ik.setting_count = 2
@@ -216,8 +250,12 @@ func _bone(key: String) -> String:
 
 ## Lista de pose de deslizar com os nomes de osso do perfil.
 func _slide_entries() -> Array:
+	return _pose_entries(SLIDE_POSES[profile])
+
+## Troca as chaves de osso ("chest", "hand_r"...) pelos nomes de osso do perfil.
+func _pose_entries(rows: Array) -> Array:
 	var out: Array = []
-	for e in SLIDE_POSES[profile]:
+	for e in rows:
 		out.append([_bone(e[0]), e[1]])
 	return out
 
@@ -293,6 +331,12 @@ func update_rig(delta: float) -> void:
 	overlay.weight = _slide_w
 	overlay.active = _slide_w > 0.001
 
+	# --- agachar (peso da pose) ---
+	var cw := 1.0 if (crouching and state != "slide" and state != "sprint" and state != "dead") else 0.0
+	_crouch_w = move_toward(_crouch_w, cw, delta * 7.0) * (1.0 - _slide_w)
+	crouch_overlay.weight = _crouch_w
+	crouch_overlay.active = _crouch_w > 0.001
+
 	# --- pose da arma ---
 	var key := state
 	if key == "dead":
@@ -313,7 +357,7 @@ func update_rig(delta: float) -> void:
 
 	var chest := chest_local()
 	var base := Vector3(0, chest.y, chest.z * 0.5)
-	var pos := base + _pose_pos + Vector3(0, 0, recoil * 0.35) + SLIDE_CHEST_OFFSET * _slide_w
+	var pos := base + _pose_pos + Vector3(0, 0, recoil * 0.35) + SLIDE_CHEST_OFFSET * _slide_w + CROUCH_CHEST_OFFSET * _crouch_w
 	var rot := _pose_rot + Vector3(recoil * 40.0, 0, 0)
 	gun_pivot.transform = Transform3D(Basis.from_euler(Vector3(deg_to_rad(rot.x), deg_to_rad(rot.y), deg_to_rad(rot.z)), EULER_ORDER_YXZ), pos)
 

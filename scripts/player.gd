@@ -1,7 +1,7 @@
 class_name Player
 extends CharacterBody3D
-## Jogador: movimento, correr (arma pra cima, sem atirar), deslizar,
-## pistola / M4, recarregar e granada.
+## Jogador: movimento, correr (arma pra cima, sem atirar), deslizar, agachar,
+## pistola / M4 / shotgun, recarregar e granada.
 
 signal died
 signal hurt(amount: float)
@@ -12,13 +12,21 @@ const WALK_SPEED := 4.8
 const SPRINT_SPEED := 7.8
 const SLIDE_SPEED := 12.0
 const SLIDE_TIME := 0.8
+const CROUCH_SPEED := 2.6
 const ACCEL := 45.0
 const GUN_HEIGHT := 1.35
+## Altura da arma agachado. Abaixo das costas do cachorro (0,92 m): só agachado o tiro pega nele.
+const CROUCH_GUN_HEIGHT := 0.72
 
+## "pellets" = bolinhas por disparo (só a shotgun); "falloff" = metros a partir dos quais o dano cai.
 const WEAPONS := {
 	"pistol": {"name": "PISTOLA", "mag": 12, "dmg": 34.0, "rate": 0.15, "auto": false, "spread": 1.2, "reload": 1.1, "recoil": 0.55, "sound": "pistol"},
 	"rifle": {"name": "M4", "mag": 30, "dmg": 26.0, "rate": 0.09, "auto": true, "spread": 2.6, "reload": 1.9, "recoil": 0.32, "sound": "rifle"},
+	"shotgun": {"name": "SHOTGUN", "mag": 7, "dmg": 23.0, "rate": 0.78, "auto": false, "spread": 1.6, "reload": 2.4, "recoil": 1.0, "sound": "shotgun",
+		"pellets": 9, "pellet_spread": 7.5, "falloff": 7.0, "falloff_end": 24.0, "falloff_min": 0.3},
 }
+## Ordem das armas na roda do mouse e no Q.
+const WEAPON_ORDER: Array[String] = ["pistol", "rifle", "shotgun"]
 
 var main: Node # main.gd (efeitos, sons, explosões)
 ## Camada de renderização do soldado (os zumbis ficam na camada de valor 2).
@@ -30,12 +38,14 @@ var max_health := 100.0
 var health := 100.0
 var stamina := 100.0
 var weapon := "rifle"
-var ammo := {"pistol": 12, "rifle": 30}
-var reserve := {"pistol": -1, "rifle": 180} # -1 = infinita
-var max_reserve := {"pistol": -1, "rifle": 300}
+var ammo := {"pistol": 12, "rifle": 30, "shotgun": 7}
+var reserve := {"pistol": -1, "rifle": 180, "shotgun": 28} # -1 = infinita
+var max_reserve := {"pistol": -1, "rifle": 300, "shotgun": 64}
 var grenades := 3
 var aim_point := Vector3.ZERO
 var dead := false
+## Agachado (Ctrl): anda devagar, mira mais firme e o tiro sai baixo (pega no cachorro).
+var crouching := false
 ## Travado pela abertura: sem andar, atirar, recarregar, trocar arma, granada nem deslizar.
 var controls_locked := false
 
@@ -84,6 +94,10 @@ func _ready() -> void:
 	fill.position = Vector3(0, 3.0, 0)
 	add_child(fill)
 
+## Altura de onde o tiro sai. Agachado o tiro passa por baixo do peito e pega no cachorro.
+func gun_height() -> float:
+	return CROUCH_GUN_HEIGHT if crouching else GUN_HEIGHT
+
 func is_reloading() -> bool:
 	return _reload_t > 0.0
 
@@ -123,6 +137,8 @@ func _physics_process(delta: float) -> void:
 		_switch("pistol")
 	elif Input.is_action_just_pressed("weapon_2"):
 		_switch("rifle")
+	elif Input.is_action_just_pressed("weapon_3"):
+		_switch("shotgun")
 	if not locked and Input.is_action_just_pressed("reload"):
 		_start_reload()
 	if _reload_t > 0.0:
@@ -132,6 +148,10 @@ func _physics_process(delta: float) -> void:
 
 	# ----- estado -----
 	var wants_sprint := not locked and Input.is_action_pressed("sprint") and move_dir.length() > 0.3 and not _sprint_lock
+	# agachar só vale de pé mirando: correndo e deslizando o soldado levanta sozinho
+	crouching = not locked and Input.is_action_pressed("crouch") and not wants_sprint and state != "slide"
+	if crouching:
+		wants_sprint = false
 	if state == "slide":
 		_slide_t -= delta
 		if _slide_t <= 0.0:
@@ -179,7 +199,8 @@ func _physics_process(delta: float) -> void:
 		"throw":
 			target_vel = move_dir * WALK_SPEED * 0.6
 		_:
-			target_vel = move_dir * WALK_SPEED * (0.75 if is_reloading() else 1.0)
+			var sp_walk := CROUCH_SPEED if crouching else WALK_SPEED
+			target_vel = move_dir * sp_walk * (0.75 if is_reloading() else 1.0)
 	if state == "slide":
 		velocity = Vector3(target_vel.x, 0.0, target_vel.z)
 	else:
@@ -218,13 +239,15 @@ func _physics_process(delta: float) -> void:
 		rig.state = "reload"
 	else:
 		rig.state = state
+	rig.crouching = crouching and state == "aim"
 	rig.throw_progress = clamp(_throw_t / 0.5, 0.0, 1.0)
 	rig.update_rig(delta)
 	flashlight.visible = state == "aim" or state == "throw"
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not dead and not controls_locked and event.is_action_pressed("weapon_next"):
-		_switch("rifle" if weapon == "pistol" else "pistol")
+		var i := WEAPON_ORDER.find(weapon)
+		_switch(WEAPON_ORDER[(i + 1) % WEAPON_ORDER.size()])
 
 func _switch(w: String) -> void:
 	if w == weapon or state == "throw":
@@ -257,31 +280,56 @@ func _finish_reload() -> void:
 		reserve[weapon] -= take
 	_reload_t = 0.0
 
-## A mira normalmente fica na altura da arma. Se o cursor aponta para o cachorro,
-## o disparo desce até o tronco e ainda passa pelo teste de obstáculos da arma.
-func _shot_target(space: PhysicsDirectSpaceState3D) -> Vector3:
-	var cam := get_viewport().get_camera_3d()
-	if cam != null:
-		var from := cam.global_position
-		var pick := PhysicsRayQueryParameters3D.create(from, from.lerp(aim_point, 1.2), 4)
-		var enemy := space.intersect_ray(pick).get("collider") as Zombie
-		if enemy != null and enemy.kind == Zombie.Kind.DOG:
-			return enemy.global_position + Vector3.UP * Zombie.DOG_BODY_HEIGHT
-	return Vector3(aim_point.x, global_position.y + GUN_HEIGHT, aim_point.z)
+## Dano de uma bolinha da shotgun pela distância: inteiro até "falloff", caindo até "falloff_min".
+static func pellet_damage(w: Dictionary, dist: float) -> float:
+	var near: float = w.get("falloff", 0.0)
+	if near <= 0.0 or dist <= near:
+		return w["dmg"]
+	var far: float = w.get("falloff_end", near + 20.0)
+	var k: float = clampf((dist - near) / maxf(far - near, 0.01), 0.0, 1.0)
+	return w["dmg"] * lerpf(1.0, w.get("falloff_min", 0.3), k)
 
 func _shoot() -> void:
 	var w: Dictionary = WEAPONS[weapon]
 	_fire_cd = w["rate"]
 	ammo[weapon] -= 1
 	var muzzle := rig.get_muzzle_transform()
-	var origin := global_position + Vector3(0, GUN_HEIGHT, 0)
-	var space := get_world_3d().direct_space_state
-	var to_aim := _shot_target(space) - origin
-	var dir := to_aim.normalized() if to_aim.length() > 0.5 else -global_transform.basis.z
+	var origin := global_position + Vector3(0, gun_height(), 0)
+	var to_aim := Vector3(aim_point.x, origin.y, aim_point.z) - origin
+	var base_dir := to_aim.normalized() if to_aim.length() > 0.5 else -global_transform.basis.z
 	var moving := Vector2(velocity.x, velocity.z).length() > 1.0
-	var spread_deg: float = w["spread"] * (1.6 if moving else 1.0) + spread_bonus
-	dir = dir.rotated(Vector3.UP, deg_to_rad(randf_range(-spread_deg, spread_deg)))
-	spread_bonus = min(spread_bonus + 0.8, 5.0)
+	var steady := 0.55 if crouching else 1.0 # agachado a mira fica mais firme
+	var spread_deg: float = (w["spread"] * (1.6 if moving else 1.0) + spread_bonus) * steady
+	var pellets: int = w.get("pellets", 1)
+	var pellet_spread: float = w.get("pellet_spread", 0.0) * steady
+	for i in pellets:
+		var dir := base_dir.rotated(Vector3.UP, deg_to_rad(randf_range(-spread_deg, spread_deg)))
+		if pellets > 1:
+			# as bolinhas abrem em leque e também um pouco pra cima e pra baixo
+			dir = dir.rotated(Vector3.UP, deg_to_rad(randf_range(-pellet_spread, pellet_spread)))
+			dir = dir.rotated(base_dir.cross(Vector3.UP).normalized(), deg_to_rad(randf_range(-pellet_spread, pellet_spread) * 0.5))
+		_fire_ray(w, origin, dir, muzzle, i % 3 == 0)
+	spread_bonus = min(spread_bonus + (2.4 if pellets > 1 else 0.8), 6.0)
+	main.fx.muzzle_flash(muzzle)
+	main.sfx.play(w["sound"], -3.0 if weapon == "rifle" else 0.0)
+	if pellets > 1:
+		_pump_later()
+	main.shake(0.12 if weapon == "rifle" else (0.3 if pellets > 1 else 0.16))
+	rig.recoil = min(rig.recoil + w["recoil"], 1.0)
+	fired.emit()
+	if ammo[weapon] <= 0:
+		_start_reload()
+
+## Som de bombear a shotgun, logo depois do estouro (e só se o soldado ainda estiver vivo).
+func _pump_later() -> void:
+	var t := get_tree().create_timer(0.26, false)
+	t.timeout.connect(func() -> void:
+		if is_instance_valid(self) and not dead:
+			main.sfx.play("pump", -7.0))
+
+## Um raio de tiro. "visible_tracer" deixa só o primeiro traçante de cada disparo da shotgun.
+func _fire_ray(w: Dictionary, origin: Vector3, dir: Vector3, muzzle: Transform3D, visible_tracer: bool) -> void:
+	var space := get_world_3d().direct_space_state
 	var q := PhysicsRayQueryParameters3D.create(origin, origin + dir * 70.0, 1 | 4)
 	q.exclude = [get_rid()]
 	var hit := space.intersect_ray(q)
@@ -292,20 +340,14 @@ func _shoot() -> void:
 		end = hit["position"]
 		var col: Object = hit["collider"]
 		if col and col.has_method("take_damage"):
-			col.take_damage(w["dmg"], Vector3(dir.x, 0, dir.z).normalized(), end)
+			col.take_damage(pellet_damage(w, origin.distance_to(end)), Vector3(dir.x, 0, dir.z).normalized(), end)
 			hit_enemy.emit()
 		else:
 			wall_normal = hit["normal"]
 			if col and col.has_meta("surface"):
 				surface = col.get_meta("surface")
-	main.fx.tracer(Tracer.safe_start(muzzle.origin, end, dir), end, weapon, wall_normal, surface)
-	main.fx.muzzle_flash(muzzle)
-	main.sfx.play(w["sound"], -3.0 if weapon == "rifle" else 0.0)
-	main.shake(0.12 if weapon == "rifle" else 0.16)
-	rig.recoil = min(rig.recoil + w["recoil"], 1.0)
-	fired.emit()
-	if ammo[weapon] <= 0:
-		_start_reload()
+	if visible_tracer:
+		main.fx.tracer(Tracer.safe_start(muzzle.origin, end, dir), end, weapon, wall_normal, surface)
 
 func _release_grenade() -> void:
 	grenades -= 1
@@ -337,5 +379,17 @@ func take_damage(amount: float) -> void:
 		rig.play_once("Death", 0.1)
 		died.emit()
 
-func add_ammo(amount: int) -> void:
-	reserve["rifle"] = min(max_reserve["rifle"], reserve["rifle"] + amount)
+## Munição de reserva de uma arma. Devolve quanto entrou de verdade (0 = já estava cheia).
+func add_ammo(gun: String, amount: int) -> int:
+	if reserve[gun] < 0:
+		return 0
+	var before: int = reserve[gun]
+	reserve[gun] = mini(max_reserve[gun], before + amount)
+	return reserve[gun] - before
+
+func heal(amount: float) -> void:
+	health = minf(max_health, health + amount)
+
+## Verdadeiro se a reserva desta arma está abaixo da fração pedida (usado pelos drops).
+func needs_ammo(gun: String, fraction := 0.6) -> bool:
+	return reserve[gun] >= 0 and float(reserve[gun]) < float(max_reserve[gun]) * fraction

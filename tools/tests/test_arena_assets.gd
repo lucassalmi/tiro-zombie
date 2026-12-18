@@ -1,47 +1,30 @@
 extends "res://tools/tests/test_base.gd"
-## Testa as tabelas de modelos da arena: arquivos existem e estão creditados, posições coerentes, sem colisão.
+## Testa os modelos dos mapas: todo arquivo citado existe, os da pasta arena estão creditados,
+## os postes ficam na linha do muro e a decoração não cria colisão.
 
 const ARENA_MODELS_DIR := "res://assets/models/arena"
-
-func _tables() -> Dictionary:
-	return {
-		"OBSTACLES": ArenaLayout.OBSTACLES,
-		"BARRICADE": ArenaLayout.BARRICADE,
-		"POSTS": ArenaLayout.POSTS,
-		"OUTSIDE": ArenaLayout.OUTSIDE,
-		"INSIDE_DECOR": ArenaLayout.INSIDE_DECOR,
-	}
-
-func _model_height(path: String, scale: float) -> float:
-	var ps: PackedScene = load(path)
-	var inst: Node = ps.instantiate()
-	var acc: Array = []
-	_collect(inst, Transform3D.IDENTITY, acc)
-	inst.free()
-	var top := 0.0
-	for a in acc:
-		top = maxf(top, (a as AABB).end.y)
-	return top * scale
-
-func _collect(n: Node, xf: Transform3D, acc: Array) -> void:
-	var t := xf
-	if n is Node3D:
-		t = xf * (n as Node3D).transform
-	if n is MeshInstance3D:
-		acc.append(t * (n as MeshInstance3D).get_aabb())
-	for c in n.get_children():
-		_collect(c, t, acc)
 
 func _initialize() -> void:
 	await process_frame
 	var credits := FileAccess.get_file_as_string("res://assets/CREDITS.txt")
-	var tables := _tables()
-	for tname in tables:
-		var rows: Array = tables[tname]
-		check(rows.size() > 0, "%s tem linhas" % tname)
-		for row in rows:
-			var m: String = row["model"]
-			check(m != "" and ResourceLoader.exists(m), "%s: modelo existe (%s)" % [tname, m])
+
+	for id in ArenaLayout.MAP_IDS:
+		ArenaLayout.use(String(id))
+		var tabelas := {"pecas": ArenaLayout.pieces(), "postes": ArenaLayout.posts(), "cenario": ArenaLayout.scenery()}
+		for nome in tabelas:
+			for row in tabelas[nome]:
+				var m: String = row["modelo"]
+				check(m != "" and ArenaProps.exists(m), "%s/%s: modelo existe (%s)" % [id, nome, m])
+		# postes na linha do muro
+		for row in ArenaLayout.posts():
+			var p: Vector3 = row["pos"]
+			check(maxf(absf(p.x), absf(p.z)) >= 28.0, "%s: poste na linha do muro (%s)" % [id, str(p)])
+		var piscam: Array = ArenaLayout.posts().filter(func(r: Dictionary) -> bool: return r.get("pisca", false))
+		check(piscam.size() <= 1, "%s: no máximo um poste piscando (%d)" % [id, piscam.size()])
+		# toda peça com colisão tem forma e tamanho
+		for o in ArenaLayout.obstacles():
+			var t: Vector3 = o.get("tamanho", Vector3.ZERO)
+			check(t.x > 0.0, "%s: %s tem pegada de colisão" % [id, o["id"]])
 
 	var dir := DirAccess.open(ARENA_MODELS_DIR)
 	check(dir != null, "pasta assets/models/arena existe")
@@ -49,31 +32,21 @@ func _initialize() -> void:
 		for f in dir.get_files():
 			if f.ends_with(".gltf") or f.ends_with(".glb"):
 				check(credits.contains(f), "%s aparece em CREDITS.txt" % f)
+	for f in ["base_militar.glb", "estacionamento.glb", "shotgun.glb"]:
+		check(credits.contains(f), "%s aparece em CREDITS.txt" % f)
 
-	for row in ArenaLayout.OUTSIDE:
-		var p: Vector3 = row["pos"]
-		check(maxf(absf(p.x), absf(p.z)) > 28.8, "OUTSIDE fora da arena: %s" % str(p))
-	for row in ArenaLayout.POSTS:
-		var p: Vector3 = row["pos"]
-		check(maxf(absf(p.x), absf(p.z)) >= 28.0, "POSTS na linha do muro ou fora: %s" % str(p))
-	var flickers := ArenaLayout.POSTS.filter(func(r: Dictionary) -> bool: return r["flicker"])
-	check(flickers.size() == 1, "exatamente 1 poste piscando (%d)" % flickers.size())
-	for row in ArenaLayout.INSIDE_DECOR:
-		var h := _model_height(row["model"], row["scale"])
-		check(h <= 0.3 + 0.001, "prop solto baixo (%s: %.2f m)" % [str(row["model"]).get_file(), h])
-	for o in ArenaLayout.OBSTACLES:
-		check(o["model"] != "", "obstáculo %s tem modelo (sem caixa provisória)" % o["id"])
-
-	# nenhuma dessas tabelas cria colisão
+	# a decoração não cria colisão (só as peças com "colisao" criam, e essas ficam fora do Decor)
+	ArenaLayout.use("base")
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	get_root().add_child(main)
 	await process_frame
 	await process_frame
-	var decor_root: Node = main.arena.get_node_or_null("Decor")
-	check(decor_root != null, "existe o nó Decor com a decoração")
-	if decor_root:
-		check(decor_root.find_children("*", "CollisionObject3D", true, false).is_empty(), "decoração sem colisão")
-		check(decor_root.get_child_count() >= ArenaLayout.BARRICADE.size() + ArenaLayout.OUTSIDE.size() + ArenaLayout.INSIDE_DECOR.size(), "a decoração foi montada")
+	var decor: Node = main.arena.decor
+	check(decor != null, "existe o nó Decor com a decoração")
+	if decor:
+		check(decor.find_children("*", "CollisionObject3D", true, false).is_empty(), "decoração sem colisão")
+		var soltas: int = ArenaLayout.pieces().size() - ArenaLayout.obstacles().size() + ArenaLayout.posts().size()
+		check(decor.get_child_count() == soltas, "a decoração foi montada (%d de %d)" % [decor.get_child_count(), soltas])
 	main.queue_free()
 	await process_frame
 	finish()

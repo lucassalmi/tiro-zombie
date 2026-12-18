@@ -3,6 +3,9 @@ extends Node3D
 ## Efeitos visuais: traçante, clarão do cano, sangue, poças, explosão.
 
 const MAX_DECALS := 160
+## O rastro de quem rasteja usa a própria fila: a cada segundo nascem várias manchas,
+## e sem isso elas expulsariam as poças de morte e as marcas das granadas.
+const MAX_TRAIL_DECALS := 48
 const TRACER_POOL := 24
 const MAX_TRACER_LIGHTS := 6
 
@@ -10,6 +13,7 @@ const MAX_TRACER_LIGHTS := 6
 signal impact_spawned(pos: Vector3)
 
 var _decals: Array[Node3D] = []
+var _trail_decals: Array[Node3D] = []
 var _blood_tex: Array[Texture2D] = []
 var _scorch_tex: Texture2D
 var _flash_mat: StandardMaterial3D
@@ -348,17 +352,45 @@ func blood_hit(pos: Vector3, dir: Vector3, amount := 14) -> void:
 	if randf() < 0.55:
 		blood_decal(pos + dir * randf_range(0.6, 1.6) + Vector3(randf_range(-0.3, 0.3), 0, randf_range(-0.3, 0.3)), randf_range(0.6, 1.2))
 
-func blood_decal(pos: Vector3, size := 1.0) -> void:
+func blood_decal(pos: Vector3, size := 1.0, alpha := 1.0, trail := false) -> void:
 	var d := Decal.new()
 	d.texture_albedo = _blood_tex[randi() % _blood_tex.size()]
 	d.size = Vector3(size, 1.0, size)
 	d.cull_mask = 1
 	d.upper_fade = 0.1
 	d.lower_fade = 0.1
+	d.modulate = Color(1, 1, 1, alpha)
 	add_child(d)
 	d.global_position = Vector3(pos.x, 0.0, pos.z)
 	d.rotation.y = randf() * TAU
-	_push_decal(d)
+	if trail:
+		_push_into(_trail_decals, d, MAX_TRAIL_DECALS)
+	else:
+		_push_decal(d)
+
+## Rastro de sangue de quem rasteja: mancha pequena e apagada no chão, com pingos.
+func blood_trail(pos: Vector3, dir: Vector3) -> void:
+	blood_decal(pos + Vector3(randf_range(-0.12, 0.12), 0, randf_range(-0.12, 0.12)), randf_range(0.42, 0.72), randf_range(0.45, 0.8), true)
+	if randf() < 0.35:
+		var p := CPUParticles3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(0.05, 0.05, 0.05)
+		p.mesh = bm
+		p.material_override = _blood_mat
+		p.one_shot = true
+		p.explosiveness = 0.9
+		p.amount = 4
+		p.lifetime = 0.45
+		p.direction = (Vector3.UP - dir * 0.5).normalized()
+		p.spread = 40.0
+		p.initial_velocity_min = 0.4
+		p.initial_velocity_max = 1.4
+		p.gravity = Vector3(0, -12, 0)
+		p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		p.position = pos + Vector3(0, 0.1, 0)
+		add_child(p)
+		p.emitting = true
+		_auto_free(p, 0.8)
 
 func scorch(pos: Vector3) -> void:
 	var d := Decal.new()
@@ -372,9 +404,12 @@ func scorch(pos: Vector3) -> void:
 	_push_decal(d)
 
 func _push_decal(d: Node3D) -> void:
-	_decals.append(d)
-	while _decals.size() > MAX_DECALS:
-		var old: Node3D = _decals.pop_front()
+	_push_into(_decals, d, MAX_DECALS)
+
+func _push_into(fila: Array[Node3D], d: Node3D, teto: int) -> void:
+	fila.append(d)
+	while fila.size() > teto:
+		var old: Node3D = fila.pop_front()
 		if is_instance_valid(old):
 			old.queue_free()
 

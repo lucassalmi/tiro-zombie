@@ -21,7 +21,7 @@ func _initialize() -> void:
 	root.add_child(main)
 	current_scene = main
 	await process_frame
-	main.pending = 0
+	main.waves.break_left = 999.0 # sem ondas: o teste controla os zumbis
 	main.player.global_position = Vector3(0, 0, -14)
 	main.auto_aim = Vector3(0, 1.35, -40)
 	_wait = 1.2 # deixa a câmera chegar

@@ -17,6 +17,8 @@ const STAMINA_RISE := 0.15
 const STAMINA_HOLD := 1.0
 const STAMINA_FADE := 0.3
 const LOW_AMMO := 5
+const WAVE_BANNER_TIME := 2.8 # quanto tempo o aviso grande de onda fica na tela
+const CLEARED_TIME := 2.4
 const HEALTH_SEGMENTS := 10
 
 ## Sobrevive ao reload_current_scene: a lista de teclas só aparece na primeira partida.
@@ -33,6 +35,10 @@ var new_record_t := 0.0
 var weapon_flash_t := 0.0
 var controls_t := 0.0
 var stamina_alpha := 0.0
+var wave_number := 0
+var wave_name := ""
+var wave_banner_t := 0.0
+var cleared_t := 0.0
 
 var _since_kill := 99.0
 var _record_done := false
@@ -46,17 +52,33 @@ func tick(delta: float) -> void:
 	new_record_t = maxf(0.0, new_record_t - delta)
 	weapon_flash_t = maxf(0.0, weapon_flash_t - delta)
 	controls_t = maxf(0.0, controls_t - delta)
+	wave_banner_t = maxf(0.0, wave_banner_t - delta)
+	cleared_t = maxf(0.0, cleared_t - delta)
 	_since_kill += delta
 
+## Mortes seguidas somam no mesmo "+N" (sequência de abates).
 func on_kill() -> void:
 	if gain_t > 0.0 and _since_kill <= GAIN_MERGE:
-		gain += 2
+		gain += 1
 	else:
-		gain = 2
+		gain = 1
 		spore_seed = randi()
 	_since_kill = 0.0
 	gain_t = GAIN_TIME
 	pop_t = POP_TIME
+
+## Começou uma onda: aviso grande no meio da tela.
+func on_wave_start(nome: String, n: int) -> void:
+	wave_number = n
+	wave_name = nome
+	wave_banner_t = WAVE_BANNER_TIME
+	cleared_t = 0.0
+
+## Onda limpa: aviso curto e o intervalo até a próxima.
+func on_wave_cleared(n: int) -> void:
+	wave_number = n
+	cleared_t = CLEARED_TIME
+	wave_banner_t = 0.0
 
 ## 0 até PULSE_START, 1 a partir de PULSE_MAX, linear no meio.
 func pulse(infected: int) -> float:

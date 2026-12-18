@@ -4,6 +4,26 @@ extends "res://tools/tests/test_base.gd"
 
 var main: Node
 
+## Uma peça alta do tamanho de um carro (raio perto de 3 m), para o zumbi ter o que contornar
+## sem precisar dar uma volta enorme.
+const RAIO_ALVO := 3.0
+
+func _peca_alta() -> Dictionary:
+	var melhor := {}
+	var melhor_erro := 1e9
+	for o in ArenaLayout.obstacles():
+		if o["colisao"] != "alta":
+			continue
+		var p: Vector3 = o["pos"]
+		# longe do muro, para caber o teste dos dois lados
+		if maxf(absf(p.x), absf(p.z)) > 18.0:
+			continue
+		var erro := absf(ArenaLayout.footprint_radius(o) - RAIO_ALVO)
+		if erro < melhor_erro:
+			melhor_erro = erro
+			melhor = o
+	return melhor
+
 func _make_zombie(pos: Vector3, speed := 1.5) -> Zombie:
 	var z := Zombie.new()
 	z.setup(main, main.player, 0.0)
@@ -40,12 +60,15 @@ func _horizontal(v: Vector3) -> Vector3:
 
 func _initialize() -> void:
 	await process_frame
+	Main.map_chosen = true # sem tela de escolha nos reinícios do teste
+	Main.intro_done = true
+	ArenaLayout.use("base")
 	current_scene = null
 	main = load("res://scenes/main.tscn").instantiate()
 	get_root().add_child(main)
 	current_scene = main
-	main.pending = 0
-	var car: Dictionary = ArenaLayout.OBSTACLES[0]
+	main.waves.break_left = 999.0 # sem onda: o teste solta os zumbis na mão
+	var car: Dictionary = _peca_alta()
 	var car_pos: Vector3 = car["pos"]
 
 	# Foco 2 (antes): servidor de navegação ainda não sincronizou -> reta, sem erro
@@ -129,6 +152,8 @@ func _initialize() -> void:
 			await physics_frame
 		var m2 := current_scene
 		check(m2 != null and m2.get("arena") != null, "reinício %d: cena nova com arena" % (n + 1))
+		if m2 != null:
+			m2.waves.break_left = 999.0
 		if m2 != null and m2.get("arena") != null:
 			var nv: ArenaNavigation = m2.arena.navigation
 			check(nv.is_ready() and nv.navigation_mesh.get_polygon_count() > 0, "reinício %d: mapa de navegação pronto com polígonos" % (n + 1))

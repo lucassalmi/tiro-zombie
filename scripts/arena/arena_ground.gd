@@ -1,6 +1,8 @@
 class_name ArenaGround
 extends Node3D
 ## Chão da arena: corpo sólido (camada 1) com o desenho do piso.
+## O estilo vem do mapa: "asfalto" é o asfalto rachado com manchas de grama (base militar);
+## "asfalto_liso" é um piso liso e escuro que fica por baixo do cenário (estacionamento).
 
 const COLLISION_LAYER := 1
 const EXTRA := 4.0 # quanto o chão passa de cada lado dos muros (somado ao tamanho total)
@@ -11,6 +13,7 @@ const OUTSIDE_OVERLAP := 0.2 # as faixas de fora entram um pouco por baixo do ch
 const OUTSIDE_Y := -0.02 # um pouco abaixo do chão de dentro (evita brilho duplo na emenda)
 const PATCH_EDGE_JITTER := 0.8 # a borda das manchas de grama varia até isso (m), só visual
 const MAX_PATCHES := 40 # tamanho do array de manchas no shader (a tabela tem que caber)
+const SMOOTH_SINK := 0.04 # no piso liso o chão afunda um pouco: o cenário fica por cima sem piscar
 
 ## Asfalto escuro e rachado, faixas de rua apagadas e manchas de grama nas rachaduras.
 const SHADER := """
@@ -83,28 +86,8 @@ void fragment() {
 }
 """
 
-## Terra e mato escuro para o lado de fora (só visual).
-const OUTSIDE_SHADER := """
-shader_type spatial;
-render_mode diffuse_burley;
-varying vec3 wpos;
-const vec3 DIRT = vec3(0.045, 0.040, 0.034);
-const vec3 GRASS = vec3(0.028, 0.060, 0.034);
-float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-float vnoise(vec2 p) {
-	vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
-	return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
-}
-void vertex() { wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
-void fragment() {
-	vec2 p = wpos.xz;
-	float n = vnoise(p * 0.25) * 0.6 + vnoise(p * 1.3) * 0.4;
-	vec3 col = mix(DIRT, GRASS, smoothstep(0.35, 0.65, n));
-	col *= 0.8 + 0.4 * vnoise(p * 6.0);
-	ALBEDO = col;
-	ROUGHNESS = 0.95;
-}
-"""
+## Fora do muro é escuridão total: um chão preto fosco, sem reflexo nem sombra.
+const OUTSIDE_COLOR := Color(0.004, 0.004, 0.006)
 
 func build() -> void:
 	var half := ArenaLayout.HALF_SIZE
@@ -126,13 +109,18 @@ func build() -> void:
 	sh.code = SHADER.replace("%MAXP%", str(MAX_PATCHES)).replace("%JITTER%", str(PATCH_EDGE_JITTER))
 	var smat := ShaderMaterial.new()
 	smat.shader = sh
+	if ArenaLayout.ground_style() == "asfalto_liso":
+		# o cenário do mapa já desenha o asfalto: aqui embaixo vai só um piso liso e escuro
+		fmesh.position.y -= SMOOTH_SINK
+	var manchas := ArenaLayout.grass_patches()
 	var patches := PackedVector4Array()
 	patches.resize(MAX_PATCHES)
-	for i in ArenaLayout.GRASS_PATCHES.size():
-		var g: Vector3 = ArenaLayout.GRASS_PATCHES[i]
+	var usadas := mini(manchas.size(), MAX_PATCHES)
+	for i in usadas:
+		var g: Vector3 = manchas[i]
 		patches[i] = Vector4(g.x, g.y, g.z, 0.0)
 	smat.set_shader_parameter("patches", patches)
-	smat.set_shader_parameter("patch_count", ArenaLayout.GRASS_PATCHES.size())
+	smat.set_shader_parameter("patch_count", usadas)
 	fmesh.material_override = smat
 	floor_body.add_child(fmesh)
 	_build_outside()
@@ -143,10 +131,10 @@ func _build_outside() -> void:
 	var holder := Node3D.new()
 	holder.name = "OutsideGround"
 	add_child(holder)
-	var sh := Shader.new()
-	sh.code = OUTSIDE_SHADER
-	var mat := ShaderMaterial.new()
-	mat.shader = sh
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = OUTSIDE_COLOR
+	mat.roughness = 1.0
+	mat.metallic = 0.0
 	var inner := ArenaLayout.HALF_SIZE + EXTRA / 2.0 - OUTSIDE_OVERLAP # onde o chão de dentro termina (com uma sobra)
 	var outer := OUTSIDE_SIZE / 2.0
 	var band := outer - inner

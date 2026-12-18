@@ -70,7 +70,7 @@ func _initialize() -> void:
 
 	await create_timer(1.0).timeout
 	check(main.alive_count() == 0, "nenhum zumbi nasce durante a abertura")
-	check(main.pending == 1, "a fila de zumbis não anda durante a abertura (pending=%d)" % main.pending)
+	check(main.waves.number == 0, "nenhuma onda começa durante a abertura (onda=%d)" % main.waves.number)
 
 	var start_pos: Vector3 = p.global_position
 	Input.action_press("move_right")
@@ -140,6 +140,7 @@ func _initialize() -> void:
 	check(not is_instance_valid(nat_intro) or not nat_intro._hiss.playing, "chiado parado no fim da abertura")
 	check(ms.intro_done == true, "intro_done verdadeiro no fim natural")
 	check(main.hud.visible == true, "HUD volta no fim natural")
+	main.waves.break_left = 0.1 # sem esperar a pausa cheia da primeira onda
 	await create_timer(2.0).timeout
 	check(main.alive_count() >= 1, "primeiro zumbi nasce depois da abertura (vivos: %d)" % main.alive_count())
 	main.queue_free()

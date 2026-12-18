@@ -10,19 +10,19 @@ func _initialize() -> void:
 	# --- +N ---
 	var l := HudLogic.new()
 	l.on_kill()
-	check(l.gain == 2, "uma morte dá +2")
+	check(l.gain == 1, "uma morte dá +1")
 	check(l.gain_t == HudLogic.GAIN_TIME, "o +N dura GAIN_TIME")
 	check(l.pop_t == HudLogic.POP_TIME, "o número dá um pulo na morte")
 	l = HudLogic.new()
 	for i in 3:
 		l.on_kill()
 		l.tick(0.1)
-	check(l.gain == 6, "3 mortes seguidas somam +6 (deu +%d)" % l.gain)
+	check(l.gain == 3, "3 mortes seguidas somam +3 (deu +%d)" % l.gain)
 	l = HudLogic.new()
 	l.on_kill()
 	l.tick(0.7)
 	l.on_kill()
-	check(l.gain == 2, "morte fora da janela de 0,6 s começa um +N novo (deu +%d)" % l.gain)
+	check(l.gain == 1, "morte fora da janela de 0,6 s começa um +N novo (deu +%d)" % l.gain)
 	l.tick(1.0)
 	check(l.gain_t == 0.0, "o tempo do +N não fica negativo")
 

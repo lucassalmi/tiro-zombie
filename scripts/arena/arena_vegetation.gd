@@ -1,14 +1,13 @@
 class_name ArenaVegetation
 extends Node3D
-## Mato dentro da arena (MultiMesh, sem colisão, baixo) e árvores extras do lado de fora.
+## Mato dentro da arena (MultiMesh, sem colisão, baixo). Fora do muro é escuridão: não entra nada.
 ## Tudo sorteado com semente fixa: a arena é sempre igual.
 
 const GRASS_SEED := 20261215
-const TREE_SEED := 20261216
 const CENTER_CLEARANCE := 2.0 # nada de mato colado no soldado ao nascer
 const OBSTACLE_MARGIN := 0.3
 # como o mato se espalha: uma parte solta pelo chão, uma parte em manchas e uma parte junto dos muros
-const SHARE_PATCHES := 0.70 # a maior parte do mato fica dentro das manchas de grama do chão (ArenaLayout.GRASS_PATCHES)
+const SHARE_PATCHES := 0.70 # a maior parte do mato fica dentro das manchas de grama do chão (ArenaLayout.grass_patches())
 const SHARE_WALLS := 0.10
 const PATCH_COUNT := 160
 const PATCH_SPREAD := 1.5 # espalhamento de cada mancha, em metros
@@ -18,15 +17,13 @@ const GRASS_SCALE_MAX := 0.30
 const OVERGROWTH_SEED := 20261217
 const RING_NEAR := 0.1 # plantas em volta da base: de 0,1 a 0,6 m da pegada do obstáculo
 const RING_FAR := 0.6
-const TOP_INSET := 0.3 # plantas do teto ficam essa distância para dentro da borda
+const RING_PER_M := 0.7 # plantas por metro de volta da pegada da peça
+const RING_MIN := 4
+const RING_MAX := 40
 const WALL_PLANT_NEAR := 0.1 # plantas da barricada: de 0,1 a 0,9 m do muro, por dentro
 const WALL_PLANT_FAR := 0.9
 const WALL_SCALE_MIN := 0.30 # plantas da barricada são maiores (até ~0,58 m, abaixo de GRASS_MAX_HEIGHT)
 const WALL_SCALE_MAX := 0.44
-const TREE_INNER_LIMIT := 32.0 # árvores extras começam além daqui
-const TREE_OUTER_LIMIT := 56.0
-const TREE_SCALE_MIN := 0.85
-const TREE_SCALE_MAX := 1.3
 
 ## Posições do mato dentro da arena (sempre as mesmas): parte solta, parte em manchas, parte junto dos muros.
 static func grass_positions() -> Array[Vector3]:
@@ -35,7 +32,8 @@ static func grass_positions() -> Array[Vector3]:
 	var limit := ArenaLayout.HALF_SIZE - ArenaLayout.WALL_CLEARANCE_GRASS
 	var centers: Array[Vector2] = []
 	for i in PATCH_COUNT:
-		var g: Vector3 = ArenaLayout.GRASS_PATCHES[rng.randi() % ArenaLayout.GRASS_PATCHES.size()]
+		var manchas := ArenaLayout.grass_patches()
+		var g: Vector3 = manchas[rng.randi() % manchas.size()]
 		var a := rng.randf() * TAU
 		var r := g.z * sqrt(rng.randf())
 		centers.append(Vector2(g.x + cos(a) * r, g.y + sin(a) * r))
@@ -66,13 +64,19 @@ static func grass_positions() -> Array[Vector3]:
 		out.append(p)
 	return out
 
+## Quantas plantas nascem em volta de uma peça: pelo tamanho da pegada dela.
+static func ring_count(o: Dictionary) -> int:
+	var s: Vector3 = o.get("tamanho", Vector3.ZERO)
+	var volta := TAU * ArenaLayout.footprint_radius(o) if o.get("forma", "box") == "cilindro" else 2.0 * (s.x + s.z)
+	return clampi(roundi(volta * RING_PER_M), RING_MIN, RING_MAX)
+
 ## Plantas em volta da base de um obstáculo (sempre as mesmas): de RING_NEAR a RING_FAR da pegada, nunca dentro dela.
 static func ring_positions(o: Dictionary) -> Array[Vector3]:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = OVERGROWTH_SEED + String(o["id"]).hash()
 	var c: Vector3 = o["pos"]
 	var reach := ArenaLayout.footprint_radius(o) + RING_FAR + 0.2
-	var want: int = o["overgrowth"]["ring"]
+	var want := ring_count(o)
 	var out: Array[Vector3] = []
 	var guard := 0
 	while out.size() < want and guard < want * 200:
@@ -83,42 +87,6 @@ static func ring_positions(o: Dictionary) -> Array[Vector3]:
 		if ArenaLayout.in_footprint(o, p, RING_NEAR) or not ArenaLayout.in_footprint(o, p, RING_FAR):
 			continue
 		out.append(p)
-	return out
-
-## Altura do teto do modelo do obstáculo (medida no próprio modelo, com a escala da tabela).
-static func roof_height(o: Dictionary) -> float:
-	var root := (load(o["model"]) as PackedScene).instantiate() as Node3D
-	var top := 0.0
-	var stack: Array = [[root, Transform3D.IDENTITY]]
-	while not stack.is_empty():
-		var item: Array = stack.pop_back()
-		var n: Node = item[0]
-		var xf: Transform3D = item[1]
-		if n is Node3D and n != root:
-			xf = xf * (n as Node3D).transform
-		if n is MeshInstance3D:
-			top = maxf(top, (xf * (n as MeshInstance3D).get_aabb()).end.y)
-		for ch in n.get_children():
-			stack.append([ch, xf])
-	root.free()
-	return top * float(o["scale"])
-
-## Plantas no teto de um obstáculo alto (vazio nos baixos), já na altura do teto.
-static func top_positions(o: Dictionary) -> Array[Vector3]:
-	var out: Array[Vector3] = []
-	var want: int = o["overgrowth"]["top"]
-	if o["height"] != "tall" or want <= 0:
-		return out
-	var rng := RandomNumberGenerator.new()
-	rng.seed = OVERGROWTH_SEED + 7 + String(o["id"]).hash()
-	var c: Vector3 = o["pos"]
-	var s: Vector3 = o["size"]
-	var roof := roof_height(o)
-	var rad := deg_to_rad(o["rot_y"])
-	for i in want:
-		var local := Vector2(rng.randf_range(-1.0, 1.0) * (s.x / 2.0 - TOP_INSET), rng.randf_range(-1.0, 1.0) * (s.z / 2.0 - TOP_INSET))
-		var w := local.rotated(-rad)
-		out.append(Vector3(c.x + w.x, roof, c.z + w.y))
 	return out
 
 ## Plantas grandes encostadas por dentro dos muros, em trechos (cerca de WALL_OVERGROWTH_SHARE do comprimento).
@@ -147,24 +115,9 @@ static func wall_positions() -> Array[Vector3]:
 			t += seg + gap
 	return out
 
-## Posições das árvores extras, todas fora da arena (sempre as mesmas).
-static func tree_positions() -> Array[Vector3]:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = TREE_SEED
-	var out: Array[Vector3] = []
-	var guard := 0
-	while out.size() < ArenaLayout.TREES_OUTSIDE and guard < ArenaLayout.TREES_OUTSIDE * 50:
-		guard += 1
-		var p := Vector3(rng.randf_range(-TREE_OUTER_LIMIT, TREE_OUTER_LIMIT), 0.0, rng.randf_range(-TREE_OUTER_LIMIT, TREE_OUTER_LIMIT))
-		if maxf(absf(p.x), absf(p.z)) < TREE_INNER_LIMIT:
-			continue
-		out.append(p)
-	return out
-
 func build() -> void:
 	name = "Vegetation"
 	_build_grass()
-	_build_trees()
 
 func _build_grass() -> void:
 	var rng := RandomNumberGenerator.new()
@@ -172,15 +125,12 @@ func _build_grass() -> void:
 	_add_plants(grass_positions(), GRASS_SCALE_MIN, GRASS_SCALE_MAX, rng)
 	var orng := RandomNumberGenerator.new()
 	orng.seed = OVERGROWTH_SEED + 1
-	for o in ArenaLayout.OBSTACLES:
+	for o in ArenaLayout.obstacles():
 		_add_plants(ring_positions(o), GRASS_SCALE_MIN, GRASS_SCALE_MAX, orng)
-		var top := top_positions(o)
-		if not top.is_empty():
-			_add_plants(top, GRASS_SCALE_MIN, GRASS_SCALE_MAX, orng, top[0].y)
 	_add_plants(wall_positions(), WALL_SCALE_MIN, WALL_SCALE_MAX, orng)
 
-## Um MultiMesh por modelo de mato. "roof" > 0: plantas em cima de um obstáculo (marcadas com meta "teto").
-func _add_plants(positions: Array[Vector3], smin: float, smax: float, rng: RandomNumberGenerator, roof := -1.0) -> void:
+## Um MultiMesh por modelo de mato.
+func _add_plants(positions: Array[Vector3], smin: float, smax: float, rng: RandomNumberGenerator) -> void:
 	var models := ArenaLayout.GRASS_MODELS
 	for m in models.size():
 		var found := _first_mesh(models[m])
@@ -203,22 +153,7 @@ func _add_plants(positions: Array[Vector3], smin: float, smax: float, rng: Rando
 		var node := MultiMeshInstance3D.new()
 		node.multimesh = mm
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		if roof >= 0.0:
-			node.set_meta("teto", roof)
 		add_child(node)
-
-func _build_trees() -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = TREE_SEED + 1
-	for p in tree_positions():
-		var path: String = ArenaLayout.TREE_MODELS[rng.randi() % ArenaLayout.TREE_MODELS.size()]
-		var inst := (load(path) as PackedScene).instantiate() as Node3D
-		inst.position = p
-		inst.rotation_degrees.y = rng.randf_range(0.0, 360.0)
-		inst.scale = Vector3.ONE * rng.randf_range(TREE_SCALE_MIN, TREE_SCALE_MAX)
-		add_child(inst)
-		for g in inst.find_children("*", "GeometryInstance3D", true, false):
-			(g as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 ## Primeiro MeshInstance3D do modelo e a transformação dele dentro do modelo.
 func _first_mesh(path: String) -> Dictionary:

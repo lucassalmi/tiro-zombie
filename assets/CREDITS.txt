@@ -2,6 +2,7 @@ Modelos 3D - todos CC0 (dominio publico), autor: Quaternius (quaternius.com)
 Baixados via poly.pizza:
 - guns/pistol.fbx : "Pistol_1" do Ultimate Gun Pack (Quaternius, CC0) https://quaternius.itch.io/50-lowpoly-guns
 - guns/rifle.fbx  : "AssaultRifle2_1" do Ultimate Gun Pack (Quaternius, CC0) (usado como M4)
+- guns/shotgun.glb : "Shotgun" do Ultimate Guns Pack (Quaternius, CC0) https://poly.pizza/m/ZmPTnh7njL
 - grenade.glb : "Grenade"                https://poly.pizza/m/xnuUzBTsUg
 
 Animacoes extras feitas por codigo (scripts/soldier_rig.gd e scripts/pose_overlay.gd):
@@ -66,6 +67,10 @@ Arquivos (nome no jogo : origem):
 - radio_squelch_1.ogg : Radio Noise 1 (Kresiek The Furry, CC0): trecho 6,68-6,93 s
 - radio_squelch_2.ogg : Radio Noise 1 (Kresiek The Furry, CC0): trecho 26,94-27,19 s
 - radio_squelch_3.ogg : Radio Noise 1 (Kresiek The Furry, CC0): trecho 2,09-2,34 s
+Sons da shotgun, montados aqui a partir dos CC0 acima (ffmpeg), sem material novo de fora:
+- shotgun_1.ogg : rifle_1.ogg a 0,74 do tom + explosion_1.ogg acelerado (estouro grave do cartucho)
+- shotgun_2.ogg : rifle_3.ogg a 0,74 do tom + explosion_2.ogg acelerado
+- pump_1.ogg : click_1.ogg dobrado e mais grave (o pump depois do tiro)
 
 Modelos da arena - todos CC0 (dominio publico), autor: Quaternius.
 Packs: Zombie Apocalypse Kit - https://quaternius.com (arquivos originais em glTF) / Stylized Nature MegaKit - https://quaternius.com/packs/stylizednaturemegakit.html
@@ -105,6 +110,24 @@ Arquivos em assets/models/arena (nome : pack):
 - Fern_1.gltf : Stylized Nature MegaKit
 - Clover_1.gltf : Stylized Nature MegaKit
 Obs.: os .png e .bin ao lado dos modelos em assets/models/arena fazem parte dos mesmos packs (texturas e geometria), tambem CC0.
+
+MAPA 1 - BASE MILITAR (assets/models/base/base_militar.glb)
+Recorte feito aqui a partir do pacote "Modular Military Airbase Industrial Outpost" que o Lucas baixou
+e passou em 17/12/2026 (modular-military-airbase-industrial-outpost.zip). O ZIP nao traz arquivo de
+licenca nem nome de autor: a origem e a licenca NAO foram confirmadas. Esta no jogo porque o Lucas
+pediu para usar; se for publicar, confirmar antes com quem distribuiu o pacote.
+O arquivo do jogo tem 18 pecas separadas do modelo original (hangares, alojamento, galpao, torre de
+holofote, guaritas, caca, caminhao, misseis, muro blindado, tenda, plataforma, barris, caixas e caixote),
+com as texturas compartilhadas; o resto do pacote (terreno, estrada, cercas) ficou de fora.
+
+MAPA 2 - ESTACIONAMENTO DO MERCADO (assets/models/mercado/estacionamento.glb)
+Recorte feito aqui a partir de chicken-gun-supermarket-pre-510.zip, que o Lucas baixou e passou em
+17/12/2026. ATENCAO: o conteudo desse ZIP e material da Synty Studios (linha POLYGON: Shops /
+Apocalypse) extraido do jogo de celular "Chicken Gun" - NAO e CC0 e NAO veio com licenca de uso.
+E o unico arquivo do projeto nessa situacao. Esta no jogo porque o Lucas pediu; para publicar o jogo
+seria preciso comprar os pacotes da Synty ou trocar esse mapa por modelos proprios/CC0.
+O arquivo do jogo tem so o estacionamento (raio de 38 m em volta do ponto 0,57 do mapa original),
+com as malhas juntadas por material para pesar menos (158 mil triangulos, 23 pedacos).
 
 INFECTADOS EM JOGO — assets/models/infectados/
 - Adobe Mixamo (https://www.mixamo.com) — Zombiegirl W Kurniawan e Parasite L Starkie dos pacotes Scary Zombie Pack, Romero (Ch10, character.fbx) e Pumpkinhulk L Shaw.

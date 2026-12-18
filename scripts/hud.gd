@@ -29,8 +29,16 @@ func show_controls() -> void:
 func on_kill() -> void:
 	logic.on_kill()
 
-func notify(t: String) -> void:
-	logic.show_message(t)
+func notify(t: String, col: Color = HudStyle.YELLOW, duration: float = HudLogic.MESSAGE_TIME) -> void:
+	logic.show_message(t, col, duration)
+
+## O jogo avisa quando uma onda começa (aviso grande no meio da tela).
+func on_wave_start(nome: String, n: int) -> void:
+	logic.on_wave_start(nome, n)
+
+## O jogo avisa quando a onda acabou.
+func on_wave_cleared(n: int) -> void:
+	logic.on_wave_cleared(n)
 
 func _process(delta: float) -> void:
 	_hit_t = max(0.0, _hit_t - delta)
@@ -71,6 +79,9 @@ func _draw() -> void:
 	# mira com anel de munição e arco de fôlego; vida e arma nos cantos
 	HudAim.draw(self)
 	HudCorners.draw(self)
+
+	# minimapa no canto, com as brechas e os infectados
+	HudMinimap.draw(self)
 
 	# telas: lista de teclas, pausa e morte
 	HudScreens.draw(self)

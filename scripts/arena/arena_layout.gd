@@ -1,178 +1,29 @@
 class_name ArenaLayout
 extends RefCounted
-## Tabela da arena: tamanhos e posições. Os outros scripts só leem daqui.
+## Tabela da arena. As medidas do pátio (tamanho, muro, folgas) são iguais nos dois mapas;
+## o que muda de um mapa para outro (peças, brechas, luzes, chão) vem do mapa escolhido.
+## Os mapas ficam em map_base.gd e map_mercado.gd; aqui só se escolhe qual está valendo.
 
-const HALF_SIZE := 28.0 # metade do lado do mapa quadrado (56 x 56 m)
-const WALL_HEIGHT := 1.4
+const HALF_SIZE := 28.0 # metade do lado do pátio quadrado (56 x 56 m)
+const WALL_HEIGHT := 2.6
 const WALL_THICKNESS := 0.8
-const SPAWN_WALL_MARGIN := 2.5 # zumbis nascem pelo menos isso longe do muro
-## Pontos no chão das 5 luzes do meio (a altura fica em ArenaLighting).
-const CENTER_LIGHTS: Array[Vector3] = [
-	Vector3(-14, 0, -14), Vector3(14, 0, -14), Vector3(-14, 0, 14), Vector3(14, 0, 14), Vector3(0, 0, 0),
-]
+const SPAWN_WALL_MARGIN := 2.5 # quem nasce fica pelo menos isso longe do muro
+const GATE_DEPTH := 3.0 # quanto a brecha avança para dentro (limpa obstáculos e serve de corredor)
 
-const TALL_HEIGHT := 2.0 # obstáculo alto: segura o tiro (sai a 1,35 m)
-const LOW_HEIGHT := 1.0 # obstáculo baixo: o tiro passa por cima
-const WALL_CLEARANCE := 4.0 # folga mínima entre obstáculo e muro / outro obstáculo
-const LIGHT_CLEARANCE := 3.0 # folga mínima entre obstáculo e o chão de cada luz do meio
-const SPAWN_OBSTACLE_MARGIN := 1.0 # zumbi não nasce a menos disso de um obstáculo
+const TALL_HEIGHT := 2.2 # obstáculo alto: segura o tiro em pé (sai a 1,35 m)
+const LOW_HEIGHT := 1.0 # obstáculo baixo: o tiro em pé passa por cima
+const WALL_CLEARANCE := 3.0 # folga mínima entre obstáculo e muro / outro obstáculo
+const LIGHT_CLEARANCE := 2.0 # folga mínima entre obstáculo e o chão de cada luz do alto
+const SPAWN_OBSTACLE_MARGIN := 1.0 # ninguém nasce a menos disso de um obstáculo
 
-## Um obstáculo por linha. "size" é a pegada no chão: x/z para caixa; size.x é o diâmetro para cilindro.
-## "extras" são cópias do modelo (deslocamentos) para formar um grupo (barris, pneus); a colisão cobre o grupo todo.
-## Obstáculos fixos (com colisão).
-const OBSTACLES: Array[Dictionary] = [
-	{"id": "carro", "model": "res://assets/models/arena/Vehicle_Pickup.gltf", "pos": Vector3(5, 0, -18), "rot_y": 20.0, "scale": 1.0, "height": "tall", "shape": "box", "size": Vector3(2.3, 0, 5.2), "extras": [], "overgrowth": {"ring": 22, "top": 8}},
-	{"id": "barris", "model": "res://assets/models/arena/Barrel.gltf", "pos": Vector3(18, 0, 5), "rot_y": 0.0, "scale": 1.0, "height": "low", "shape": "cylinder", "size": Vector3(1.8, 0, 0), "extras": [Vector3(-0.5, 0, 0.2), Vector3(0.5, 0, 0.2), Vector3(0, 0, -0.5)], "overgrowth": {"ring": 14, "top": 0}},
-	{"id": "container", "model": "res://assets/models/arena/Container_Green.gltf", "pos": Vector3(-5, 0, 18), "rot_y": 0.0, "scale": 1.0, "height": "tall", "shape": "box", "size": Vector3(5.7, 0, 2.56), "extras": [], "overgrowth": {"ring": 24, "top": 10}},
-	{"id": "pneus", "model": "res://assets/models/arena/Wheels_Stack.gltf", "pos": Vector3(-18, 0, -5), "rot_y": 0.0, "scale": 1.0, "height": "low", "shape": "cylinder", "size": Vector3(1.6, 0, 0), "extras": [Vector3(-0.45, 0, 0), Vector3(0.45, 0, 0.1), Vector3(0, 0, -0.5)], "overgrowth": {"ring": 14, "top": 0}},
-]
-
-## Barricada: peças em cima do muro (só visuais; a colisão é a dos muros).
-const BARRICADE: Array[Dictionary] = [
-	{"model": "res://assets/models/arena/TrafficBarrier_2.gltf", "pos": Vector3(-20.8, 1.4, -28.4), "rot_y": 180, "scale": 1.0},
-	{"model": "res://assets/models/arena/PlasticBarrier.gltf", "pos": Vector3(-5.1, 1.4, -28.4), "rot_y": 180, "scale": 1.0},
-	{"model": "res://assets/models/arena/TrafficBarrier_2.gltf", "pos": Vector3(8.7, 1.4, -28.4), "rot_y": 0, "scale": 1.0},
-	{"model": "res://assets/models/arena/PlasticBarrier.gltf", "pos": Vector3(22.8, 1.4, -28.4), "rot_y": 180, "scale": 1.0},
-	{"model": "res://assets/models/arena/TrafficBarrier_2.gltf", "pos": Vector3(-19.8, 1.4, 28.4), "rot_y": 0, "scale": 1.0},
-	{"model": "res://assets/models/arena/PlasticBarrier.gltf", "pos": Vector3(-5.4, 1.4, 28.4), "rot_y": 180, "scale": 1.0},
-	{"model": "res://assets/models/arena/TrafficBarrier_2.gltf", "pos": Vector3(8.7, 1.4, 28.4), "rot_y": 0, "scale": 1.0},
-	{"model": "res://assets/models/arena/PlasticBarrier.gltf", "pos": Vector3(22.5, 1.4, 28.4), "rot_y": 180, "scale": 1.0},
-	{"model": "res://assets/models/arena/TrafficBarrier_2.gltf", "pos": Vector3(-28.4, 1.4, -20.1), "rot_y": 90, "scale": 1.0},
-	{"model": "res://assets/models/arena/PlasticBarrier.gltf", "pos": Vector3(-28.4, 1.4, -5.8), "rot_y": 90, "scale": 1.0},
-	{"model": "res://assets/models/arena/TrafficBarrier_2.gltf", "pos": Vector3(-28.4, 1.4, 7.6), "rot_y": 90, "scale": 1.0},
-	{"model": "res://assets/models/arena/PlasticBarrier.gltf", "pos": Vector3(-28.4, 1.4, 21.9), "rot_y": 270, "scale": 1.0},
-	{"model": "res://assets/models/arena/TrafficBarrier_2.gltf", "pos": Vector3(28.4, 1.4, -20), "rot_y": 90, "scale": 1.0},
-	{"model": "res://assets/models/arena/PlasticBarrier.gltf", "pos": Vector3(28.4, 1.4, -6.6), "rot_y": 90, "scale": 1.0},
-	{"model": "res://assets/models/arena/TrafficBarrier_2.gltf", "pos": Vector3(28.4, 1.4, 7.7), "rot_y": 90, "scale": 1.0},
-	{"model": "res://assets/models/arena/PlasticBarrier.gltf", "pos": Vector3(28.4, 1.4, 22.6), "rot_y": 270, "scale": 1.0},
-]
-
-## Postes de luz na linha do muro. O braço aponta para dentro; "tilt_deg" inclina um pouco; "flicker" = luz que falha.
-const POSTS: Array[Dictionary] = [
-	{"model": "res://assets/models/arena/StreetLights.gltf", "pos": Vector3(-14, 0, -28.4), "rot_y": 0, "tilt_deg": 0, "flicker": true},
-	{"model": "res://assets/models/arena/StreetLights.gltf", "pos": Vector3(14, 0, -28.4), "rot_y": 0, "tilt_deg": 5, "flicker": false},
-	{"model": "res://assets/models/arena/StreetLights.gltf", "pos": Vector3(-14, 0, 28.4), "rot_y": 180, "tilt_deg": 0, "flicker": false},
-	{"model": "res://assets/models/arena/StreetLights.gltf", "pos": Vector3(14, 0, 28.4), "rot_y": 180, "tilt_deg": -4, "flicker": false},
-	{"model": "res://assets/models/arena/StreetLights.gltf", "pos": Vector3(28.4, 0, 0), "rot_y": -90, "tilt_deg": 0, "flicker": false},
-	{"model": "res://assets/models/arena/StreetLights.gltf", "pos": Vector3(-28.4, 0, 0), "rot_y": 90, "tilt_deg": 6, "flicker": false},
-]
-
-## Decoração do lado de fora do muro (sem colisão).
-const OUTSIDE: Array[Dictionary] = [
-	{"model": "res://assets/models/arena/Vehicle_Truck.gltf", "pos": Vector3(-38, 0, 12), "rot_y": 70, "scale": 1.0},
-	{"model": "res://assets/models/arena/Container_Red.gltf", "pos": Vector3(37, 0, -14), "rot_y": 10, "scale": 1.0},
-	{"model": "res://assets/models/arena/WaterTower.gltf", "pos": Vector3(-42, 0, -38), "rot_y": 0, "scale": 1.0},
-	{"model": "res://assets/models/arena/Vehicle_Sports.gltf", "pos": Vector3(14, 0, 38), "rot_y": 160, "scale": 1.0},
-	{"model": "res://assets/models/arena/Couch.gltf", "pos": Vector3(-34, 0, -20), "rot_y": 30, "scale": 1.0},
-	{"model": "res://assets/models/arena/TownSign.gltf", "pos": Vector3(0, 0, -36), "rot_y": 0, "scale": 1.0},
-	{"model": "res://assets/models/arena/DeadTree_1.gltf", "pos": Vector3(1.4, 0, -44.1), "rot_y": 104, "scale": 1.07},
-	{"model": "res://assets/models/arena/CommonTree_3.gltf", "pos": Vector3(40.7, 0, 5.7), "rot_y": 270, "scale": 1.05},
-	{"model": "res://assets/models/arena/CommonTree_3.gltf", "pos": Vector3(43.3, 0, -25.1), "rot_y": 290, "scale": 1.06},
-	{"model": "res://assets/models/arena/DeadTree_3.gltf", "pos": Vector3(33.1, 0, 48.1), "rot_y": 224, "scale": 0.89},
-	{"model": "res://assets/models/arena/CommonTree_3.gltf", "pos": Vector3(-28.2, 0, 40.1), "rot_y": 257, "scale": 1.12},
-	{"model": "res://assets/models/arena/CommonTree_3.gltf", "pos": Vector3(47.8, 0, 49.8), "rot_y": 111, "scale": 1.12},
-	{"model": "res://assets/models/arena/CommonTree_1.gltf", "pos": Vector3(-2.2, 0, 40), "rot_y": 3, "scale": 1.18},
-	{"model": "res://assets/models/arena/DeadTree_1.gltf", "pos": Vector3(-36.4, 0, 39.7), "rot_y": 130, "scale": 1.22},
-	{"model": "res://assets/models/arena/CommonTree_3.gltf", "pos": Vector3(17, 0, -48.5), "rot_y": 35, "scale": 1.22},
-	{"model": "res://assets/models/arena/Rock_Medium_2.gltf", "pos": Vector3(35.6, 0, -2.2), "rot_y": 133, "scale": 1.52},
-	{"model": "res://assets/models/arena/Pine_1.gltf", "pos": Vector3(-42.4, 0, -5.1), "rot_y": 72, "scale": 1.09},
-	{"model": "res://assets/models/arena/CommonTree_1.gltf", "pos": Vector3(-39.4, 0, -47.4), "rot_y": 229, "scale": 1.12},
-	{"model": "res://assets/models/arena/Pine_3.gltf", "pos": Vector3(46.8, 0, -0.8), "rot_y": 170, "scale": 1.07},
-	{"model": "res://assets/models/arena/Rock_Medium_2.gltf", "pos": Vector3(-8.6, 0, -35.3), "rot_y": 141, "scale": 1.21},
-	{"model": "res://assets/models/arena/Pine_1.gltf", "pos": Vector3(-36.6, 0, 31.9), "rot_y": 26, "scale": 1.01},
-	{"model": "res://assets/models/arena/Pine_1.gltf", "pos": Vector3(34.7, 0, 15.2), "rot_y": 171, "scale": 0.86},
-	{"model": "res://assets/models/arena/Rock_Medium_1.gltf", "pos": Vector3(-48.4, 0, 15.3), "rot_y": 272, "scale": 1.16},
-	{"model": "res://assets/models/arena/Pine_3.gltf", "pos": Vector3(-32.4, 0, 21.9), "rot_y": 79, "scale": 1.11},
-	{"model": "res://assets/models/arena/Rock_Medium_1.gltf", "pos": Vector3(39.8, 0, 41), "rot_y": 153, "scale": 1.11},
-	{"model": "res://assets/models/arena/CommonTree_1.gltf", "pos": Vector3(-8.9, 0, -43.8), "rot_y": 167, "scale": 0.92},
-	{"model": "res://assets/models/arena/Pine_3.gltf", "pos": Vector3(51.9, 0, 32.8), "rot_y": 174, "scale": 0.98},
-	{"model": "res://assets/models/arena/Pine_3.gltf", "pos": Vector3(30.9, 0, 32.9), "rot_y": 34, "scale": 0.85},
-	{"model": "res://assets/models/arena/Pine_3.gltf", "pos": Vector3(4.7, 0, 34.7), "rot_y": 127, "scale": 1.23},
-	{"model": "res://assets/models/arena/DeadTree_1.gltf", "pos": Vector3(-35.7, 0, 6.4), "rot_y": 223, "scale": 0.94},
-	{"model": "res://assets/models/arena/DeadTree_1.gltf", "pos": Vector3(15.2, 0, -40.9), "rot_y": 105, "scale": 1.18},
-	{"model": "res://assets/models/arena/Pine_1.gltf", "pos": Vector3(41.4, 0, 28.8), "rot_y": 85, "scale": 0.87},
-	{"model": "res://assets/models/arena/CommonTree_1.gltf", "pos": Vector3(-19.8, 0, -42.2), "rot_y": 164, "scale": 0.98},
-	{"model": "res://assets/models/arena/DeadTree_1.gltf", "pos": Vector3(-48, 0, -10), "rot_y": 352, "scale": 1.04},
-	{"model": "res://assets/models/arena/DeadTree_3.gltf", "pos": Vector3(39.4, 0, 19.4), "rot_y": 91, "scale": 1.24},
-	{"model": "res://assets/models/arena/Rock_Medium_2.gltf", "pos": Vector3(-21.6, 0, 32.9), "rot_y": 101, "scale": 1.50},
-	{"model": "res://assets/models/arena/CommonTree_3.gltf", "pos": Vector3(28, 0, 43.2), "rot_y": 325, "scale": 0.98},
-	{"model": "res://assets/models/arena/CommonTree_3.gltf", "pos": Vector3(16.8, 0, 45.2), "rot_y": 283, "scale": 1.21},
-	{"model": "res://assets/models/arena/CommonTree_3.gltf", "pos": Vector3(-28.3, 0, -50.3), "rot_y": 113, "scale": 0.96},
-	{"model": "res://assets/models/arena/DeadTree_1.gltf", "pos": Vector3(46.2, 0, 9.7), "rot_y": 312, "scale": 0.87},
-]
-
-## Props soltos baixos dentro da arena (sem colisão, no máximo 0,3 m).
-const INSIDE_DECOR: Array[Dictionary] = [
-	{"model": "res://assets/models/arena/Pebble_Round_2.gltf", "pos": Vector3(16.2, 0, 16), "rot_y": 228, "scale": 1.00},
-	{"model": "res://assets/models/arena/Pallet_Broken.gltf", "pos": Vector3(12.7, 0, -9.1), "rot_y": 237, "scale": 1.00},
-	{"model": "res://assets/models/arena/CinderBlock.gltf", "pos": Vector3(-24.4, 0, 23.9), "rot_y": 169, "scale": 1.00},
-	{"model": "res://assets/models/arena/TrashBag_2.gltf", "pos": Vector3(23.5, 0, 9), "rot_y": 310, "scale": 0.50},
-	{"model": "res://assets/models/arena/RockPath_Square_Wide.gltf", "pos": Vector3(21.4, 0, 20.3), "rot_y": 144, "scale": 1.00},
-	{"model": "res://assets/models/arena/Pebble_Square_1.gltf", "pos": Vector3(23.8, 0, 22.5), "rot_y": 202, "scale": 1.00},
-	{"model": "res://assets/models/arena/Pallet_Broken.gltf", "pos": Vector3(-11.2, 0, 18.1), "rot_y": 135, "scale": 1.00},
-	{"model": "res://assets/models/arena/CinderBlock.gltf", "pos": Vector3(-2, 0, -2.1), "rot_y": 292, "scale": 1.00},
-	{"model": "res://assets/models/arena/TrashBag_2.gltf", "pos": Vector3(19.9, 0, 8.7), "rot_y": 112, "scale": 0.50},
-	{"model": "res://assets/models/arena/RockPath_Square_Wide.gltf", "pos": Vector3(-0.8, 0, -24.7), "rot_y": 128, "scale": 1.00},
-	{"model": "res://assets/models/arena/Pebble_Round_2.gltf", "pos": Vector3(22.8, 0, 1.2), "rot_y": 286, "scale": 1.00},
-	{"model": "res://assets/models/arena/Pallet_Broken.gltf", "pos": Vector3(-6.4, 0, 11.6), "rot_y": 50, "scale": 1.00},
-	{"model": "res://assets/models/arena/CinderBlock.gltf", "pos": Vector3(12, 0, 24.9), "rot_y": 7, "scale": 1.00},
-	{"model": "res://assets/models/arena/TrashBag_2.gltf", "pos": Vector3(-14.1, 0, 17.4), "rot_y": 210, "scale": 0.50},
-	{"model": "res://assets/models/arena/RockPath_Square_Wide.gltf", "pos": Vector3(3.6, 0, 22.8), "rot_y": 137, "scale": 1.00},
-	{"model": "res://assets/models/arena/Pebble_Square_3.gltf", "pos": Vector3(23.2, 0, 0.8), "rot_y": 238, "scale": 1.00},
-	{"model": "res://assets/models/arena/Pallet_Broken.gltf", "pos": Vector3(23.3, 0, -19.8), "rot_y": 51, "scale": 1.00},
-	{"model": "res://assets/models/arena/CinderBlock.gltf", "pos": Vector3(-5.5, 0, 2.4), "rot_y": 112, "scale": 1.00},
-	{"model": "res://assets/models/arena/TrashBag_2.gltf", "pos": Vector3(11.9, 0, 8.1), "rot_y": 68, "scale": 0.50},
-	{"model": "res://assets/models/arena/RockPath_Square_Wide.gltf", "pos": Vector3(19.9, 0, -10.2), "rot_y": 103, "scale": 1.00},
-	{"model": "res://assets/models/arena/Pebble_Square_3.gltf", "pos": Vector3(23.8, 0, 6.5), "rot_y": 233, "scale": 1.00},
-	{"model": "res://assets/models/arena/Pallet_Broken.gltf", "pos": Vector3(22, 0, -7.2), "rot_y": 278, "scale": 1.00},
-	{"model": "res://assets/models/arena/CinderBlock.gltf", "pos": Vector3(13.8, 0, 18.8), "rot_y": 193, "scale": 1.00},
-	{"model": "res://assets/models/arena/TrashBag_2.gltf", "pos": Vector3(11.1, 0, -23.5), "rot_y": 113, "scale": 0.50},
-	{"model": "res://assets/models/arena/RockPath_Square_Wide.gltf", "pos": Vector3(-17.8, 0, -23.6), "rot_y": 42, "scale": 1.00},
-	{"model": "res://assets/models/arena/Pebble_Square_1.gltf", "pos": Vector3(8.4, 0, 10.2), "rot_y": 303, "scale": 1.00},
-	{"model": "res://assets/models/arena/Pallet_Broken.gltf", "pos": Vector3(-21.8, 0, -9.9), "rot_y": 192, "scale": 1.00},
-	{"model": "res://assets/models/arena/CinderBlock.gltf", "pos": Vector3(5, 0, -12.6), "rot_y": 38, "scale": 1.00},
-	{"model": "res://assets/models/arena/TrashBag_2.gltf", "pos": Vector3(-8.7, 0, -19.6), "rot_y": 301, "scale": 0.50},
-	{"model": "res://assets/models/arena/RockPath_Square_Wide.gltf", "pos": Vector3(-21.3, 0, -11.9), "rot_y": 109, "scale": 1.00},
-	{"model": "res://assets/models/arena/Pebble_Round_2.gltf", "pos": Vector3(-19.1, 0, -1.3), "rot_y": 44, "scale": 1.00},
-	{"model": "res://assets/models/arena/Pallet_Broken.gltf", "pos": Vector3(0.9, 0, 16.4), "rot_y": 246, "scale": 1.00},
-	{"model": "res://assets/models/arena/CinderBlock.gltf", "pos": Vector3(-2.2, 0, 4.3), "rot_y": 30, "scale": 1.00},
-	{"model": "res://assets/models/arena/TrashBag_2.gltf", "pos": Vector3(14, 0, -20.6), "rot_y": 178, "scale": 0.50},
-	{"model": "res://assets/models/arena/RockPath_Square_Wide.gltf", "pos": Vector3(-9.4, 0, 12.7), "rot_y": 81, "scale": 1.00},
-	{"model": "res://assets/models/arena/Pebble_Round_2.gltf", "pos": Vector3(-8.7, 0, 0.3), "rot_y": 116, "scale": 1.00},
-	{"model": "res://assets/models/arena/Pallet_Broken.gltf", "pos": Vector3(19.9, 0, 7.9), "rot_y": 178, "scale": 1.00},
-	{"model": "res://assets/models/arena/CinderBlock.gltf", "pos": Vector3(-9.3, 0, -15.2), "rot_y": 167, "scale": 1.00},
-	{"model": "res://assets/models/arena/TrashBag_2.gltf", "pos": Vector3(18.3, 0, 21), "rot_y": 273, "scale": 0.50},
-	{"model": "res://assets/models/arena/RockPath_Square_Wide.gltf", "pos": Vector3(-2.9, 0, 3.3), "rot_y": 265, "scale": 1.00},
-]
-
-## Manchas de grama no chão ("rua tomada"): cada item é (x, z, raio). Escritas à mão; as primeiras 4 encostam nos
-## obstáculos, as 4 seguintes tocam a barricada. O chão (shader) e o mato (ArenaVegetation) leem esta mesma lista.
-const GRASS_PATCHES: Array[Vector3] = [
-	Vector3(5.5, -15.5, 3.5), Vector3(16, 3, 3.2), Vector3(-4, 16, 3.5), Vector3(-16.5, -3.5, 3.2),
-	Vector3(-12, -27, 4.5), Vector3(16, 26, 5.0), Vector3(27, -8, 4.5), Vector3(-27, 10, 4.5),
-	Vector3(18.1, -26.0, 6.3), Vector3(-22.4, -14.1, 5.4), Vector3(3.3, -0.5, 5.7), Vector3(-14.7, 25.9, 6.2),
-	Vector3(24.9, 16.5, 4.4), Vector3(7.9, 15.8, 6.4), Vector3(-3.9, -10.8, 3.3), Vector3(12.0, -8.9, 3.3),
-	Vector3(-10.2, 4.9, 5.5), Vector3(-12.7, -17.7, 3.2), Vector3(1.0, -23.1, 5.6), Vector3(-10.0, -7.3, 4.5),
-	Vector3(17.4, 11.7, 4.3), Vector3(0.6, 25.7, 5.7), Vector3(24.5, 24.8, 4.9), Vector3(24.5, 1.3, 3.1),
-	Vector3(-24.8, 22.6, 5.1), Vector3(-22.0, 1.4, 4.6),
-]
-const GRASS_COVER_TARGET := 0.5 # fração do chão de dentro que é grama (os testes aceitam de 0,40 a 0,60)
-
-## Verdadeiro se o ponto (no chão) está dentro de alguma mancha de grama.
-static func grass_cover(p: Vector3) -> bool:
-	for g in GRASS_PATCHES:
-		if Vector2(p.x - g.x, p.z - g.y).length() <= g.z:
-			return true
-	return false
-
-## Vegetação (ArenaVegetation lê estes valores).
-const GRASS_MAX_HEIGHT := 0.6 # mato dentro da arena nunca passa disso (não esconde zumbi visto de cima)
-const GRASS_INSTANCES := 5000 # quantos tufos de mato dentro da arena
-const GRASS_TUFT_MAX_HEIGHT := 0.45 # nenhum tufo passa disso: em proporção com o chão e com o soldado (1,8 m)
-const WALL_OVERGROWTH_SHARE := 0.5 # fração do comprimento de cada muro com plantas grandes encostadas por dentro
-const WALL_OVERGROWTH_PER_M := 2.0 # plantas por metro de trecho
-const WALL_CLEARANCE_GRASS := 1.0 # distância mínima do mato até o muro, por dentro
-const TREES_OUTSIDE := 48 # árvores extras do lado de fora (além das da tabela OUTSIDE)
+## Vegetação (ArenaVegetation lê estes valores; só valem nos mapas com "vegetacao").
+const GRASS_MAX_HEIGHT := 0.6 # mato dentro do pátio nunca passa disso (não esconde zumbi visto de cima)
+const GRASS_INSTANCES := 2200 # quantos tufos de mato dentro do pátio
+const GRASS_TUFT_MAX_HEIGHT := 0.45
+const GRASS_COVER_TARGET := 0.18 # fração do chão coberta de mato (os testes aceitam uma faixa em volta)
+const WALL_OVERGROWTH_SHARE := 0.5 # fração do comprimento de cada muro com plantas encostadas por dentro
+const WALL_OVERGROWTH_PER_M := 2.0
+const WALL_CLEARANCE_GRASS := 1.0
 const GRASS_MODELS: Array[String] = [
 	"res://assets/models/arena/Grass_Common_Short.gltf",
 	"res://assets/models/arena/Grass_Wispy_Short.gltf",
@@ -181,37 +32,177 @@ const GRASS_MODELS: Array[String] = [
 	"res://assets/models/arena/Fern_1.gltf",
 	"res://assets/models/arena/Clover_1.gltf",
 ]
-const TREE_MODELS: Array[String] = [
-	"res://assets/models/arena/Pine_1.gltf",
-	"res://assets/models/arena/Pine_3.gltf",
-	"res://assets/models/arena/CommonTree_1.gltf",
-	"res://assets/models/arena/CommonTree_3.gltf",
-	"res://assets/models/arena/DeadTree_1.gltf",
-	"res://assets/models/arena/DeadTree_3.gltf",
-]
+
+## Mapas disponíveis, na ordem em que aparecem na tela de escolha.
+const MAP_IDS: Array[String] = ["base", "mercado"]
+
+static var _map: Dictionary = {}
+## Só as peças com colisão, guardadas na troca de mapa: is_blocked() e o minimapa
+## pedem essa lista milhares de vezes e filtrar tudo de novo a cada vez custa caro.
+static var _obstacles: Array = []
+
+## Escolhe o mapa que vai ser montado. Chamar antes de Arena.build().
+static func use(id: String) -> void:
+	if not MAP_IDS.has(id):
+		push_warning("mapa desconhecido: %s (vai montar a base)" % id)
+	_map = MapMercado.data() if id == "mercado" else MapBase.data()
+	_obstacles = _map["pecas"].filter(func(p: Dictionary) -> bool: return p.get("colisao", "") != "")
+
+static func map() -> Dictionary:
+	if _map.is_empty():
+		use("base")
+	return _map
+
+static func map_id() -> String:
+	return map()["info"]["id"]
+
+static func map_name() -> String:
+	return map()["info"]["nome"]
+
+## Nome curto, para caber no minimapa.
+static func map_short() -> String:
+	return map()["info"].get("curto", map_name())
+
+## Dados de um mapa pelo id, sem trocar o mapa que está valendo (tela de escolha).
+static func map_info(id: String) -> Dictionary:
+	return (MapMercado.INFO if id == "mercado" else MapBase.INFO)
+
+# ---------------- tabelas do mapa que está valendo ----------------
+
+static func pieces() -> Array:
+	return map()["pecas"]
+
+static func scenery() -> Array:
+	return map()["cenario"]
+
+static func scenery_collision() -> Array:
+	return map().get("colisao_cenario", [])
+
+static func gates() -> Array:
+	return map()["brechas"]
+
+static func center_lights() -> Array:
+	return map()["luzes"]
+
+static func posts() -> Array:
+	return map()["postes"]
+
+static func grass_patches() -> Array:
+	return map()["mato"]
+
+static func ambience() -> Dictionary:
+	return map()["ambiente"]
+
+## Onde o soldado começa a partida.
+static func spawn_point() -> Vector3:
+	return map().get("nascimento", Vector3.ZERO)
+
+static func ground_style() -> String:
+	return map()["chao"]
+
+static func has_vegetation() -> bool:
+	return map()["vegetacao"]
+
+## Só as peças que têm colisão (lista pronta, montada em use()).
+static func obstacles() -> Array:
+	if _map.is_empty():
+		use("base")
+	return _obstacles
+
+# ---------------- contas ----------------
 
 static func collision_height(o: Dictionary) -> float:
-	return TALL_HEIGHT if o["height"] == "tall" else LOW_HEIGHT
+	return TALL_HEIGHT if o.get("colisao", "") == "alta" else LOW_HEIGHT
 
 ## Raio do círculo que cobre a pegada (conservador, usado nas folgas).
 static func footprint_radius(o: Dictionary) -> float:
-	var s: Vector3 = o["size"]
-	if o["shape"] == "cylinder":
+	var s: Vector3 = o.get("tamanho", Vector3.ZERO)
+	if o.get("forma", "box") == "cilindro":
 		return s.x / 2.0
 	return Vector2(s.x / 2.0, s.z / 2.0).length()
 
-## Verdadeiro se o ponto (no chão) está dentro da pegada de algum obstáculo aumentada de "margin".
+## Verdadeiro se o ponto (no chão) está dentro da pegada de alguma peça com colisão.
 static func is_blocked(pos: Vector3, margin: float) -> bool:
-	for o in OBSTACLES:
+	for o in obstacles():
 		if in_footprint(o, pos, margin):
+			return true
+	for r in scenery_collision():
+		var c: Vector2 = r["pos"]
+		var s: Vector2 = r["tamanho"]
+		if absf(pos.x - c.x) <= s.x / 2.0 + margin and absf(pos.z - c.y) <= s.y / 2.0 + margin:
 			return true
 	return false
 
-## Verdadeiro se o ponto está dentro da pegada deste obstáculo aumentada de "margin".
+## Verdadeiro se o ponto está dentro da pegada desta peça aumentada de "margin".
 static func in_footprint(o: Dictionary, pos: Vector3, margin: float) -> bool:
 	var c: Vector3 = o["pos"]
-	var s: Vector3 = o["size"]
-	if o["shape"] == "cylinder":
+	var s: Vector3 = o.get("tamanho", Vector3.ZERO)
+	if o.get("forma", "box") == "cilindro":
 		return Vector2(pos.x - c.x, pos.z - c.z).length() <= s.x / 2.0 + margin
 	var d := Vector2(pos.x - c.x, pos.z - c.z).rotated(deg_to_rad(o["rot_y"]))
 	return absf(d.x) <= s.x / 2.0 + margin and absf(d.y) <= s.z / 2.0 + margin
+
+## Verdadeiro se o ponto (no chão) está dentro de alguma mancha de mato.
+static func grass_cover(p: Vector3) -> bool:
+	for g in grass_patches():
+		if Vector2(p.x - g.x, p.z - g.y).length() <= g.z:
+			return true
+	return false
+
+# ---------------- brechas do muro ----------------
+
+## Direção para dentro do pátio, por lado do muro.
+static func gate_inward(side: String) -> Vector3:
+	match side:
+		"norte":
+			return Vector3(0, 0, 1)
+		"sul":
+			return Vector3(0, 0, -1)
+		"oeste":
+			return Vector3(1, 0, 0)
+		_:
+			return Vector3(-1, 0, 0)
+
+## Ponto no chão, no meio da brecha (na linha do muro).
+static func gate_point(g: Dictionary) -> Vector3:
+	var onde: float = g["onde"]
+	match g["lado"]:
+		"norte":
+			return Vector3(onde, 0, -HALF_SIZE)
+		"sul":
+			return Vector3(onde, 0, HALF_SIZE)
+		"oeste":
+			return Vector3(-HALF_SIZE, 0, onde)
+		_:
+			return Vector3(HALF_SIZE, 0, onde)
+
+## Brechas em coordenadas do mundo: ponto, direção para dentro e largura.
+static func gate_list() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for g in gates():
+		var dir := gate_inward(g["lado"])
+		out.append({
+			"pos": gate_point(g) + dir * (GATE_DEPTH * 0.4),
+			"dir": dir,
+			"largura": float(g["largura"]),
+			"lado": g["lado"],
+		})
+	return out
+
+## Verdadeiro se o retângulo (centro, tamanho em XZ) atrapalha a boca de alguma brecha.
+## Serve para tirar da frente a colisão do cenário bem onde a horda entra.
+static func blocks_gate(center: Vector2, size: Vector2) -> bool:
+	for g in gates():
+		var p := gate_point(g)
+		var dir := gate_inward(g["lado"])
+		var along := Vector2(dir.z, dir.x).abs() # eixo ao longo do muro
+		var half_along := float(g["largura"]) * 0.5 + 1.0
+		var half_deep := GATE_DEPTH + 1.0
+		var gate_half := Vector2(
+			half_along if along.x > 0.0 else half_deep,
+			half_along if along.y > 0.0 else half_deep)
+		var gate_center := Vector2(p.x, p.z) + Vector2(dir.x, dir.z) * (half_deep - 0.5)
+		if absf(center.x - gate_center.x) <= gate_half.x + size.x / 2.0 \
+				and absf(center.y - gate_center.y) <= gate_half.y + size.y / 2.0:
+			return true
+	return false

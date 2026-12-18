@@ -29,7 +29,11 @@ func _initialize() -> void:
 	current_scene = main
 	await process_frame
 	main.auto_aim = Vector3(0, 1.35, -10)
-	main.pending = 90
+	# onda cheia já valendo: 90 infectados nascendo o mais rápido possível
+	main.waves.start_next()
+	main.waves.queue.resize(90)
+	main.waves.queue.fill(Zombie.Kind.ROMERO)
+	main.waves.total = 90
 
 func _process(delta: float) -> bool:
 	if main == null or main.player == null:

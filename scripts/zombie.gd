@@ -31,11 +31,13 @@ const PROFILES := {
 }
 const DOG_BODY_HEIGHT := 0.56
 const RISE_TIME := 0.85
-const MAX_CRAWLERS := 6 # no máximo tantas metades rastejando ao mesmo tempo
-const CRAWL_TIME := 3.0 # quanto tempo a metade rasteja
+const MAX_CRAWLERS := 8 # no máximo tantas metades rastejando ao mesmo tempo
+const CRAWL_TIME := 5.0 # quanto tempo a metade rasteja
 const CRAWL_SPEED := 0.6 # m/s
 const CRAWL_SINK_TIME := 1.5 # depois de parar, afunda no chão e some
 const CRAWL_BLOOD_HEIGHT := 0.9 # altura do jato de sangue na cintura
+const CRAWL_TRAIL_STEP := 0.35 # uma mancha de sangue a cada tantos metros arrastados
+const CRAWL_CHANCE_SHOT := 0.22 # chance de virar rastejante ao morrer de tiro (granada é sempre)
 const ATTACK_RANGE := 1.35
 const ATTACK_DAMAGE := 12.0
 const REPATH_INTERVAL := 0.3 # de quanto em quanto tempo refaz o caminho (cada zumbi começa com um atraso diferente)
@@ -58,9 +60,12 @@ var _stagger := 0.0
 var _knock := Vector3.ZERO
 var _cur := ""
 var _groan_t := 0.0
+const FX_COOLDOWN := 0.05 ## sangue e som de impacto no máximo a cada 0,05 s (por causa da shotgun)
 var _hurt_cd := 0.0
+var _fx_cd := 0.0
 var _agent: NavigationAgent3D
 var _repath_t := 0.0
+var _trail_left := 0.0 # quanto falta arrastar até a próxima mancha de sangue
 
 func setup(p_main: Node, p_target: Player, difficulty: float, p_kind: Kind = Kind.ROMERO) -> void:
 	main = p_main
@@ -141,6 +146,7 @@ func _physics_process(delta: float) -> void:
 	_attack_cd -= delta
 	_stagger = max(0.0, _stagger - delta)
 	_hurt_cd = max(0.0, _hurt_cd - delta)
+	_fx_cd = max(0.0, _fx_cd - delta)
 	_groan_t -= delta
 	if _groan_t <= 0.0:
 		_groan_t = randf_range(4.0, 10.0)
@@ -246,8 +252,11 @@ func take_damage(amount: float, dir: Vector3, at: Vector3) -> void:
 	if state == "dead" or state == "crawl":
 		return
 	hp -= amount
-	main.fx.blood_hit(at, dir, 10)
-	main.sfx.play("hit", -12.0)
+	# a shotgun manda 9 bolinhas no mesmo quadro: sangue e som uma vez só por disparo
+	if _fx_cd <= 0.0:
+		_fx_cd = FX_COOLDOWN
+		main.fx.blood_hit(at, dir, 10)
+		main.sfx.play("hit", -12.0)
 	_knock += dir * 1.6
 	if randf() < 0.45:
 		_stagger = 0.22
@@ -277,15 +286,25 @@ func _die(dir: Vector3, by_grenade: bool) -> void:
 	remove_from_group("zombies")
 	main.fx.blood_decal(global_position + dir * 0.6, randf_range(1.4, 2.2))
 	main.sfx.play_at("zombie_death", global_position, -4.0)
-	if by_grenade and kind != Kind.DOG and get_tree().get_node_count_in_group("crawlers") < MAX_CRAWLERS:
-		# a explosão leva as pernas: a metade de cima rasteja uns segundos e some
+	if _becomes_crawler(by_grenade):
+		# perdeu as pernas: a metade de cima rasteja uns segundos, deixando rastro, e some
 		state = "crawl"
 		add_to_group("crawlers")
+		_trail_left = 0.0
 		_play("CrawlHalf", 0.1)
 		main.fx.blood_hit(global_position + Vector3(0, CRAWL_BLOOD_HEIGHT, 0), dir, 20)
 	else:
 		_play("Death", 0.1)
 	killed.emit(self)
+
+## Só humanoides rastejam, e só até MAX_CRAWLERS ao mesmo tempo.
+## Granada sempre arranca as pernas; tiro, de vez em quando.
+func _becomes_crawler(by_grenade: bool) -> bool:
+	if kind == Kind.DOG:
+		return false
+	if get_tree().get_node_count_in_group("crawlers") >= MAX_CRAWLERS:
+		return false
+	return by_grenade or randf() < CRAWL_CHANCE_SHOT
 
 ## Metade rastejando: anda reto para o soldado, sem navegação nem colisão; depois afunda e some.
 func _crawl(delta: float) -> void:
@@ -294,8 +313,13 @@ func _crawl(delta: float) -> void:
 			var to := target.global_position - global_position
 			to.y = 0.0
 			if to.length() > 0.05:
-				global_position += to.normalized() * CRAWL_SPEED * delta
+				var step := to.normalized() * CRAWL_SPEED * delta
+				global_position += step
 				_face_target(delta, 6.0)
+				_trail_left -= step.length()
+				if _trail_left <= 0.0:
+					_trail_left = CRAWL_TRAIL_STEP
+					main.fx.blood_trail(global_position, to.normalized())
 		global_position.y = 0.0
 	elif _t < CRAWL_TIME + CRAWL_SINK_TIME:
 		model.position.y -= delta * (PROFILES[kind]["height"] / CRAWL_SINK_TIME)

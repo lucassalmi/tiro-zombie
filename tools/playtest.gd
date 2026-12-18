@@ -40,13 +40,16 @@ func nearest_zombie() -> Zombie:
 
 func snap(name: String) -> void:
 	var img := root.get_texture().get_image()
-	img.save_png(out_dir.path_join("play_%s.png" % name))
-	print("[%.1fs] snap %s  kills=%d alive=%d pending=%d hp=%.0f stamina=%.0f state=%s ammo=%s fps=%d" % [t, name, main.kills, main.alive_count(), main.pending, main.player.health, main.player.stamina, main.player.state, str(main.player.ammo), Engine.get_frames_per_second()])
+	img.save_png(out_dir.path_join("play_%s_%s.png" % [Main.chosen_map, name]))
+	print("[%.1fs] snap %s  onda=%d kills=%d vivos=%d faltam=%d hp=%.0f folego=%.0f estado=%s municao=%s fps=%d" % [t, name, main.waves.number, main.kills, main.alive_count(), main.infected_count(), main.player.health, main.player.stamina, main.player.state, str(main.player.ammo), Engine.get_frames_per_second()])
 
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
 	if args.size() > 0:
 		out_dir = args[0]
+	if args.size() > 1:
+		Main.chosen_map = args[1]
+	Main.map_chosen = true
 	await process_frame
 	main = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
@@ -55,8 +58,7 @@ func _initialize() -> void:
 	main.player.died.disconnect(main._on_player_died)
 	main.auto_aim = Vector3(0, 1.35, -10)
 	await process_frame
-	main.pending = 6
-	main._spawn_cd = 0.3
+	main.waves.break_left = 0.5 # não espera a pausa da primeira onda
 
 func _process(delta: float) -> bool:
 	if main == null or main.player == null:
@@ -82,6 +84,10 @@ func _process(delta: float) -> bool:
 		# combate: mira no zumbi mais perto e atira; anda pra trás se ele chegar perto
 		if z:
 			var height := Zombie.DOG_BODY_HEIGHT if z.kind == Zombie.Kind.DOG else Player.GUN_HEIGHT
+			if z.kind == Zombie.Kind.DOG and not held.has("crouch"):
+				press("crouch") # cachorro só morre com o soldado agachado
+			elif z.kind != Zombie.Kind.DOG and held.has("crouch"):
+				release("crouch")
 			main.auto_aim = z.global_position + Vector3.UP * height
 			var d := z.global_position.distance_to(p.global_position)
 			if d < 4.0:

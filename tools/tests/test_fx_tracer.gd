@@ -8,7 +8,7 @@ func _initialize() -> void:
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	get_root().add_child(main)
 	await process_frame
-	main.pending = 0
+	main.waves.break_left = 999.0 # sem ondas: o teste controla os zumbis
 	await process_frame
 	var fx: Fx = main.fx
 	fx.impact_spawned.connect(func(pos: Vector3) -> void: _impacts.append(pos))
@@ -47,8 +47,11 @@ func _initialize() -> void:
 	check(metal_n == 1, "metal: 1 emissor de faíscas (teve %d)" % metal_n)
 	check(stone_n == 3, "pedra: 3 emissores — faíscas, poeira e lascas (teve %d)" % stone_n)
 	# o tiro do soldado em parede de pedra avisa o tipo da superfície
-	var wall_bodies: Array = main.arena.get_children().filter(func(c: Node) -> bool: return c is StaticBody3D and c.has_meta("surface"))
-	check(wall_bodies.size() == 4 and wall_bodies.all(func(c: Node) -> bool: return c.get_meta("surface") == "stone"), "os 4 muros são de pedra (%d com marca)" % wall_bodies.size())
+	var wall_bodies: Array = main.arena.get_children().filter(func(c: Node) -> bool: return c is StaticBody3D and c.get_meta("surface", "") == "stone")
+	var trechos := 0
+	for lado in ["norte", "sul", "oeste", "leste"]:
+		trechos += Arena.wall_runs(lado, ArenaLayout.gates(), -(ArenaLayout.HALF_SIZE + ArenaLayout.WALL_THICKNESS), ArenaLayout.HALF_SIZE + ArenaLayout.WALL_THICKNESS).size()
+	check(wall_bodies.size() == trechos, "todo trecho de muro é de pedra (%d de %d)" % [wall_bodies.size(), trechos])
 
 	# 3. pausa congela os traços ativos
 	fx.tracer(a, b, "rifle")

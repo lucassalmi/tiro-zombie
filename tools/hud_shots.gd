@@ -14,6 +14,11 @@ func _shot(shot_name: String, frames := 5) -> void:
 		await process_frame
 	root.get_texture().get_image().save_png(out_dir.path_join("hud_%s.png" % shot_name))
 
+## Põe na mão quantos infectados ainda faltam na onda (é o número grande da fita).
+func _faltam(n: int) -> void:
+	main.waves.total = n
+	main.waves.killed = 0
+
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
 	if args.size() > 0:
@@ -26,7 +31,7 @@ func _initialize() -> void:
 	await process_frame
 	HudLogic.controls_seen = true # a lista de teclas tem os prints dela mais adiante
 	main.hud.logic.controls_t = 0.0
-	main.pending = 0
+	main.waves.break_left = 999.0 # sem ondas: os números são postos na mão
 	main.best = 999 # o recorde salvo no computador não pode atrapalhar os prints
 	main.auto_aim = Vector3(0, 1.35, -10)
 	for i in 60:
@@ -35,7 +40,7 @@ func _initialize() -> void:
 	var player: Player = main.player
 
 	# ---- topo ----
-	main.pending = 40
+	_faltam(40)
 	main.kills = 23
 	await _shot("topo_normal")
 	for i in 3:
@@ -55,12 +60,12 @@ func _initialize() -> void:
 	main.kills = 23
 	hud.notify("+30 MUNIÇÃO M4")
 	await _shot("topo_mensagem")
-	main.pending = 1234
+	_faltam(1234)
 	main.kills = 1500
 	for i in 120:
 		await process_frame
 	await _shot("numeros_grandes")
-	main.pending = 0
+	_faltam(0)
 	main.kills = 0
 	for z in get_nodes_in_group("zombies"):
 		z.queue_free()

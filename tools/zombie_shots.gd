@@ -18,7 +18,7 @@ func _initialize() -> void:
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	current_scene = main
-	main.pending = 0
+	main.waves.break_left = 999.0 # sem ondas: o teste controla os zumbis
 	main.auto_aim = Vector3(0, Player.GUN_HEIGHT, -5)
 	main.hud.visible = false
 	await _portraits(main)
