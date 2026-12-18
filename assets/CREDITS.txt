@@ -178,6 +178,7 @@ O Rei dos Esporos (boss da fase 6)
 - Modelo: "Necromorph Horror Creature - Dead Space Inspired", de adhamasalah - CC BY 4.0 (exige crédito) - https://sketchfab.com/3d-models/necromorph-horror-creature-dead-space-inspired-9c3a86c5ffed48ba86ba53712812f307
   Mudado: de muitos para 24 mil triângulos, tentáculos encolhidos para brotos, pele verde de fungo nova, esqueleto e animações do Mixamo.
 - Animações: Mixamo (Adobe) - https://www.mixamo.com . Andar, dor e morte foram feitas pelo Opus a partir das do Mixamo.
+- Poça de ácido (assets/textures/fx/poca_acida.png e poca_acida_brilho.png): desenhadas pelo Opus por código, sem fonte de fora (aprovado pelo Lucas, 17/12).
 - Sons (cortados, afinados no mesmo tom e nivelados pelo Opus):
   - rei_scream_long_1.ogg : "inhuman screech" - autor: Wolfsinger - https://freesound.org/s/25713/ - CC BY (exige crédito)
   - rei_scream_1.ogg, rei_scream_2.ogg, rei_scream_3.ogg : "crazy creature screeching 1_1" e "1_3" - autor: Joao_Janz - https://freesound.org/s/483763/ e https://freesound.org/s/483761/ - CC0
