@@ -31,7 +31,7 @@ Campanha de 7 fases: cada fase tem um total de infectados, e **cada um que você
 - `scenes/main.tscn` → cena principal (o resto é montado por código)
 - `scripts/main.gd` → câmera, horda (fases e +2 por morte), granadas
 - `scripts/phases.gd` → tabela das 7 fases (total, força e quantos vivos)
-- `scripts/spawn_picker.gd` → quem escolhe onde o infectado nasce: perto da boca de um túnel (mais chance no mais perto do soldado), fora da tela e longe do soldado
+- `scripts/spawn_picker.gd` → quem escolhe onde o infectado nasce: perto da boca de um túnel (mais chance no mais perto do soldado), fora da tela (também de onde a câmera vai estar quando a subida acabar, com o soldado andando) e longe do soldado
 - `scripts/campaign.gd` → andamento da campanha (fase atual, +2 até o total, pausa entre fases, vitória)
 - `scripts/checkpoint.gd` → o que você tinha ao chegar em cada loja, para voltar uma fase quando morre
 - `scripts/shop.gd` → regras da loja entre as fases (dinheiro, o que está à venda, comprar, equipar, melhorar a pistola)
