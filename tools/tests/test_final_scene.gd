@@ -138,6 +138,11 @@ func _test_end() -> void:
 	check(main.campaign.state == "ending", "antes do fim a campanha ainda não acabou")
 	var white_before: float = scene.overlay.white
 	await _run_to(FinalScene.BOMB0 + 0.05)
+	check(scene.bombing != null and main.campaign.state == "ending", "no corte o bombardeio começa e a campanha ainda não acabou")
+	var wait0 := Time.get_ticks_msec()
+	while not scene._ended and Time.get_ticks_msec() - wait0 < 90000:
+		await process_frame
+	check(scene._ended, "o bombardeio termina na cena")
 	await _frames(2)
 	check(main.campaign.state == "won", "no corte para o fim a campanha acabou")
 	check(main.best_phase == 0 and FileAccess.get_file_as_string(RECORD) == str(Phases.count() + 1), "grava o recorde 8 (%s)" % FileAccess.get_file_as_string(RECORD))

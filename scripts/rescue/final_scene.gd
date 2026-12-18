@@ -51,6 +51,7 @@ var soldier: Player
 var soldier_gun: GunMount
 var gunner: SoldierRig
 var gunner_gun: GunMount
+var bombing: FinalBombing
 
 var _events: Array = [] # [hora, Callable]
 var _horde: Array[Zombie] = [] # os infectados da chegada: a cena os guia
@@ -370,15 +371,24 @@ func _start_climb() -> void:
 func _start_takeoff() -> void:
 	_track = Helicopter.takeoff_track(rest, BOMB0 - LIFT0 + 1.0)
 
-## No corte do bombardeio o helicóptero já foi embora. (A Tarefa 10 põe o bombardeio aqui; por ora a cena vai direto ao fim.)
+## Corta para o bombardeio: o helicóptero já foi embora e outra horda, espalhada pela arena, espera as bombas.
 func _start_bombing() -> void:
 	heli.visible = false
 	main.arena.set_posts_visible(true)
 	_heli_snd.stop()
 	rescue.smoke.emitting = false
 	rescue.smoke.visible = false
-	soldier.visible = false
-	_end_scene()
+	for z in main.zombies_node.get_children():
+		z.remove_from_group("zombies")
+		z.queue_free()
+	_horde.clear()
+	soldier.visible = false # escondido no meio, onde a bomba final cai: a horda o cerca
+	soldier.global_transform = Transform3D(Basis.IDENTITY, FinalBombing.PLAYER_SPOT)
+	soldier.collision_layer = 2
+	soldier.collision_mask = 1 | 4
+	bombing = FinalBombing.new()
+	add_child(bombing)
+	bombing.start(self)
 
 ## O branco abre e aparece o texto do fim; a campanha acaba e o Enter passa a valer quando a dica aparece.
 func _end_scene() -> void:
@@ -402,6 +412,12 @@ func _process(delta: float) -> void:
 		var e: Array = _events.pop_front()
 		e[1].call()
 	if _ended:
+		return
+	if bombing != null:
+		var real := delta / maxf(Engine.time_scale, 0.001)
+		if bombing.update(delta, real):
+			_end_scene()
+		main.listener.global_transform = cam.global_transform
 		return
 	_update_heli()
 	_update_soldier(delta)
@@ -515,6 +531,8 @@ func _update_cam(delta: float) -> void:
 func free_now() -> void:
 	set_process(false)
 	Engine.time_scale = 1.0
+	if bombing != null:
+		bombing.free_now()
 	if overlay != null:
 		overlay.queue_free()
 	if _cut_done:
