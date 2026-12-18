@@ -22,6 +22,7 @@ var _dust_ramp: Gradient
 var _dust_grow: Curve
 var _chip_mat: StandardMaterial3D
 var _soft_tex: Texture2D
+static var _soft_shared: Texture2D
 var _tracers: Array[Tracer] = []
 var _tracer_next := 0
 
@@ -38,18 +39,8 @@ func _ready() -> void:
 	_blood_mat = StandardMaterial3D.new()
 	_blood_mat.albedo_color = Color(0.5, 0.0, 0.02)
 	_blood_mat.roughness = 0.4
-	var g := Gradient.new()
-	g.set_color(0, Color(1, 1, 1, 1))
-	g.set_color(1, Color(1, 1, 1, 0))
-	var gt := GradientTexture2D.new()
-	gt.gradient = g
-	gt.fill = GradientTexture2D.FILL_RADIAL
-	gt.fill_from = Vector2(0.5, 0.5)
-	gt.fill_to = Vector2(1.0, 0.5)
-	gt.width = 64
-	gt.height = 64
-	_soft_tex = gt
-	_flash_mat.albedo_texture = gt
+	_soft_tex = shared_soft_texture()
+	_flash_mat.albedo_texture = _soft_tex
 	_flash_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	blasts = BlastCloud.new()
 	blasts.name = "Blasts"
@@ -58,6 +49,22 @@ func _ready() -> void:
 ## A bolinha macia da fumaça (a poeira da terra que se abre usa a mesma).
 func soft_texture() -> Texture2D:
 	return _soft_tex
+
+## A mesma bolinha, para quem não tem o Fx na mão (a névoa e os jatos do Rei dos Esporos). Uma só para o jogo todo.
+static func shared_soft_texture() -> Texture2D:
+	if _soft_shared == null:
+		var g := Gradient.new()
+		g.set_color(0, Color(1, 1, 1, 1))
+		g.set_color(1, Color(1, 1, 1, 0))
+		var gt := GradientTexture2D.new()
+		gt.gradient = g
+		gt.fill = GradientTexture2D.FILL_RADIAL
+		gt.fill_from = Vector2(0.5, 0.5)
+		gt.fill_to = Vector2(1.0, 0.5)
+		gt.width = 64
+		gt.height = 64
+		_soft_shared = gt
+	return _soft_shared
 
 func _unshaded(c: Color, emission := 1.0) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
