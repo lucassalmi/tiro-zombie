@@ -2,14 +2,19 @@ class_name BossFight
 extends Node3D
 ## A luta com o boss: espera um instante, escolhe onde ele nasce (inteiro na tela), abre a terra, põe o boss,
 ## enche a munição e avisa quando ele morre. A barra de vida lê daqui.
+## Os extras que ele chama (grupo `boss_extras`) seguram o fim da luta: `boss_killed` sai quando ele cai e
+## `fight_over` só quando ele caiu E não sobrou nenhum extra (quem fecha a fase é o `fight_over`).
 
 signal boss_killed
+signal fight_over
 
 const BOSSES := { # cada boss tem `make_spec()` e entra aqui
 	"abominacao": preload("res://scripts/boss/abominacao.gd"),
 	"rei_dos_esporos": preload("res://scripts/boss/rei_dos_esporos.gd"),
 }
 const EXTRA_GROUP := "boss_extras" # os infectados que o boss chama: não contam na fase
+const FELL_MESSAGE_TIME := 2.0 # "O REI DOS ESPOROS CAIU" fica 2 s; depois vem o "RESTAM N"
+const STICKY_MESSAGE_TIME := 3600.0 # a faixa "RESTAM" fica até ser trocada
 const ARRIVAL_DELAY := 1.0
 const ARRIVAL_MESSAGE_TIME := 3.0
 const MIN_GRENADES := 3
@@ -35,6 +40,10 @@ var _id := ""
 var _t := 0.0
 var _since_burst := 0.0
 var _since_death := -1.0
+var _fell_left := -1.0 # os 2 s do "CAIU" (só conta com extras vivos); depois a faixa vira "RESTAM N"
+var _remain_shown := false # a faixa "RESTAM" está valendo
+var _over := false
+var _fog_on := false # a névoa em volume desta luta
 var _opened := false # a terra abre uma vez só (depois que a cratera some, `ground` volta a ser nulo)
 var _ratio := 1.0
 var _rng := RandomNumberGenerator.new()
@@ -49,7 +58,6 @@ static func spec_of(boss_id: String) -> BossSpec:
 static func title(boss_id: String) -> String:
 	return spec_of(boss_id).title if BOSSES.has(boss_id) else ""
 
-## Cabe na tela inteiro (chão em volta e o alto da cabeça), na arena e longe de obstáculo.
 ## Quantos extras ainda estão vivos. A metade rastejando sai de "zombies" ao morrer, então não conta.
 static func count_extras(tree: SceneTree) -> int:
 	var n := 0
@@ -58,6 +66,7 @@ static func count_extras(tree: SceneTree) -> int:
 			n += 1
 	return n
 
+## Cabe na tela inteiro (chão em volta e o alto da cabeça), na arena e longe de obstáculo.
 static func arrival_ok(p: Vector3, cam: Camera3D, height: float) -> bool:
 	var radius := GroundBreak.SLAB_RADIUS_PER_HEIGHT * height
 	var limit := ArenaLayout.HALF_SIZE - WALL_KEEP
@@ -110,6 +119,42 @@ func start(p_main: Node, boss_id: String) -> void:
 	_seed = _rng.randi()
 	_task = WorkerThreadPool.add_task(GroundBreak.prepare_into.bind(_prepared, spec.height, _seed))
 
+## "RESTA 1 INFECTADO" / "RESTAM N INFECTADOS", a faixa que fica até o último cair.
+static func remain_text(n: int) -> String:
+	return "RESTA 1 INFECTADO" if n == 1 else "RESTAM %d INFECTADOS" % n
+
+func extras_alive() -> int:
+	return count_extras(get_tree())
+
+## O que falta para a luta fechar: o boss enquanto ele não morreu (inclusive antes de subir), depois nada.
+func missing_title() -> String:
+	return spec.title if spec != null and _since_death < 0.0 else ""
+
+func is_over() -> bool:
+	return _over
+
+## Um extra caiu. Com o boss vivo não muda nada; com ele morto, o último extra fecha a luta e os outros
+## trocam a faixa para o número novo (depois dos 2 s do "CAIU").
+func on_extra_killed() -> void:
+	if _since_death < 0.0 or _over:
+		return
+	if extras_alive() == 0:
+		_finish()
+	elif _fell_left <= 0.0:
+		_show_remaining()
+
+func _finish() -> void:
+	if _over:
+		return
+	_over = true
+	_fell_left = -1.0
+	_remain_shown = false
+	fight_over.emit()
+
+func _show_remaining() -> void:
+	_remain_shown = true
+	_main.hud.notify(remain_text(extras_alive()), STICKY_MESSAGE_TIME)
+
 ## Morto e ainda caindo: a loja espera.
 func boss_falling() -> bool:
 	return is_instance_valid(boss) and boss.is_falling()
@@ -131,12 +176,23 @@ func clear() -> void:
 	if is_instance_valid(ground):
 		ground.clear()
 
-## Troca de fase no meio: tira o boss e a terra na hora e devolve o mato.
+## Troca de fase no meio: tira o boss, a terra, as nuvens, as bolas e os extras na hora e devolve o mato.
 func free_now() -> void:
 	if is_instance_valid(boss):
 		boss.free()
 	if is_instance_valid(ground):
 		ground.free()
+	for group in [SporeFog.GROUP, SporeSpit.GROUP]:
+		for n in get_tree().get_nodes_in_group(group):
+			n.free()
+	for z in get_tree().get_nodes_in_group(EXTRA_GROUP):
+		z.remove_from_group("zombies")
+		z.queue_free()
+	_set_fog(false)
+	if _remain_shown or _fell_left > 0.0:
+		_main.hud.notify("", 0.0) # a faixa "CAIU" / "RESTAM" não sobra na fase seguinte
+	_remain_shown = false
+	_fell_left = -1.0
 	_main.arena.vegetation.restore_grass()
 	set_process(false)
 	queue_free() # o Godot não deixa um nó se apagar na hora de dentro dele mesmo
@@ -164,6 +220,32 @@ func _process(delta: float) -> void:
 		_since_burst += delta
 		_ratio = HudBossBar.fill(boss.hp, spec.max_hp)
 	lag_ratio = maxf(_ratio, lerpf(lag_ratio, _ratio, 1.0 - exp(-delta * BAR_LAG_RATE)))
+	_tick_message(delta)
+	_tick_fog()
+
+## Os 2 s do "CAIU" e a faixa "RESTAM": se uma caixa pega trocar o aviso, a faixa volta quando ele some.
+func _tick_message(delta: float) -> void:
+	if _over or _since_death < 0.0:
+		return
+	if _fell_left > 0.0:
+		_fell_left -= delta
+		if _fell_left <= 0.0:
+			_show_remaining()
+	elif _remain_shown and _main.hud.logic.message_t <= 0.0:
+		_show_remaining()
+
+## Com o boss morto, a névoa em volume desliga quando não sobra nuvem nem bola (a aura some em 3 s).
+func _tick_fog() -> void:
+	if _fog_on and _since_death >= 0.0 \
+			and get_tree().get_nodes_in_group(SporeFog.GROUP).is_empty() \
+			and get_tree().get_nodes_in_group(SporeSpit.GROUP).is_empty():
+		_set_fog(false)
+
+func _set_fog(on: bool) -> void:
+	if _fog_on == on:
+		return
+	_fog_on = on
+	_main.arena.lighting.set_spore_fog(on)
 
 func _open_ground() -> void:
 	var height := spec.height
@@ -182,6 +264,8 @@ func _on_burst(point: Vector3) -> void:
 	boss.killed.connect(_on_boss_killed)
 	add_child(boss)
 	_main.sfx.play_at(spec.arrival_sound, point, 4.0, 0.03)
+	if spec.volumetric_fog:
+		_set_fog(true)
 	_main.hud.notify(spec.arrival_text, ARRIVAL_MESSAGE_TIME)
 	var p: Player = _main.player
 	p.refill_ammo()
@@ -190,3 +274,8 @@ func _on_burst(point: Vector3) -> void:
 func _on_boss_killed(_boss: Boss) -> void:
 	_since_death = 0.0
 	boss_killed.emit()
+	if extras_alive() == 0:
+		_finish() # o Abominação é sempre assim: caiu e acabou
+	else:
+		_main.hud.notify(spec.fell_text, FELL_MESSAGE_TIME)
+		_fell_left = FELL_MESSAGE_TIME

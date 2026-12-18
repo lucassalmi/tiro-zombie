@@ -224,6 +224,7 @@ func _start_boss() -> void:
 	boss_fight = BossFight.new()
 	world.add_child(boss_fight)
 	boss_fight.boss_killed.connect(_on_boss_killed)
+	boss_fight.fight_over.connect(_on_fight_over)
 	boss_fight.start(self, Phases.boss_of(campaign.phase))
 
 func _end_boss_fight() -> void:
@@ -231,15 +232,19 @@ func _end_boss_fight() -> void:
 		boss_fight.free_now()
 	boss_fight = null
 
-## O boss caiu: a fase fecha como no último infectado (menos se o soldado já morreu).
+## O boss caiu: conta como uma morte. Quem fecha a fase é o `fight_over` (ele caiu e não sobrou extra).
 func _on_boss_killed() -> void:
 	kills += 1
+
+## A luta acabou: a fase fecha como no último infectado (menos se o soldado já morreu).
+func _on_fight_over() -> void:
 	if player.dead:
 		return
 	match campaign.on_boss_killed():
 		"phase_done":
 			_phase_done()
-			boss_fight.clear()
+			if boss_fight != null:
+				boss_fight.clear()
 		"won":
 			_win()
 
@@ -472,9 +477,10 @@ func spawn_extra(pos: Vector3) -> Zombie:
 ## O extra caiu: entra em kills e pode soltar munição, mas não anda a fase nem a fita.
 func _on_extra_killed(z: Zombie) -> void:
 	kills += 1
-	if player.dead:
-		return
-	_roll_drop(z.global_position, false)
+	if not player.dead:
+		_roll_drop(z.global_position, false)
+	if boss_fight != null and is_instance_valid(boss_fight):
+		boss_fight.on_extra_killed() # o último extra com o boss já caído fecha a luta (mesmo com o soldado morto)
 
 func _on_zombie_killed(z: Zombie) -> void:
 	kills += 1

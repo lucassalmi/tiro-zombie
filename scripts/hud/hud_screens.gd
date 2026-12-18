@@ -20,7 +20,9 @@ static func time_text(sec: float) -> String:
 	return "%d:%02d" % [total / 60, total % 60]
 
 ## O que faltava quando o soldado caiu (na luta com o boss, o boss).
-static func death_subtitle_of(camp: Campaign) -> String:
+static func death_subtitle_of(camp: Campaign, fight: BossFight = null) -> String:
+	if camp.state == "boss" and fight != null: # com o boss caído, faltam os extras que ele chamou
+		return death_subtitle(camp.phase, fight.extras_alive(), fight.missing_title())
 	var boss_title := BossFight.title(Phases.boss_of(camp.phase)) if camp.state == "boss" else ""
 	return death_subtitle(camp.phase, camp.remaining(), boss_title)
 
@@ -100,9 +102,12 @@ static func _draw_death(hud: Hud, vs: Vector2, s: float) -> void:
 	var main: Node = hud.main
 	var camp: Campaign = main.campaign
 	_draw_end_title(hud, vs, s, "VOCÊ MORREU", HudStyle.RED)
-	HudStyle.text(hud, HudStyle.stencil(), Vector2(0, vs.y * 0.4 + 40.0 * s), death_subtitle_of(camp), roundi(22.0 * s), HudStyle.YELLOW, HORIZONTAL_ALIGNMENT_CENTER, vs.x)
+	HudStyle.text(hud, HudStyle.stencil(), Vector2(0, vs.y * 0.4 + 40.0 * s), death_subtitle_of(camp, _live_fight(main)), roundi(22.0 * s), HudStyle.YELLOW, HORIZONTAL_ALIGNMENT_CENTER, vs.x)
 	var lines := phase_death_lines(main.kills, camp.time, main.record_now())
 	_draw_end_lines(hud, vs, s, vs.y * 0.4 + 96.0 * s, lines, death_footer(camp.phase))
+
+static func _live_fight(main: Node) -> BossFight:
+	return main.boss_fight if is_instance_valid(main.boss_fight) else null
 
 ## Vitória provisória, até existir o resgate de helicóptero.
 static func _draw_victory(hud: Hud, vs: Vector2, s: float) -> void:

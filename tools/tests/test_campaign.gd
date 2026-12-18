@@ -122,7 +122,13 @@ func _test_win_and_limits() -> void:
 ## Na fase com boss, o último infectado não fecha a fase: quem fecha é a morte do boss.
 func _test_boss() -> void:
 	check(Phases.boss_of(3) == "abominacao", "a fase 3 tem o Abominação")
+	check(Phases.boss_of(6) == "rei_dos_esporos", "a fase 6 tem o Rei dos Esporos")
 	check(Phases.boss_of(2) == "" and Phases.boss_of(7) == "" and Phases.boss_of(99) == "", "as outras não têm (por enquanto)")
+	var rei := Campaign.new()
+	rei.start(6)
+	for i in 199:
+		rei.on_kill()
+	check(rei.on_kill() == "boss" and rei.state == "boss" and rei.phase_kills == 200, "fase 6: o 200º kill chama o Rei")
 	var c := Campaign.new()
 	c.start(3)
 	for i in 99:
@@ -152,6 +158,7 @@ func _test_boss_args() -> void:
 	check(ms.parse_phase_arg(PackedStringArray(["--fase=3b"])) == 3, "3b é a fase 3")
 	check(ms.has_phase_arg(PackedStringArray(["--fase=3b"])), "3b é um teste de fase")
 	check(ms.wants_boss_arg(PackedStringArray(["--fase=3b"])), "3b pede o boss")
+	check(ms.wants_boss_arg(PackedStringArray(["--fase=6b"])) and ms.parse_phase_arg(PackedStringArray(["--fase=6b"])) == 6, "6b pede o Rei dos Esporos na fase 6")
 	check(ms.parse_phase_arg(PackedStringArray(["--fase=3B"])) == 3 and ms.wants_boss_arg(PackedStringArray(["--fase=3B"])), "3B maiúsculo vale igual")
 	for args in [["--fase=3"], ["--fase=2b"], ["--fase=xb"]]:
 		check(not ms.wants_boss_arg(PackedStringArray(args)), "%s não pede boss" % str(args))

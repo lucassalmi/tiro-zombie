@@ -12,7 +12,7 @@ const TABLE: Array[Dictionary] = [
 	{"goal": 100, "start": 4, "runner": 0.4, "run_bonus": 0.2, "walk_bonus": 0.15, "hp": 120.0, "alive": 60, "reward": 3000, "boss": "abominacao"},
 	{"goal": 120, "start": 6, "runner": 0.5, "run_bonus": 0.3, "walk_bonus": 0.25, "hp": 130.0, "alive": 70, "reward": 2000},
 	{"goal": 170, "start": 8, "runner": 0.6, "run_bonus": 0.4, "walk_bonus": 0.3, "hp": 140.0, "alive": 80, "reward": 2500},
-	{"goal": 200, "start": 10, "runner": 0.7, "run_bonus": 0.5, "walk_bonus": 0.4, "hp": 150.0, "alive": 90, "reward": 4000},
+	{"goal": 200, "start": 10, "runner": 0.7, "run_bonus": 0.5, "walk_bonus": 0.4, "hp": 150.0, "alive": 90, "reward": 4000, "boss": "rei_dos_esporos"},
 	{"goal": 250, "start": 12, "runner": 0.8, "run_bonus": 0.6, "walk_bonus": 0.5, "hp": 160.0, "alive": 90, "reward": 0},
 ]
 
