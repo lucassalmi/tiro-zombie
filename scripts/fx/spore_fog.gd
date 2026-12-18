@@ -10,10 +10,11 @@ const DISSOLVE_TIME := 3.0
 const FLOW_SPEED := 0.35
 const RAGE_DENSITY := 1.8 # a névoa da fúria fica mais grossa
 const RAGE_DARKEN := 0.6 # e mais escura
-const DENSITY := 1.4
+const DENSITY := 0.8
 const WISP_COLOR := Color(0.42, 0.72, 0.24, 0.5)
-const SMOKE_COLOR := Color(0.30, 0.55, 0.16)
-const GLOW_COLOR := Color(0.55, 1.0, 0.2)
+const SMOKE_COLOR := Color(0.28, 0.45, 0.20)
+const GLOW_COLOR := Color(0.50, 0.85, 0.35)
+const GLOW_STRENGTH := 0.16 # só um brilho: com mais, a névoa vira uma mancha de neon e esconde o Rei
 const WISP_AMOUNT_PER_AREA := 24.0 / 9.0 # a névoa de 3 m tem uns 24 fiapos
 const WISP_AMOUNT_MIN := 6
 const SPORE_AMOUNT_PER_AREA := 60.0 / 9.0 # e uns 60 esporos
@@ -22,15 +23,16 @@ const SPORE_AMOUNT_MIN := 12
 const SHADER := """
 shader_type fog;
 
-uniform float density = 1.4;
+uniform float density = 0.8;
 uniform float fade = 1.0;
 uniform float flow_time = 0.0;
 uniform float rage = 0.0;
 uniform float rage_darken = 0.6;
 uniform float radius = 3.0;
 uniform float height = 2.0;
-uniform vec3 smoke_color : source_color = vec3(0.30, 0.55, 0.16);
-uniform vec3 glow_color : source_color = vec3(0.55, 1.0, 0.2);
+uniform float glow_strength = 0.16;
+uniform vec3 smoke_color : source_color = vec3(0.28, 0.45, 0.20);
+uniform vec3 glow_color : source_color = vec3(0.50, 0.85, 0.35);
 
 float hash31(vec3 p) {
 	p = fract(p * 0.3183099 + vec3(0.1, 0.2, 0.3));
@@ -62,7 +64,7 @@ void fog() {
 	float n = vnoise(q) * 0.65 + vnoise(q * 2.1 + vec3(7.3)) * 0.35;
 	DENSITY = density * fade * edge * vert * (0.1 + 1.6 * n * n);
 	ALBEDO = smoke_color * mix(1.0, rage_darken, rage);
-	EMISSION = glow_color * 0.4 * (1.0 - 0.5 * rage);
+	EMISSION = glow_color * glow_strength * (1.0 - 0.5 * rage);
 }
 """
 
@@ -110,6 +112,7 @@ func setup(radius: float, height: float, life := -1.0) -> void:
 	mat.set_shader_parameter("height", height)
 	mat.set_shader_parameter("smoke_color", SMOKE_COLOR) # Color, não Vector3: assim o Godot converte do sRGB
 	mat.set_shader_parameter("glow_color", GLOW_COLOR)
+	mat.set_shader_parameter("glow_strength", GLOW_STRENGTH)
 	fog = FogVolume.new()
 	fog.name = "Volume"
 	fog.shape = RenderingServer.FOG_VOLUME_SHAPE_CYLINDER

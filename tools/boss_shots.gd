@@ -7,6 +7,11 @@ extends SceneTree
 #        terra (6 momentos da terra se abrindo), luta (rugido, investida, tonto, caído, cratera),
 #        anim <nome> (quadros de lado a cada 0,2 s de uma animação dele),
 #        rei_anim <nome> (o mesmo para o Rei dos Esporos, a cada 0,1 s).
+# Cenas do Rei dos Esporos (noite fechada, HUD ligado, 1600x900): rei_terra (6 momentos da terra), rei_nevoa (o soldado
+#        mirando o Rei a 4 m), rei_perto (câmera a 2,5 m, normal e furioso), rei_bola_perto (a bola no meio do voo),
+#        rei_luta (chamado, cuspe em 4 tempos, fúria, caído e RESTAM), rei_peso (fúria + 24 extras + 3 bolas, 5 s;
+#        imprime a média de quadros/s: rodar SEM --fixed-fps), chao_nevoa (o piso com a névoa em volume ligada e
+#        nenhuma nuvem: compare com `chao`, a diferença tem de ser no máximo 2).
 # Rodar as cenas do jogo com --fixed-fps 60, para os momentos saírem sempre iguais.
 
 const SIZE := Vector2i(1600, 900)
@@ -15,6 +20,12 @@ const FLOOR_HEIGHT := 14.0
 const FLOOR_HOUR := 3
 const GROUND_TIMES: Array[float] = [0.3, 0.7, 0.95, 1.4, 2.6, 4.5] # segundos depois de a terra começar
 const ARRIVAL_SEED := 11 # o boss nasce sempre no mesmo lugar nas fotos
+const GAME_SCENES: Array[String] = ["terra", "luta", "rei_terra", "rei_nevoa", "rei_luta", "rei_peso"] # com a câmera do jogo
+const REI_HOUR := 6 # a noite fechada
+const FIGHT_NEAR := 4.0 # o Rei a 4 m do soldado nas fotos do chamado, da fúria e da queda (aparece maior na tela)
+const SPIT_DIST := 5.6 # ele só cospe de 5 m para longe
+const WEIGHT_FRAMES := 300 # 5 s
+const WEIGHT_EXTRAS := 24
 
 var out_dir := "user://"
 var main: Node
@@ -42,11 +53,8 @@ func _initialize() -> void:
 	current_scene = main
 	await process_frame
 	main.pending = 0
-	if scene == "terra" or scene == "luta": # com a câmera do jogo
-		if scene == "terra":
-			await _ground_scene()
-		else:
-			await _fight_scene()
+	if GAME_SCENES.has(scene):
+		await _game_scene(scene)
 		print("fotos salvas em ", out_dir)
 		quit()
 		return
@@ -57,6 +65,13 @@ func _initialize() -> void:
 	match scene:
 		"chao":
 			await _floor()
+		"chao_nevoa":
+			main.arena.lighting.set_spore_fog(true) # ligada, sem nenhuma nuvem: o piso não pode mudar
+			await _floor("chao_nevoa")
+		"rei_perto":
+			await _close_scene()
+		"rei_bola_perto":
+			await _ball_scene()
 		"limpo":
 			var ground := GroundBreak.new()
 			main.world.add_child(ground)
@@ -73,7 +88,7 @@ func _initialize() -> void:
 	quit()
 
 ## O piso visto de cima, com tudo o que se mexe desligado, para comparar antes e depois.
-func _floor() -> void:
+func _floor(shot := "chao") -> void:
 	main.arena.lighting.set_hour(FLOOR_HOUR)
 	main.arena.lighting.set_process(false) # o poste que pisca
 	main.arena.lighting.fireflies.visible = false
@@ -84,12 +99,12 @@ func _floor() -> void:
 	cam.make_current()
 	cam.global_position = FLOOR_AT + Vector3(0, FLOOR_HEIGHT, 0)
 	cam.rotation_degrees = Vector3(-90, 0, 0)
-	await _save("chao", 30)
+	await _save(shot, 30)
 
 # ---------------- o jogo de verdade ----------------
 
-func _start_fight() -> void:
-	main.start_boss_test(3)
+func _start_fight(n := 3) -> void:
+	main.start_boss_test(n)
 	main.boss_fight._rng.seed = ARRIVAL_SEED
 	_place(Vector3.ZERO)
 
@@ -109,8 +124,23 @@ func _shot(shot: String) -> void:
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png(out_dir.path_join(shot + ".png"))
 
-func _ground_scene() -> void:
-	_start_fight()
+func _game_scene(scene: String) -> void:
+	match scene:
+		"terra":
+			await _ground_scene()
+		"luta":
+			await _fight_scene()
+		"rei_terra":
+			await _ground_scene(6, "rei_terra")
+		"rei_nevoa":
+			await _fog_scene()
+		"rei_luta":
+			await _rei_fight_scene()
+		"rei_peso":
+			await _weight_scene()
+
+func _ground_scene(n := 3, prefix := "terra") -> void:
+	_start_fight(n)
 	while main.boss_fight.ground == null:
 		await _run(1)
 	var done := 0
@@ -118,7 +148,7 @@ func _ground_scene() -> void:
 		var frame := roundi(GROUND_TIMES[i] * 60.0)
 		await _run(frame - done)
 		done = frame
-		await _shot("terra_%d" % (i + 1))
+		await _shot("%s_%d" % [prefix, i + 1])
 
 func _fight_scene() -> void:
 	_start_fight()
@@ -164,6 +194,177 @@ func _fight_scene() -> void:
 	boss.take_damage(99999.0, Vector3.FORWARD, boss.global_position + Vector3(0, 1.5, 0))
 	await _run(int(boss._length("Death") * 60.0) + 30)
 	await _shot("caido")
+
+# ---------------- o Rei dos Esporos ----------------
+
+## Espera o Rei sair do buraco e o põe andando, calmo (sem chamar nem cuspir sozinho).
+func _rei_ready() -> ReiDosEsporos:
+	_start_fight(6)
+	while main.boss_fight.boss == null:
+		await _run(1)
+	var boss: ReiDosEsporos = main.boss_fight.boss
+	while boss.state == "rise":
+		await _run(1)
+	boss.start_walking()
+	_calm(boss)
+	return boss
+
+func _calm(boss: ReiDosEsporos) -> void:
+	boss.summon_cd = 999.0
+	boss.spit_cd = 999.0
+	boss._offscreen_summon_left = 999.0
+
+## Tira os infectados e as bolas que sobraram da foto anterior.
+func _clear_scene() -> void:
+	for z in get_nodes_in_group("zombies"):
+		z.remove_from_group("zombies")
+		z.queue_free()
+	for s in get_nodes_in_group(SporeSpit.GROUP):
+		s.free()
+
+func _enrage(boss: ReiDosEsporos) -> void:
+	boss.raged = true
+	boss.aura.set_rage(true)
+	SporeJets.set_rage(boss.model, true)
+
+## O soldado mirando o Rei a 4 m: a lanterna passa pela névoa.
+func _fog_scene() -> void:
+	var boss := await _rei_ready()
+	boss.set_physics_process(false)
+	boss.global_position = Vector3(0, 0, -4.0)
+	boss._play("Idle", 0.0)
+	_place(Vector3.ZERO)
+	await _run(90)
+	await _shot("rei_nevoa")
+
+## A câmera a 2,5 m do Rei, na altura do peito, ele parado: olhos, jatos e névoa. Depois o mesmo, furioso.
+func _close_scene() -> void:
+	var boss := await _rei_ready()
+	boss.set_physics_process(false)
+	main.player.visible = false
+	main.hud.visible = false
+	boss.global_position = Vector3(0, 0, -6.0)
+	boss.rotation.y = PI # de frente para a câmera, que fica entre ele e o soldado
+	boss._play("Idle", 0.0)
+	await _run(60)
+	_aim_close_camera(boss)
+	await _save("rei_perto", 20)
+	_enrage(boss)
+	await _save("rei_perto_furioso", 60)
+
+func _aim_close_camera(boss: ReiDosEsporos) -> void:
+	cam.make_current()
+	cam.global_position = boss.global_position + Vector3(0, 1.9, 2.5)
+	cam.look_at(boss.global_position + Vector3(0, 2.15, 0))
+
+## Uma bola no meio do voo, com o jogo pausado, vista de lado a 1,5 m.
+func _ball_scene() -> void:
+	main.arena.lighting.set_hour(REI_HOUR)
+	main.player.visible = false
+	main.hud.visible = false
+	var spit := SporeSpit.new()
+	spit.launch(main, Vector3(0, 3.0, -7.0), Vector3(0, 0, -1.5))
+	await _run(30)
+	paused = true
+	cam.make_current()
+	var at := spit.ball.global_position
+	cam.global_position = at + Vector3(1.5, 0.25, 0)
+	cam.look_at(at)
+	await _save("rei_bola_perto", 6)
+	paused = false
+
+func _rei_fight_scene() -> void:
+	var boss := await _rei_ready()
+	_place(Vector3.ZERO)
+	boss.global_position = Vector3(0, 0, -FIGHT_NEAR)
+	await _call_shot(boss)
+	await _spit_shots(boss)
+	await _rage_shot(boss)
+	await _fallen_shots(boss)
+
+## O estouro das nuvens, com os extras começando a subir.
+func _call_shot(boss: ReiDosEsporos) -> void:
+	boss.summon_cd = 0.0
+	while boss.state != "summon":
+		await _run(1)
+	while boss._t < ReiDosEsporos.SCREAM_BURST_TIME + 0.12:
+		await _run(1)
+	await _shot("rei_chamado")
+	while boss.state == "summon":
+		await _run(1)
+	await _run(120)
+	_clear_scene()
+	_calm(boss)
+
+## O círculo logo depois do tranco, a bola no meio do arco, o respingo e a nuvem em cima da poça.
+func _spit_shots(boss: ReiDosEsporos) -> void:
+	_place(Vector3.ZERO)
+	boss.global_position = Vector3(0, 0, -SPIT_DIST)
+	boss.spit_cd = 0.0
+	while not boss._spit_released:
+		await _run(1)
+	await _run(8)
+	await _shot("rei_cuspe_aviso")
+	await _run(24)
+	await _shot("rei_cuspe_voo")
+	var spits := get_nodes_in_group(SporeSpit.GROUP)
+	var spit: SporeSpit = spits[0] if not spits.is_empty() else null
+	while spit != null and is_instance_valid(spit) and spit.stage == "flying":
+		await _run(1)
+	await _run(9)
+	await _shot("rei_cuspe_respingo")
+	await _run(90)
+	await _shot("rei_cuspe_nuvem")
+	_clear_scene()
+	_calm(boss)
+
+func _rage_shot(boss: ReiDosEsporos) -> void:
+	_place(Vector3.ZERO)
+	boss.global_position = Vector3(0, 0, -FIGHT_NEAR)
+	boss.hp = ReiDosEsporos.MAX_HP * ReiDosEsporos.RAGE_AT - 1.0
+	while boss.state != "rage":
+		await _run(1)
+	await _run(75)
+	await _shot("rei_furioso")
+	while boss.state == "rage":
+		await _run(1)
+	_calm(boss)
+
+## Ele cai com extras vivos: "CAIU" e, 2 s depois, "RESTAM N INFECTADOS".
+func _fallen_shots(boss: ReiDosEsporos) -> void:
+	for i in 5:
+		var a := TAU * i / 5.0
+		main.spawn_extra(Vector3(cos(a) * 5.0, 0.0, sin(a) * 5.0))
+	_place(Vector3.ZERO)
+	boss.global_position = Vector3(0, 0, -FIGHT_NEAR)
+	boss.take_damage(99999.0, Vector3.FORWARD, boss.global_position + Vector3(0, 1.5, 0))
+	await _run(114)
+	await _shot("rei_caido")
+	await _run(36)
+	await _shot("rei_restam")
+
+## O pior momento: fúria, 24 extras, 3 bolas e as nuvens, por 5 s. Imprime a média de quadros por segundo.
+func _weight_scene() -> void:
+	var boss := await _rei_ready()
+	_place(Vector3.ZERO)
+	boss.global_position = Vector3(0, 0, -6.0)
+	_enrage(boss)
+	boss.summon_cd = 0.0
+	for i in WEIGHT_EXTRAS:
+		var a := TAU * i / float(WEIGHT_EXTRAS)
+		main.spawn_extra(Vector3(cos(a) * 9.0, 0.0, sin(a) * 9.0))
+	var t0 := Time.get_ticks_usec()
+	for i in WEIGHT_FRAMES:
+		if i % 60 == 0:
+			_three_balls(boss)
+		await _run(1)
+	var seconds := (Time.get_ticks_usec() - t0) / 1000000.0
+	await _shot("rei_peso")
+	print("rei_peso: %d extras, média de %.1f quadros por segundo (%d quadros em %.2f s)" % [BossFight.count_extras(self), WEIGHT_FRAMES / seconds, WEIGHT_FRAMES, seconds])
+
+func _three_balls(boss: ReiDosEsporos) -> void:
+	for at in ReiDosEsporos.fan_targets(boss.global_position, main.player.global_position, 3):
+		SporeSpit.new().launch(main, boss.global_position + Vector3(0, 2.8, 0), at)
 
 # ---------------- animação de lado ----------------
 
