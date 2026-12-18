@@ -7,6 +7,7 @@ signal killed(z: Zombie)
 const MAX_CRAWLERS := 6 # no máximo tantas metades rastejando ao mesmo tempo
 const CRAWL_TIME := 3.0 # quanto tempo a metade rasteja
 const CRAWL_SPEED := 0.6 # m/s
+const CRAWL_TUNNEL_MARGIN := 0.2 # a metade rastejando não passa para cima da boca de um túnel: para a esta folga da beira
 const CRAWL_SINK_TIME := 1.5 # depois de parar, afunda no chão e some
 const CRAWL_BLOOD_HEIGHT := 0.9 # altura do jato de sangue na cintura
 const RISE_DEPTH := 1.9 # começa tanto abaixo do chão e sobe
@@ -263,7 +264,9 @@ func _crawl(delta: float) -> void:
 			var to := target.global_position - global_position
 			to.y = 0.0
 			if to.length() > 0.05:
-				global_position += to.normalized() * CRAWL_SPEED * delta
+				var step := to.normalized() * CRAWL_SPEED * delta
+				if not ArenaLayout.in_any_tunnel(global_position + step, CRAWL_TUNNEL_MARGIN): # na beira de uma boca ela para
+					global_position += step
 				_face_target(delta, 6.0)
 		global_position.y = 0.0
 	elif _t < CRAWL_TIME + CRAWL_SINK_TIME:

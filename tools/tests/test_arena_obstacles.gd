@@ -208,8 +208,10 @@ func _initialize() -> void:
 	# nascimento
 	var bad := 0
 	var near := 0
+	var spawn_rng := RandomNumberGenerator.new()
+	spawn_rng.seed = 5
 	for i in 500:
-		var p: Vector3 = main._pick_spawn_point()
+		var p: Vector3 = SpawnPicker.pick(spawn_rng, main.player.global_position, main._is_hidden)["pos"]
 		if ArenaLayout.is_blocked(p, ArenaLayout.SPAWN_OBSTACLE_MARGIN):
 			bad += 1
 		if p.distance_to(main.player.global_position) <= 13.0:

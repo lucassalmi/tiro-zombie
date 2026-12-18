@@ -39,6 +39,7 @@ var shop_reward := 0 # quanto a última fase pagou (0 = loja aberta pelo teste)
 var _shop_wait := -1.0 # tempo desde o fim da fase; negativo = não está esperando a loja
 var best_phase := 0 # recorde lido ao abrir a cena; não muda durante a partida
 var best_path := BEST_PATH # os testes trocam o caminho
+var _spawn_rng := RandomNumberGenerator.new() # os sorteios de onde o infectado nasce
 var record_enabled := false
 var dev_run := false # aberto pelo Jogar fase.bat
 var _spawn_cd := 1.5
@@ -55,6 +56,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	GameInput.setup()
 	randomize()
+	_spawn_rng.randomize()
 	_load_best()
 
 	world = Node3D.new()
@@ -442,19 +444,17 @@ func alive_count() -> int:
 
 # ---------------- zumbis ----------------
 
-## Ponto de nascimento: dentro do mapa, longe do soldado e fora dos obstáculos.
-func _pick_spawn_point() -> Vector3:
-	var lim := ArenaLayout.HALF_SIZE - ArenaLayout.SPAWN_WALL_MARGIN
-	var pos := Vector3.ZERO
-	for i in 30:
-		pos = Vector3(randf_range(-lim, lim), 0, randf_range(-lim, lim))
-		if pos.distance_to(player.global_position) > 13.0 and not ArenaLayout.is_blocked(pos, ArenaLayout.SPAWN_OBSTACLE_MARGIN):
-			break
-	return pos
+## O ponto está fora da tela (os pés e a cabeça)? É assim que o SpawnPicker sabe onde ninguém vê o infectado nascer.
+func _is_hidden(p: Vector3) -> bool:
+	return SpawnPicker.hidden(cam, p)
 
+## Nasce perto da boca de um túnel, fora da tela, e a boca geme (a regra toda é do SpawnPicker).
 func _spawn_zombie() -> void:
-	var z := _make_zombie(_pick_spawn_point())
+	var spot := SpawnPicker.pick(_spawn_rng, player.global_position, _is_hidden)
+	var z := _make_zombie(spot["pos"])
 	z.killed.connect(_on_zombie_killed)
+	if spot["tunnel"] >= 0:
+		arena.tunnels[spot["tunnel"]].try_groan(sfx)
 
 ## Um infectado da força da fase, saindo do chão em `pos` (a ordem dos sorteios é a de sempre).
 func _make_zombie(pos: Vector3) -> Zombie:
