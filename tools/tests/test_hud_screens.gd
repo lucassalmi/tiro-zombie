@@ -9,8 +9,13 @@ func _initialize() -> void:
 	for row in HudScreens.CONTROLS:
 		all.append(row[0])
 		all.append(row[1])
-	for line in HudScreens.phase_death_lines(1, 2.0, 3) + HudScreens.victory_lines(1, 2.0):
+	for line in HudScreens.phase_death_lines(1, 2.0, 3):
 		all.append(line)
+	all.append(RescueRules.RUN_TEXT)
+	all.append(RescueRules.START_MESSAGE)
+	all.append(RescueRules.death_text(23.0, false))
+	all.append(RescueRules.death_text(1.0, false))
+	all.append(RescueRules.death_text(0.0, true))
 	all.append(HudScreens.death_subtitle(2, 1))
 	all.append(HudScreens.death_subtitle(2, 5))
 	for t in all:
@@ -23,7 +28,6 @@ func _initialize() -> void:
 	check(HudScreens.death_subtitle(3, 1) == "FASE 3 · FALTAVA 1 INFECTADO", "faltava 1")
 	check(HudScreens.death_subtitle(2, 70) == "FASE 2 · FALTAVAM 70 INFECTADOS", "faltavam 70")
 	check(HudScreens.phase_death_lines(157, 754.0, 4) == ["MORTES  157", "TEMPO  12:34", "RECORDE  FASE 4"], "linhas da morte nas fases")
-	check(HudScreens.victory_lines(960, 1500.0) == ["MORTES  960", "TEMPO  25:00"], "linhas da vitória")
 	check(HudScreens.death_subtitle(3, 0, "O ABOMINAÇÃO") == "FASE 3 · FALTAVA O ABOMINAÇÃO", "morreu na luta com o boss")
 	check(HudScreens.death_footer(6) == "ENTER PARA VOLTAR À FASE 5", "morreu na 6, o rodapé manda para a 5")
 	check(HudScreens.death_footer(2) == "ENTER PARA VOLTAR À FASE 1", "morreu na 2, o rodapé manda para a 1")

@@ -7,7 +7,7 @@ func _initialize() -> void:
 	var st: Font = HudStyle.stencil()
 	check(st is FontFile, "stencil() é a letra Black Ops One (FontFile)")
 	check(st.fallbacks.size() >= 1, "stencil() tem letra reserva para símbolos que faltam")
-	for ch in "VOCÊMUNIÇÃOINFECTADOSMÁXIMORECOMEÇAR·∞×":
+	for ch in "VOCÊMUNIÇÃOINFECTADOSMÁXIMORECOMEÇAR·∞×ÓÉ":
 		check(st.has_char(ch.unicode_at(0)), "a letra tem o caractere '%s'" % ch)
 	var lb: Font = HudStyle.label()
 	check(lb is FontVariation, "label() é uma FontVariation")

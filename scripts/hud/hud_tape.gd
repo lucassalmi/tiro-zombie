@@ -24,6 +24,11 @@ static func row_width(vs: Vector2, phase: int, phase_kills: int, goal: int) -> f
 	return _w(lb, "FASE %d" % phase, lab) + _w(st, "//", roundi(14.0 * s)) + _w(lb, "INFECTADOS", lab) \
 		+ _w(st, "%03d" % phase_kills, roundi(30.0 * s)) + _w(st, "/%03d" % goal, roundi(18.0 * s)) + 32.0 * s
 
+## O tamanho da letra do texto do resgate na fita: o do número grande de sempre, diminuindo até caber em 90% da fita.
+static func rescue_size(vs: Vector2, text: String) -> int:
+	var s := HudStyle.scale_for(vs)
+	return HudScreens.fit_size(HudStyle.stencil(), text, roundi(30.0 * s), tape_rect(vs).size.x * 0.9)
+
 ## Números da linha da fita: [fase, kills, total]. Depois de fechar uma fase, ela fica completa.
 static func row_numbers(camp: Campaign) -> Array[int]:
 	if camp.done_phase > 0 and camp.state != "fight":
@@ -64,7 +69,11 @@ static func draw(hud: Hud) -> void:
 	var st := HudStyle.stencil()
 	var lb := HudStyle.label()
 	var base_y := 10.0 * s # linha de base dos números, em relação ao centro
-	if logic.banner_on():
+	var rescue_line := RescueRules.tape_text(camp)
+	if rescue_line != "":
+		var rsize := rescue_size(vs, rescue_line)
+		HudStyle.text(hud, st, Vector2(-_w(st, rescue_line, rsize) * 0.5, base_y), rescue_line, rsize, HudStyle.INK)
+	elif logic.banner_on():
 		var size := roundi(30.0 * s)
 		var banner := "FASE %d" % camp.phase
 		HudStyle.text(hud, st, Vector2(-_w(st, banner, size) * 0.5, base_y), banner, size, HudStyle.INK)

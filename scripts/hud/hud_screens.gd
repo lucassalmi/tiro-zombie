@@ -1,6 +1,6 @@
 class_name HudScreens
 extends RefCounted
-## Telas do HUD: lista de teclas (começo da partida), pausa, morte e vitória.
+## Telas do HUD: lista de teclas (começo da partida), pausa e morte. O fim do jogo é da cena final (CinemaOverlay).
 
 const SPORE_LINE := "CADA INFECTADO MORTO SOLTA ESPOROS: +2"
 const CONTROLS := [
@@ -21,6 +21,8 @@ static func time_text(sec: float) -> String:
 
 ## O que faltava quando o soldado caiu (na luta com o boss, o boss).
 static func death_subtitle_of(camp: Campaign, fight: BossFight = null) -> String:
+	if camp.state == "rescue":
+		return RescueRules.death_text(camp.rescue_left, camp.landed)
 	if camp.state == "boss" and fight != null: # com o boss caído, faltam os extras que ele chamou
 		return death_subtitle(camp.phase, fight.extras_alive(), fight.missing_title())
 	var boss_title := BossFight.title(Phases.boss_of(camp.phase)) if camp.state == "boss" else ""
@@ -43,8 +45,11 @@ static func death_footer(phase: int) -> String:
 static func phase_death_lines(kills: int, time: float, best: int) -> Array[String]:
 	return ["MORTES  %d" % kills, "TEMPO  %s" % time_text(time), "RECORDE  %s" % HudLogic.record_label(best)]
 
-static func victory_lines(kills: int, time: float) -> Array[String]:
-	return ["MORTES  %d" % kills, "TEMPO  %s" % time_text(time)]
+## Diminui a letra até o texto caber em `width` (a frase longa do resgate e a fita).
+static func fit_size(font: Font, text: String, size: int, width: float) -> int:
+	while size > 8 and _w(font, text, size) > width:
+		size -= 1
+	return size
 
 static func _w(font: Font, t: String, size: int) -> float:
 	return font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
@@ -55,8 +60,8 @@ static func draw(hud: Hud) -> void:
 	var player: Player = hud.player
 	if player.dead:
 		_draw_death(hud, vs, s)
-	elif hud.main.campaign.state == "won":
-		_draw_victory(hud, vs, s)
+	elif hud.main.campaign.state == "won" or hud.main.campaign.state == "ending": # o fim é da cena final
+		return
 	elif hud.get_tree().paused:
 		_draw_pause(hud, vs, s)
 	elif hud.logic.controls_t > 0.0:
@@ -102,19 +107,14 @@ static func _draw_death(hud: Hud, vs: Vector2, s: float) -> void:
 	var main: Node = hud.main
 	var camp: Campaign = main.campaign
 	_draw_end_title(hud, vs, s, "VOCÊ MORREU", HudStyle.RED)
-	HudStyle.text(hud, HudStyle.stencil(), Vector2(0, vs.y * 0.4 + 40.0 * s), death_subtitle_of(camp, _live_fight(main)), roundi(22.0 * s), HudStyle.YELLOW, HORIZONTAL_ALIGNMENT_CENTER, vs.x)
+	var subtitle := death_subtitle_of(camp, _live_fight(main))
+	var sub_size := fit_size(HudStyle.stencil(), subtitle, roundi(22.0 * s), vs.x * 0.92)
+	HudStyle.text(hud, HudStyle.stencil(), Vector2(0, vs.y * 0.4 + 40.0 * s), subtitle, sub_size, HudStyle.YELLOW, HORIZONTAL_ALIGNMENT_CENTER, vs.x)
 	var lines := phase_death_lines(main.kills, camp.time, main.record_now())
 	_draw_end_lines(hud, vs, s, vs.y * 0.4 + 96.0 * s, lines, death_footer(camp.phase))
 
 static func _live_fight(main: Node) -> BossFight:
 	return main.boss_fight if is_instance_valid(main.boss_fight) else null
-
-## Vitória provisória, até existir o resgate de helicóptero.
-static func _draw_victory(hud: Hud, vs: Vector2, s: float) -> void:
-	var main: Node = hud.main
-	_draw_end_title(hud, vs, s, "VOCÊ SOBREVIVEU", HudStyle.YELLOW)
-	var lines := victory_lines(main.kills, main.campaign.time)
-	_draw_end_lines(hud, vs, s, vs.y * 0.4 + 56.0 * s, lines, "ENTER PARA JOGAR DE NOVO")
 
 static func _draw_end_title(hud: Hud, vs: Vector2, s: float, title: String, col: Color) -> void:
 	hud.draw_rect(Rect2(Vector2.ZERO, vs), Color(0, 0, 0, 0.55))

@@ -125,13 +125,6 @@ func _initialize() -> void:
 	await _shot("pausa", 6)
 	paused = false
 	await process_frame
-	main.start_phase(7)
-	hud.logic.banner_t = 0.0
-	camp.state = "won"
-	camp.phase_kills = 250
-	main.kills = 960
-	camp.time = 1500.0
-	await _shot("vitoria")
 	main.start_phase(3)
 	hud.logic.banner_t = 0.0
 	camp.phase_kills = 88

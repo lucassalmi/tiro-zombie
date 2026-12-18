@@ -78,6 +78,7 @@ func _draw() -> void:
 	# mira com anel de munição e arco de fôlego; vida e arma nos cantos
 	HudAim.draw(self)
 	HudCorners.draw(self)
+	HudArrow.draw(self) # a seta do resgate, depois do pouso
 
 	# telas: lista de teclas, pausa e morte
 	HudScreens.draw(self)
