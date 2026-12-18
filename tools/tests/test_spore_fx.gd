@@ -49,7 +49,7 @@ func _reset_player(pos := Vector3.ZERO) -> void:
 		z.remove_from_group("zombies")
 		z.queue_free()
 	p.dead = false
-	p.god = false
+	TestImmortal.set_on(p, false)
 	p.health = p.max_health
 	p.state = "aim"
 	p.controls_locked = false

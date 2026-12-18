@@ -77,7 +77,7 @@ func _clean() -> void:
 func _spawn(at: Vector3, player_at := Vector3.ZERO, walking := true) -> CharacterBody3D:
 	_clean()
 	p.dead = false
-	p.god = false
+	TestImmortal.set_on(p, false)
 	p.health = 100.0
 	p.state = "aim"
 	p.global_position = player_at
@@ -297,7 +297,7 @@ func _test_summon() -> void:
 	check(_extras() == 6 and b.pending_spawns.is_empty(), "em 1 s existem 6 extras (%d)" % _extras())
 	check(main.campaign.phase_kills == kills, "extras não contam na fase")
 	# em cima de uma nuvem do chamado, longe da névoa dele, a vida não muda
-	p.god = false
+	TestImmortal.set_on(p, false)
 	p.health = 100.0
 	var cloud_at := spots[0]
 	b.global_position = Vector3(-20, 0, 0)
@@ -312,7 +312,7 @@ func _test_summon() -> void:
 
 func _test_summon_limit() -> void:
 	var b := await _spawn(Vector3(8, 0, 0))
-	p.god = true
+	TestImmortal.set_on(p, true)
 	_far_extras(17)
 	check(_extras() == 17, "17 extras vivos (%d)" % _extras())
 	b.summon_cd = 0.0
@@ -320,7 +320,7 @@ func _test_summon_limit() -> void:
 	await _frames(int((boss_script.SCREAM_BURST_TIME + 1.2) / DT))
 	check(_extras() == 18, "com 17 vivos, o chamado cria só 1 (%d)" % _extras())
 	b = await _spawn(Vector3(8, 0, 0))
-	p.god = true
+	TestImmortal.set_on(p, true)
 	_far_extras(18)
 	b.summon_cd = 0.0
 	var summoned := false
@@ -333,7 +333,7 @@ func _test_summon_limit() -> void:
 ## Entre o primeiro e o segundo extra de cada nuvem, o limite já conta os 6.
 func _test_summon_while_summoning() -> void:
 	var b := await _spawn(Vector3(8, 0, 0))
-	p.god = true
+	TestImmortal.set_on(p, true)
 	b.summon_cd = 0.0
 	var seen := false
 	var planned_at_gap := 0
@@ -349,7 +349,7 @@ func _test_summon_while_summoning() -> void:
 func _test_offscreen_summon() -> void:
 	var rei_at := Vector3(14, 0, 0)
 	var b := await _spawn(rei_at, Vector3(-14, 0, 0))
-	p.god = true
+	TestImmortal.set_on(p, true)
 	await _frames(2)
 	check(not b.on_screen(), "o Rei está fora da tela (condição do teste)")
 	b._offscreen_summon_left = 0.0
@@ -364,7 +364,7 @@ func _test_offscreen_summon() -> void:
 	check(b.extras_planned() == 6 and ids.size() == 3, "sem ver o Rei, em 5 s há 3 chamados de 2 (%d extras, %d nuvens)" % [b.extras_planned(), ids.size()])
 	check(not summoned and not played.has("rei_scream"), "sem entrar em 'summon' nem gritar")
 	b = await _spawn(rei_at, Vector3(-14, 0, 0))
-	p.god = true
+	TestImmortal.set_on(p, true)
 	b.raged = true
 	b._offscreen_summon_left = 0.0
 	ids.clear()
@@ -378,7 +378,7 @@ func _test_offscreen_summon() -> void:
 func _test_offscreen_summon_limit_and_screen() -> void:
 	var rei_at := Vector3(14, 0, 0)
 	var b := await _spawn(rei_at, Vector3(-14, 0, 0))
-	p.god = true
+	TestImmortal.set_on(p, true)
 	_far_extras(17)
 	b._offscreen_summon_left = 0.0
 	for i in 20:
@@ -667,7 +667,7 @@ func _test_reaches_behind_obstacles() -> void:
 		while ArenaLayout.is_blocked(at, 0.8):
 			at += dir * 0.2
 		var b := await _spawn(at, soldier)
-		p.god = true
+		TestImmortal.set_on(p, true)
 		var best := 1e9
 		for i in 1500:
 			p.global_position = soldier
@@ -678,7 +678,7 @@ func _test_reaches_behind_obstacles() -> void:
 			if best < 3.0:
 				break
 		check(best < 3.0, "chega a menos de 3 m do soldado atrás de '%s' (ficou a %.1f m, %s)" % [o["id"], best, b.state])
-	p.god = false
+	TestImmortal.set_on(p, false)
 
 func _test_dead_soldier() -> void:
 	var b := await _spawn(Vector3(7, 0, 0))

@@ -25,7 +25,7 @@ func _initialize() -> void:
 	current_scene = main
 	await process_frame
 	main.pending = 0
-	main.player.god = true
+	TestImmortal.set_on(main.player, true)
 	for i in 60:
 		await process_frame
 	await _shot_game("jogo", Vector3.ZERO)

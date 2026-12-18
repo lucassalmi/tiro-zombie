@@ -26,7 +26,6 @@ func _initialize() -> void:
 	await _test_with_a_shot()
 	await _test_no_heal_while_burning()
 	_test_dies()
-	_test_god_mode()
 	finish()
 
 func _frames(n: int) -> void:
@@ -39,7 +38,7 @@ func _reset() -> void:
 		z.remove_from_group("zombies")
 		z.queue_free()
 	p.dead = false
-	p.god = false
+	TestImmortal.set_on(p, false)
 	p.health = p.max_health
 	p.state = "aim"
 	p.controls_locked = false
@@ -118,16 +117,3 @@ func _test_dies() -> void:
 	p.burn(10.0)
 	check(died[0] == 1 and is_zero_approx(p.health), "queimar depois de morto não faz nada")
 	p.died.disconnect(on_died)
-
-## O modo imortal (tecla I) também vale na névoa: sem isso o Lucas morre queimado testando as fases.
-func _test_god_mode() -> void:
-	_reset()
-	p.god = true
-	var hurts := [0]
-	var on_hurt := func(_a: float) -> void: hurts[0] += 1
-	p.hurt.connect(on_hurt)
-	p.burn(999.0)
-	p.hurt.disconnect(on_hurt)
-	check(is_equal_approx(p.health, p.max_health) and not p.dead, "imortal: burn(999) não tira vida")
-	check(hurts[0] == 0, "imortal: nem avisa dor")
-	p.god = false

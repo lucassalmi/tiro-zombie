@@ -334,7 +334,7 @@ func _test_grenade_in_pit() -> void:
 	var pos: Vector3 = t["pos"]
 	var d := ArenaLayout.tunnel_dir(t)
 	main.player.global_position = pos + d * 12.0
-	main.player.god = true
+	TestImmortal.set_on(main.player, true)
 	main.spawn_grenade(pos + d * 1.9 + Vector3(0, 3, 0), Vector3.ZERO)
 	var grenade: Node3D = null
 	for c in main.world.get_children():

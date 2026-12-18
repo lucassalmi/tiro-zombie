@@ -41,7 +41,7 @@ func _frames(n: int) -> void:
 func _revive() -> void:
 	paused = false
 	p.dead = false
-	p.god = false
+	TestImmortal.set_on(p, false)
 	p.health = p.max_health
 	p.state = "aim"
 	p.controls_locked = false
@@ -131,7 +131,7 @@ func _test_arrival_and_win() -> void:
 	check(p.ammo[p.primary] == Weapons.TABLE[p.primary]["mag"] and p.reserve[p.primary] == p.max_reserve[p.primary] and p.ammo["pistol"] == Weapons.TABLE["pistol"]["mag"], "a munição enche")
 	check(p.grenades == 3, "3 granadas (%d)" % p.grenades)
 	check(absf(p.health - 40.0) < 0.01, "a vida não enche (%.1f)" % p.health)
-	p.god = true
+	TestImmortal.set_on(p, true)
 	await _frames(30)
 	check(is_equal_approx(main.boss_fight.bar_alpha(), 1.0), "a barra aparece em 0,4 s")
 	check(main.alive_count() == 0, "ninguém mais nasce")
@@ -166,7 +166,7 @@ func _test_soldier_dies_first() -> void:
 	if boss == null:
 		check(false, "o boss chegou para o teste de morte")
 		return
-	p.god = false
+	TestImmortal.set_on(p, false)
 	p.take_damage(999.0)
 	var c: Campaign = main.campaign
 	check(HudScreens.death_subtitle_of(c) == "FASE 3 · FALTAVA O ABOMINAÇÃO", "a tela de morte diz o que faltava (%s)" % HudScreens.death_subtitle_of(c))
@@ -189,7 +189,7 @@ func _test_pause() -> void:
 	paused = false
 	var t := await _until(func() -> bool: return _boss() != null, 2.0)
 	check(absf(t * DT - 0.4) <= 2.0 * DT, "despausado, estoura no tempo que faltava (%.2f)" % (t * DT))
-	p.god = true
+	TestImmortal.set_on(p, true)
 	await _until(func() -> bool: return _boss().state == "walk" or _boss().state == "run", 8.0)
 	paused = true
 	var at := _boss().global_position
@@ -237,6 +237,6 @@ func _test_boss_shortcut() -> void:
 	_revive()
 	main.start_boss_test(3)
 	check(main.campaign.state == "boss" and p.weapon == "ak" and main.boss_fight != null and main.shop.owned.has("ak"), "3b começa a luta, com a AK na mão")
-	p.god = true
+	TestImmortal.set_on(p, true)
 	await _until(func() -> bool: return _boss() != null, 4.0)
 	check(_boss() != null and main.alive_count() == 0 and not main.shop_open, "o boss chega, sem horda e sem loja")

@@ -52,7 +52,7 @@ func _revive() -> void:
 		main.shop_open = false
 	main._shop_wait = -1.0
 	p.dead = false
-	p.god = false
+	TestImmortal.set_on(p, false)
 	p.health = p.max_health
 	p.state = "aim"
 	p.controls_locked = false
@@ -91,7 +91,7 @@ func _boss() -> Node3D:
 ## Fecha a horda, espera o Rei sair do buraco e o põe andando, calmo (sem chamar nem cuspir) e com o soldado imortal.
 func _start_fight(calm := true) -> CharacterBody3D:
 	_close_horde()
-	p.god = true
+	TestImmortal.set_on(p, true)
 	await _until(func() -> bool: return _boss() != null, 4.0)
 	var b: CharacterBody3D = _boss()
 	await _until(func() -> bool: return b.state != "rise", 8.0)
@@ -154,7 +154,7 @@ func _test_close_and_arrival() -> void:
 	var env: Environment = main.arena.lighting.env
 	check(main.arena.lighting.spore_fog_on() and env.volumetric_fog_density == 0.0, "a névoa em volume liga, sem encher a arena")
 	check(main.boss_fight.bar_name() == "REI DOS ESPOROS", "a barra mostra o nome (%s)" % main.boss_fight.bar_name())
-	p.god = true
+	TestImmortal.set_on(p, true)
 	await _until(func() -> bool: return boss.state != "rise", 8.0)
 	boss.start_walking()
 	_calm(boss)
@@ -281,14 +281,14 @@ func _test_same_frame() -> void:
 
 func _test_death_with_extras() -> void:
 	var b := await _start_fight()
-	p.god = false
+	TestImmortal.set_on(p, false)
 	p.take_damage(999.0)
 	var c: Campaign = main.campaign
 	check(HudScreens.death_subtitle_of(c, HudScreens._live_fight(main)) == "FASE 6 · FALTAVA O REI DOS ESPOROS", "com o boss vivo: %s" % HudScreens.death_subtitle_of(c, HudScreens._live_fight(main)))
 	b = await _start_fight()
 	var extras := _extras(12)
 	_killing_blow(b)
-	p.god = false
+	TestImmortal.set_on(p, false)
 	p.burn(999.0)
 	check(p.dead, "o soldado morre na névoa")
 	check(HudScreens.death_subtitle_of(c, HudScreens._live_fight(main)) == "FASE 6 · FALTAVAM 12 INFECTADOS", "com o boss morto e 12 extras: %s" % HudScreens.death_subtitle_of(c, HudScreens._live_fight(main)))
@@ -324,7 +324,7 @@ func _test_volumetric_fog_turns_off() -> void:
 ## Senão ele morria durante a espera da loja, a loja não abria e a morte contava como fase 7.
 func _test_spit_after_the_fight_ends() -> void:
 	var b := await _start_fight()
-	p.god = false
+	TestImmortal.set_on(p, false)
 	var spit := SporeSpit.new()
 	spit.launch(main, b.global_position + Vector3(0, 2, 0), p.global_position)
 	var landed := [0, false] # quantas vezes caiu, e se acertou
@@ -346,7 +346,7 @@ func _test_spit_after_the_fight_ends() -> void:
 ## O contrário: com a luta ainda aberta (extras vivos), a bola que já estava no ar continua machucando.
 func _test_spit_hurts_while_fight_runs() -> void:
 	var b := await _start_fight()
-	p.god = false
+	TestImmortal.set_on(p, false)
 	var extras := _extras(2)
 	var spit := SporeSpit.new()
 	spit.launch(main, b.global_position + Vector3(0, 2, 0), p.global_position)
@@ -408,7 +408,7 @@ func _test_phase_change() -> void:
 	await _until(func() -> bool: return b.state == "summon", 3.0)
 	_extras(6)
 	await _frames(40)
-	p.god = false
+	TestImmortal.set_on(p, false)
 	p.health = p.max_health
 	main.start_phase(2)
 	await _frames(2)
@@ -463,6 +463,6 @@ func _test_boss_shortcut() -> void:
 	check(main.campaign.state == "boss" and p.weapon == "bullpup_big" and main.shop.owned.has("bullpup_big"), "6b começa a luta, com a bullpup grande na mão")
 	check(main.arena.lighting.current == DayCycle.hour(6), "na luz da fase 6")
 	check(main.boss_fight != null and main.boss_fight.spec.id == "rei_dos_esporos", "com o Rei começando")
-	p.god = true
+	TestImmortal.set_on(p, true)
 	await _until(func() -> bool: return _boss() != null, 4.0)
 	check(_boss() != null and main.alive_count() == 0 and not main.shop_open, "o Rei chega, sem horda e sem loja")

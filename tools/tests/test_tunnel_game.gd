@@ -43,7 +43,7 @@ func _settle(at: Vector3) -> void:
 	var p: Player = main.player
 	p.global_position = at
 	p.velocity = Vector3.ZERO
-	p.god = true
+	TestImmortal.set_on(p, true)
 	await _frames(90)
 
 func _clear_zombies() -> void:

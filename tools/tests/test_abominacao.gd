@@ -57,7 +57,7 @@ func _spawn(at: Vector3, player_at := Vector3.ZERO, walking := true) -> Characte
 		if old.get_script() == boss_script:
 			old.free()
 	p.dead = false
-	p.god = false
+	TestImmortal.set_on(p, false)
 	p.health = 100.0
 	p.state = "aim"
 	p.global_position = player_at
@@ -305,7 +305,7 @@ func _test_reaches_behind_obstacles() -> void:
 		while ArenaLayout.is_blocked(at, 0.8):
 			at += dir * 0.2
 		var b := await _spawn(at, soldier)
-		p.god = true
+		TestImmortal.set_on(p, true)
 		var best := 1e9
 		for i in 1500:
 			p.global_position = soldier
@@ -315,7 +315,7 @@ func _test_reaches_behind_obstacles() -> void:
 			if best < 3.0:
 				break
 		check(best < 3.0, "chega no soldado atrás de '%s' (ficou a %.1f m, %s)" % [o["id"], best, b.state])
-	p.god = false
+	TestImmortal.set_on(p, false)
 
 func _test_dead_soldier() -> void:
 	var b := await _spawn(Vector3(7, 0, 0))

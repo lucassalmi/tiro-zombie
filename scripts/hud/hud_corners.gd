@@ -33,9 +33,6 @@ static func _draw_health(hud: Hud, vs: Vector2, s: float) -> void:
 	var base := vs.y * 0.94
 	var y := base - SEG_H * s
 	HudStyle.text(hud, HudStyle.label(), Vector2(x0, y - 8.0 * s), "VIDA", roundi(12.0 * s), HudStyle.YELLOW)
-	if player.god: # TEMPORÁRIO: sai junto com o modo imortal
-		var vida_w := HudStyle.label().get_string_size("VIDA ", HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(12.0 * s)).x
-		HudStyle.text(hud, HudStyle.label(), Vector2(x0 + vida_w, y - 8.0 * s), "IMORTAL", roundi(12.0 * s), HudStyle.RED)
 	var col := HudStyle.RED if player.health < LOW_HEALTH else HudStyle.CREAM
 	var fill := HudLogic.health_fill(player.health, player.max_health)
 	for i in fill.size():
