@@ -23,8 +23,9 @@ func _initialize() -> void:
 		z.queue_free()
 	await _frames(30)
 	for speed in [0.0, Player.WALK_SPEED, Player.SPRINT_SPEED]:
-		await _test_zombie(speed)
+		await _test_zombie(speed, false)
 		await _test_boss(speed)
+	await _test_zombie(Player.WALK_SPEED, true)
 	finish()
 
 func _frames(n: int) -> void:
@@ -53,16 +54,18 @@ func _watch(attacker: Node3D, attack_state: String, speed: float, seconds: float
 			p.global_position += Vector3(speed * DT, 0, 0)
 	check(started, "o atacante começou o golpe (%s)" % attack_state)
 
-func _test_zombie(speed: float) -> void:
+func _test_zombie(speed: float, runner: bool) -> void:
 	_reset_soldier()
 	var z := Zombie.new()
 	z.setup(main, p, 0.0)
-	z.runner = false
-	z.speed = 1.8
+	z.runner = runner
+	z.speed = 3.8 if runner else 1.8
 	z.position = Vector3(-1.2, 0, 0)
 	main.zombies_node.add_child(z)
 	await _watch(z, "attack", speed, 3.0)
-	if speed < Player.SPRINT_SPEED:
+	if runner:
+		check(hits.is_empty(), "o corredor não avança: quem anda a %.1f m/s escapa (%s)" % [speed, str(hits)])
+	elif speed < Player.SPRINT_SPEED:
 		check(not hits.is_empty() and hits[0] == Zombie.ATTACK_DAMAGE, "infectado acerta quem anda a %.1f m/s (%s)" % [speed, str(hits)])
 	else:
 		check(hits.is_empty(), "quem corre a %.1f m/s escapa do infectado (%s)" % [speed, str(hits)])

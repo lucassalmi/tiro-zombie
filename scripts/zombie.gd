@@ -147,7 +147,7 @@ func _physics_process(delta: float) -> void:
 	if state == "attack":
 		_t_attack(delta, dist)
 		velocity = _knock
-		if _t < LUNGE_TIME and not _attack_hit and dist > ATTACK_RANGE * 0.5:
+		if not runner and _t < LUNGE_TIME and not _attack_hit and dist > ATTACK_RANGE * 0.5: # os corredores, que são muitos, não avançam
 			velocity += to.normalized() * LUNGE_SPEED
 		_knock = _knock.move_toward(Vector3.ZERO, delta * 12.0)
 		move_and_slide()
