@@ -31,6 +31,8 @@ func _initialize() -> void:
 	await _test_same_frame()
 	await _test_death_with_extras()
 	await _test_volumetric_fog_turns_off()
+	await _test_spit_after_the_fight_ends()
+	await _test_spit_hurts_while_fight_runs()
 	await _test_pause_alive()
 	await _test_pause_fell_clock()
 	await _test_phase_change()
@@ -317,6 +319,49 @@ func _test_volumetric_fog_turns_off() -> void:
 	check(off >= 0, "a névoa em volume desliga em até 7,5 s")
 	check(off > int(3.5 / DT), "e não antes de a nuvem da bola acabar (%.1f s)" % (off * DT))
 	check(bad == 0, "nunca desliga com nuvem ou bola ainda no ar (%d quadros)" % bad)
+
+## Bola no ar quando a luta fecha: cai e solta a nuvem (o desenho acaba), mas não machuca nem queima mais o soldado.
+## Senão ele morria durante a espera da loja, a loja não abria e a morte contava como fase 7.
+func _test_spit_after_the_fight_ends() -> void:
+	var b := await _start_fight()
+	p.god = false
+	var spit := SporeSpit.new()
+	spit.launch(main, b.global_position + Vector3(0, 2, 0), p.global_position)
+	var landed := [0, false] # quantas vezes caiu, e se acertou
+	spit.landed.connect(func(hit: bool) -> void:
+		landed[0] += 1
+		landed[1] = hit)
+	_killing_blow(b) # sem extras: a luta fecha agora, com a bola ainda no ar
+	check(main.boss_fight.is_over(), "a luta fechou com a bola ainda no ar (condição do teste)")
+	main._shop_wait = -1.0 # a loja abriria e pausaria o jogo antes de a nuvem acabar
+	var hurts := [0]
+	p.hurt.connect(func(_amount: float) -> void: hurts[0] += 1)
+	p.health = 40.0
+	await _frames(int((SporeSpit.FLIGHT_TIME + SporeSpit.CLOUD_TIME + 0.5) / DT))
+	check(landed[0] == 1, "a bola caiu mesmo assim (%d vezes)" % landed[0])
+	check(not landed[1], "sem acertar o soldado, mesmo ele estando embaixo")
+	check(hurts[0] == 0 and not p.dead and p.health >= 40.0 - 0.01, "e a nuvem não queima: nenhuma dor e a vida não caiu (%d dores, vida %.1f)" % [hurts[0], p.health])
+	p.hurt.disconnect(p.hurt.get_connections()[p.hurt.get_connections().size() - 1]["callable"])
+
+## O contrário: com a luta ainda aberta (extras vivos), a bola que já estava no ar continua machucando.
+func _test_spit_hurts_while_fight_runs() -> void:
+	var b := await _start_fight()
+	p.god = false
+	var extras := _extras(2)
+	var spit := SporeSpit.new()
+	spit.launch(main, b.global_position + Vector3(0, 2, 0), p.global_position)
+	_killing_blow(b)
+	check(not main.boss_fight.is_over() and main.boss_fight.extras_alive() == 2, "o Rei caiu e os extras seguram a luta (condição do teste)")
+	var hurts := [0]
+	p.hurt.connect(func(_amount: float) -> void: hurts[0] += 1)
+	p.health = 100.0
+	await _frames(int((SporeSpit.FLIGHT_TIME + 0.3) / DT))
+	check(hurts[0] >= 1, "a bola continua machucando com a luta aberta (%d dores)" % hurts[0])
+	p.hurt.disconnect(p.hurt.get_connections()[p.hurt.get_connections().size() - 1]["callable"])
+	for z in extras:
+		if is_instance_valid(z):
+			_kill(z)
+	await _frames(5)
 
 func _test_pause_alive() -> void:
 	var b := await _start_fight()

@@ -149,6 +149,8 @@ func _finish() -> void:
 	_over = true
 	_fell_left = -1.0
 	_remain_shown = false
+	for n in get_tree().get_nodes_in_group(SporeSpit.GROUP): # bola no ar ou nuvem acesa: acaba sem machucar
+		(n as SporeSpit).defuse()
 	fight_over.emit()
 
 func _show_remaining() -> void:

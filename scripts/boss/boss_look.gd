@@ -5,11 +5,14 @@ extends RefCounted
 
 static var _scales := {} # modelo e altura -> escala
 static var _materials := {} # pele e rugosidade -> material
+static var _scenes := {} # caminho do modelo -> a cena carregada; guardada, o `prewarm` do começo vale até a chegada do boss
 
 ## Modelo pronto: altura certa, pele em todas as malhas, camada da lanterna e folga da caixa de visibilidade
 ## (a animação estica o corpo para fora da pose de descanso).
 static func build_model(model_path: String, skin_path: String, roughness: float, target_height: float, cull_margin: float) -> Node3D:
-	var root := (load(model_path) as PackedScene).instantiate() as Node3D
+	if not _scenes.has(model_path):
+		_scenes[model_path] = load(model_path)
+	var root := (_scenes[model_path] as PackedScene).instantiate() as Node3D
 	var key := "%s@%s" % [model_path, target_height]
 	if not _scales.has(key):
 		_scales[key] = target_height / ZombieLook.model_height(root)

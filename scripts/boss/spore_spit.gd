@@ -138,6 +138,7 @@ var trail_wisps: CPUParticles3D
 var splash: CPUParticles3D
 
 var _main: Node
+var harmless := false # a luta fechou: só desenho, sem dano (ver `defuse`)
 var _from := Vector3.ZERO
 var _to := Vector3.ZERO
 var _t := 0.0
@@ -206,6 +207,11 @@ func _place_ball(t: float) -> void:
 	trail_drops.global_position = ball.global_position
 	trail_wisps.global_position = ball.global_position
 
+## A luta fechou (o Rei e os extras caíram): a bola que ainda está no ar cai e a nuvem acende só para enfeitar,
+## sem machucar nem queimar mais ninguém. Senão ele morria durante a espera da loja e perdia a fase já ganha.
+func defuse() -> void:
+	harmless = true
+
 func _land() -> void:
 	stage = "cloud"
 	_cloud_t = 0.0
@@ -213,7 +219,7 @@ func _land() -> void:
 	var player: Player = _main.player
 	var flat := player.global_position - _to
 	flat.y = 0.0
-	var hit: bool = not player.dead and flat.length() <= RADIUS
+	var hit: bool = not harmless and not player.dead and flat.length() <= RADIUS
 	if hit:
 		player.take_damage(HIT_DAMAGE)
 	_main.sfx.play_at("rei_splat", _to, -4.0)
@@ -236,7 +242,7 @@ func _land() -> void:
 func _tick_cloud(delta: float) -> void:
 	_cloud_t += delta
 	var player: Player = _main.player
-	if not player.dead:
+	if not player.dead and not harmless:
 		var flat := player.global_position - _to
 		flat.y = 0.0
 		if flat.length() <= RADIUS:

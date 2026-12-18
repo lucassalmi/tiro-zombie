@@ -83,6 +83,7 @@ func _boss() -> Node3D:
 func _test_no_stall_on_arrival() -> void:
 	check(AbominacaoLook._library != null, "o jogo já carrega o chefe quando abre")
 	check(ReiLook._library != null, "e já carrega o Rei dos Esporos também")
+	check(ResourceLoader.has_cached(AbominacaoLook.MODEL) and ResourceLoader.has_cached(ReiLook.MODEL), "e guarda os dois modelos para a chegada não recarregar do disco")
 	check(GroundBreakMaterials._cracks_shader != null and GroundBreakMaterials._pit_shader != null and GroundBreakMaterials._dust_material != null, "e já deixa prontos os desenhos do chão e da poeira")
 	_kill_last()
 	var worst := 0.0
