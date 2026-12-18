@@ -5,9 +5,6 @@ extends Node3D
 const WALL_ROUGHNESS := 0.9
 const WALL_TEX := "res://assets/textures/wall/"
 const WALL_TEX_METERS := 4.0 # tamanho real de uma repetição da textura
-const STRIPE_COLOR := Color(0.85, 0.6, 0.12)
-const STRIPE_HEIGHT := 0.12
-const STRIPE_SINK := 0.015 # a faixa fica 1,5 cm abaixo do topo do muro (evita piscar)
 const WALL_COLLISION_LAYER := 1
 const WALL_COLLISION_EXTRA_HEIGHT := 2.0 # a colisão é mais alta que o muro (segura granada e soldado)
 
@@ -51,8 +48,6 @@ func _build_walls() -> void:
 	wall_mat.uv1_world_triplanar = true
 	wall_mat.uv1_scale = Vector3.ONE / WALL_TEX_METERS
 	_wall_material = wall_mat
-	var stripe_mat := StandardMaterial3D.new()
-	stripe_mat.albedo_color = STRIPE_COLOR
 	var h := ArenaLayout.WALL_HEIGHT
 	var t := ArenaLayout.WALL_THICKNESS
 	var half := ArenaLayout.HALF_SIZE
@@ -81,13 +76,6 @@ func _build_walls() -> void:
 		mi.mesh = wm
 		mi.material_override = wall_mat
 		body.add_child(mi)
-		var st := MeshInstance3D.new()
-		var sm := BoxMesh.new()
-		sm.size = Vector3(w[1].x + 0.02, STRIPE_HEIGHT, w[1].z + 0.02)
-		st.mesh = sm
-		st.material_override = stripe_mat
-		st.position.y = h / 2 - STRIPE_HEIGHT / 2 - STRIPE_SINK # abaixo do topo: senão a faixa amarela e o topo do muro brigam e piscam
-		body.add_child(st)
 
 const OBSTACLE_COLLISION_LAYER := 1
 
@@ -129,8 +117,7 @@ func _build_decor() -> void:
 	decor = Node3D.new()
 	decor.name = "Decor"
 	add_child(decor)
-	for row in ArenaLayout.BARRICADE:
-		_add_model(decor, row, row["pos"], row["rot_y"], row["scale"])
+	decor.add_child(ArenaFence.build())
 	for row in ArenaLayout.POSTS:
 		var m := _add_model(decor, row, row["pos"], row["rot_y"], 1.0)
 		m.basis = Basis(Vector3.UP, deg_to_rad(row["rot_y"])) * Basis(Vector3.RIGHT, deg_to_rad(row["tilt_deg"]))

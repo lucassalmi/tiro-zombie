@@ -35,36 +35,6 @@ const OBSTACLES: Array[Dictionary] = [
 	]},
 ]
 
-## Barricada: peças em cima do muro (só visuais; a colisão é a dos muros). Sacos, concreto e, ao lado de cada
-## concreto, um pano de cerca de arame
-## (a ponta de arame virada para fora).
-const BARRICADE: Array[Dictionary] = [
-	{"piece": "concreto", "pos": Vector3(-20.8, 1.4, -28.4), "rot_y": 180, "scale": 1.0},
-	{"piece": "sacos", "pos": Vector3(-5.1, 1.4, -28.4), "rot_y": 180, "scale": 1.0},
-	{"piece": "concreto", "pos": Vector3(8.7, 1.4, -28.4), "rot_y": 0, "scale": 1.0},
-	{"piece": "sacos", "pos": Vector3(22.8, 1.4, -28.4), "rot_y": 180, "scale": 1.0},
-	{"piece": "concreto", "pos": Vector3(-19.8, 1.4, 28.4), "rot_y": 0, "scale": 1.0},
-	{"piece": "sacos", "pos": Vector3(-5.4, 1.4, 28.4), "rot_y": 180, "scale": 1.0},
-	{"piece": "concreto", "pos": Vector3(8.7, 1.4, 28.4), "rot_y": 0, "scale": 1.0},
-	{"piece": "sacos", "pos": Vector3(22.5, 1.4, 28.4), "rot_y": 180, "scale": 1.0},
-	{"piece": "concreto", "pos": Vector3(-28.4, 1.4, -20.1), "rot_y": 90, "scale": 1.0},
-	{"piece": "sacos", "pos": Vector3(-28.4, 1.4, -5.8), "rot_y": 90, "scale": 1.0},
-	{"piece": "concreto", "pos": Vector3(-28.4, 1.4, 7.6), "rot_y": 90, "scale": 1.0},
-	{"piece": "sacos", "pos": Vector3(-28.4, 1.4, 21.9), "rot_y": 270, "scale": 1.0},
-	{"piece": "concreto", "pos": Vector3(28.4, 1.4, -20), "rot_y": 90, "scale": 1.0},
-	{"piece": "sacos", "pos": Vector3(28.4, 1.4, -6.6), "rot_y": 90, "scale": 1.0},
-	{"piece": "concreto", "pos": Vector3(28.4, 1.4, 7.7), "rot_y": 90, "scale": 1.0},
-	{"piece": "sacos", "pos": Vector3(28.4, 1.4, 22.6), "rot_y": 270, "scale": 1.0},
-	{"piece": "cerca", "pos": Vector3(-18.4, 1.4, -28.4), "rot_y": 180, "scale": 1.0},
-	{"piece": "cerca", "pos": Vector3(11.1, 1.4, -28.4), "rot_y": 180, "scale": 1.0},
-	{"piece": "cerca", "pos": Vector3(-17.4, 1.4, 28.4), "rot_y": 0, "scale": 1.0},
-	{"piece": "cerca", "pos": Vector3(11.1, 1.4, 28.4), "rot_y": 0, "scale": 1.0},
-	{"piece": "cerca", "pos": Vector3(-28.4, 1.4, -17.7), "rot_y": 270, "scale": 1.0},
-	{"piece": "cerca", "pos": Vector3(-28.4, 1.4, 10.0), "rot_y": 270, "scale": 1.0},
-	{"piece": "cerca", "pos": Vector3(28.4, 1.4, -17.6), "rot_y": 90, "scale": 1.0},
-	{"piece": "cerca", "pos": Vector3(28.4, 1.4, 10.1), "rot_y": 90, "scale": 1.0},
-]
-
 ## Postes de luz na linha do muro. O braço aponta para dentro; "tilt_deg" inclina um pouco; "flicker" = luz que falha.
 const POSTS: Array[Dictionary] = [
 	{"model": "res://assets/models/arena/StreetLights.gltf", "pos": Vector3(-14, 0, -28.4), "rot_y": 0, "tilt_deg": 0, "flicker": true},

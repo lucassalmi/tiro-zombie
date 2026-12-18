@@ -11,6 +11,8 @@ const CONCRETE := "barreira-de-concreto"
 const CONCRETE_SCALE := 100.0 # o pacote de concreto vem em escala de miniatura
 const PANEL_SCALE := 122.0 # maior que o concreto: passa de 1,8 m (segura o tiro) e duas peças cobrem 5 m
 const FENCE_SCALE := 0.32 # a cerca vem com quase 7 m de altura
+const FENCE_SPAN_NODE := "Cylinder_007_4" # um poste e a tela até a ponta solta (os outros pedaços têm poste nas duas pontas)
+const FENCE_POST_HALF := 0.069 # meia espessura do poste, nas unidades do modelo
 const CRATE_TOP := 0.97 # altura em que os caixotes de cima descansam (sobre a lona)
 const AMMO_LIGHTEN := 2.2 # a caixa de munição vem escura demais para se ver de noite
 
@@ -44,6 +46,24 @@ const PIECES: Dictionary = {
 		{"pack": "caixa-municao", "nodes": [], "scale": 1.0, "offset": Vector3.ZERO, "rot_y": 0.0, "matte": AMMO_LIGHTEN},
 	]},
 }
+
+## Um vão de cerca (um poste e a tela até a ponta): a malha, com o material do pacote, e a transformação `local` que a leva
+## do modelo para metros com o pé do poste na origem, a tela indo para +Z e a inclinação do poste para -X. `length` é
+## do poste até a ponta da tela, em metros.
+static func fence_span() -> Dictionary:
+	var scene := _pack("cerca-arame").instantiate() as Node3D
+	var node := scene.find_child(FENCE_SPAN_NODE, true, false) as Node3D
+	var mi := node.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
+	var placed := _transform_in(mi, scene)
+	var box := placed * mi.get_aabb()
+	var foot := Vector3(box.end.x, box.position.y, box.position.z + FENCE_POST_HALF)
+	var mesh := mi.mesh
+	scene.free()
+	return {
+		"mesh": mesh,
+		"local": Transform3D(Basis.from_scale(Vector3.ONE * FENCE_SCALE), -foot * FENCE_SCALE) * placed,
+		"length": (box.end.z - foot.z) * FENCE_SCALE,
+	}
 
 static var _sizes: Dictionary = {}
 static var _scenes: Dictionary = {} # pacotes já carregados (ficam na memória: a caixa de munição cai toda hora)

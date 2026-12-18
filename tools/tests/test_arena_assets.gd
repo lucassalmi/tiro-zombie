@@ -6,7 +6,6 @@ const ARENA_MODELS_DIR := "res://assets/models/arena"
 func _tables() -> Dictionary:
 	return {
 		"OBSTACLES": ArenaLayout.OBSTACLES,
-		"BARRICADE": ArenaLayout.BARRICADE,
 		"POSTS": ArenaLayout.POSTS,
 		"OUTSIDE": ArenaLayout.OUTSIDE,
 		"INSIDE_DECOR": ArenaLayout.INSIDE_DECOR,
@@ -73,7 +72,7 @@ func _initialize() -> void:
 	check(decor_root != null, "existe o nó Decor com a decoração")
 	if decor_root:
 		check(decor_root.find_children("*", "CollisionObject3D", true, false).is_empty(), "decoração sem colisão")
-		check(decor_root.get_child_count() >= ArenaLayout.BARRICADE.size() + ArenaLayout.OUTSIDE.size() + ArenaLayout.INSIDE_DECOR.size(), "a decoração foi montada")
+		check(decor_root.get_child_count() >= ArenaLayout.OUTSIDE.size() + ArenaLayout.INSIDE_DECOR.size(), "a decoração foi montada")
 	main.queue_free()
 	await process_frame
 	finish()

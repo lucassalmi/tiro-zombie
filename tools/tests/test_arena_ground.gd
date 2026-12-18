@@ -40,31 +40,19 @@ func _initialize() -> void:
 	var env := (arena.lighting.find_children("*", "WorldEnvironment", true, false)[0] as WorldEnvironment).environment
 	check(env.fog_enabled, "névoa ligada")
 
-	# barricada: pelo menos uma peça perto de cada muro e nenhuma avançando mais de 0,5 m para dentro
-	var near := {"N": 0, "S": 0, "L": 0, "O": 0}
-	for row in ArenaLayout.BARRICADE:
-		var p: Vector3 = row["pos"]
-		if p.z < -ArenaLayout.HALF_SIZE + 2: near["N"] += 1
-		if p.z > ArenaLayout.HALF_SIZE - 2: near["S"] += 1
-		if p.x > ArenaLayout.HALF_SIZE - 2: near["L"] += 1
-		if p.x < -ArenaLayout.HALF_SIZE + 2: near["O"] += 1
-	for k in near:
-		check(near[k] >= 1, "barricada perto do muro %s" % k)
-	var worst := 0.0
-	for piece in arena.decor.get_children():
-		var pn := piece as Node3D
-		if pn.position.y < 1.0 or absf(maxf(absf(pn.position.x), absf(pn.position.z)) - 28.4) > 0.5:
-			continue
-		var box := _model_box(pn) # já vem no espaço do Decor (inclui a posição e a rotação da peça)
-		var along_z := absf(pn.position.z) > absf(pn.position.x)
-		var most_inside := 99.0
-		for i in 8:
-			var c := box.get_endpoint(i)
-			most_inside = minf(most_inside, absf(c.z) if along_z else absf(c.x))
-		worst = maxf(worst, ArenaLayout.HALF_SIZE - most_inside)
-	check(worst <= 0.5, "nenhuma peça de barricada avança mais de 0,5 m para dentro (pior: %.2f m)" % worst)
+	# muros: só a pedra, sem faixa amarela na borda de cima (o Lucas tirou)
+	var walls := 0
+	var striped := 0
+	for body in arena.get_children():
+		if body is StaticBody3D and body.get_meta("surface", "") == "stone":
+			walls += 1
+			var meshes := body.find_children("*", "MeshInstance3D", true, false)
+			if meshes.size() != 1:
+				striped += 1
+	check(walls == 4, "quatro muros de pedra (%d)" % walls)
+	check(striped == 0, "nenhum muro com faixa amarela por cima (%d com mais de uma malha)" % striped)
 
-	# desempenho: props pequenos, árvores e o lado de fora não projetam sombra (só obstáculos, barricada e postes projetam)
+	# desempenho: props pequenos, árvores e o lado de fora não projetam sombra (só obstáculos e postes projetam; a cerca do muro tem teste próprio)
 	var heavy := 0
 	var n_fora := 0
 	var n_dentro := 0
