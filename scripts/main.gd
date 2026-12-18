@@ -242,13 +242,14 @@ func _on_boss_killed() -> void:
 		"won":
 			_win()
 
-## "3b" no Jogar fase.bat: a fase com a horda já vencida, direto na luta, com a AK (a vida dele foi pensada nela).
+## "3b" no Jogar fase.bat: a fase com a horda já vencida, direto na luta, com a arma em que a vida do boss foi pensada.
 func start_boss_test(n: int) -> void:
 	start_phase(n)
 	campaign.skip_to_boss()
 	pending = 0
-	shop.owned.assign(["rifle", "ak"])
-	player.give_primary("ak")
+	var weapon := BossFight.spec_of(Phases.boss_of(n)).test_weapon
+	shop.owned.assign(["rifle", weapon])
+	player.give_primary(weapon)
 	_start_boss()
 
 ## Caiu o último da fase: paga, avisa e começa a esperar a loja.

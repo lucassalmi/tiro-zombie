@@ -5,7 +5,7 @@ extends Node3D
 
 signal boss_killed
 
-const BOSSES := {"abominacao": preload("res://scripts/boss/abominacao.gd")} # o plano 7 põe o Rei dos Esporos aqui
+const BOSSES := {"abominacao": preload("res://scripts/boss/abominacao.gd")} # o plano 7 põe o Rei dos Esporos aqui (cada um tem `make_spec()`)
 const ARRIVAL_DELAY := 1.0
 const ARRIVAL_MESSAGE_TIME := 3.0
 const MIN_GRENADES := 3
@@ -21,7 +21,8 @@ const BAR_IN := 0.4
 const BAR_OUT := 0.6
 const BAR_LAG_RATE := 8.0 # o pedaço que acabou de perder encolhe em uns 0,4 s
 
-var boss: CharacterBody3D # null até o estouro (e depois que ele some)
+var spec: BossSpec # o cartão do boss da vez (nulo antes de `start`)
+var boss: Boss # null até o estouro (e depois que ele some)
 var ground: GroundBreak
 var lag_ratio := 1.0
 
@@ -37,8 +38,12 @@ var _seed := 0
 var _prepared := {} # as rachaduras, desenhadas numa thread enquanto a chegada espera
 var _task := -1
 
+## O cartão de dados do boss, montado na hora (cada boss entrega o dele).
+static func spec_of(boss_id: String) -> BossSpec:
+	return BOSSES[boss_id].make_spec()
+
 static func title(boss_id: String) -> String:
-	return BOSSES[boss_id].TITLE if BOSSES.has(boss_id) else ""
+	return spec_of(boss_id).title if BOSSES.has(boss_id) else ""
 
 ## Cabe na tela inteiro (chão em volta e o alto da cabeça), na arena e longe de obstáculo.
 static func arrival_ok(p: Vector3, cam: Camera3D, height: float) -> bool:
@@ -88,9 +93,10 @@ static func _last_resort(player_pos: Vector3, height: float) -> Vector3:
 func start(p_main: Node, boss_id: String) -> void:
 	_main = p_main
 	_id = boss_id
+	spec = spec_of(boss_id)
 	_rng.randomize()
 	_seed = _rng.randi()
-	_task = WorkerThreadPool.add_task(GroundBreak.prepare_into.bind(_prepared, BOSSES[boss_id].HEIGHT, _seed))
+	_task = WorkerThreadPool.add_task(GroundBreak.prepare_into.bind(_prepared, spec.height, _seed))
 
 ## Morto e ainda caindo: a loja espera.
 func boss_falling() -> bool:
@@ -102,7 +108,7 @@ func bar_alpha() -> float:
 	return clampf(_since_burst / BAR_IN, 0.0, 1.0) if is_instance_valid(boss) else 0.0
 
 func bar_name() -> String:
-	return BOSSES[_id].BAR_NAME if BOSSES.has(_id) else ""
+	return spec.bar_name if spec != null else ""
 
 ## Vida do boss de 0 a 1, para a barra.
 func health_ratio() -> float:
@@ -144,11 +150,11 @@ func _process(delta: float) -> void:
 		_ratio = 0.0
 	elif is_instance_valid(boss):
 		_since_burst += delta
-		_ratio = HudBossBar.fill(boss.hp, boss.MAX_HP)
+		_ratio = HudBossBar.fill(boss.hp, spec.max_hp)
 	lag_ratio = maxf(_ratio, lerpf(lag_ratio, _ratio, 1.0 - exp(-delta * BAR_LAG_RATE)))
 
 func _open_ground() -> void:
-	var height: float = BOSSES[_id].HEIGHT
+	var height := spec.height
 	var point := pick_arrival_point(_main.player.global_position, _main.cam, height, _rng)
 	ground = GroundBreak.new()
 	add_child(ground)
@@ -163,12 +169,12 @@ func _on_burst(point: Vector3) -> void:
 	boss.position = point # antes de entrar na cena: nascer em cima do soldado arrastaria ele junto
 	boss.killed.connect(_on_boss_killed)
 	add_child(boss)
-	_main.sfx.play_at("boss_roar_long", point, 4.0, 0.03)
-	_main.hud.notify(boss.ARRIVAL_TEXT, ARRIVAL_MESSAGE_TIME)
+	_main.sfx.play_at(spec.arrival_sound, point, 4.0, 0.03)
+	_main.hud.notify(spec.arrival_text, ARRIVAL_MESSAGE_TIME)
 	var p: Player = _main.player
 	p.refill_ammo()
 	p.grenades = maxi(p.grenades, MIN_GRENADES)
 
-func _on_boss_killed(_boss: CharacterBody3D) -> void:
+func _on_boss_killed(_boss: Boss) -> void:
 	_since_death = 0.0
 	boss_killed.emit()

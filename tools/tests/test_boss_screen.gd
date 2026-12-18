@@ -25,7 +25,7 @@ func _initialize() -> void:
 		check(screen.on_screen(cam, p), "%s está na tela" % str(p))
 	for p in [Vector3(0, 0, -12), Vector3(15, 0, 0), Vector3(-15, 0, 0), offset * 2.0]:
 		check(not screen.on_screen(cam, p), "%s está fora da tela" % str(p))
-	var chest := Vector3(0, screen.CHEST_HEIGHT, 0)
+	var chest := Vector3(0, screen.chest_height(2.7), 0)
 	var head := Vector3(0, 2.7, 0)
 	check(screen.on_screen(cam, Vector3(0, 0, -5) + chest), "o peito 5 m acima está na tela")
 	check(not screen.on_screen(cam, Vector3(0, 0, -6.5) + chest), "a 6,5 m acima, o peito não")
