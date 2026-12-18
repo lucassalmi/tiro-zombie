@@ -10,6 +10,7 @@ Campanha de 7 fases: cada fase tem um total de infectados, e **cada um que você
 - Para testar uma fase direto: clique duas vezes em `Jogar fase.bat` e digite o número (não conta para o recorde).
 - No `Jogar fase.bat`, a tecla T troca a arma principal (só para testar).
 - No `Jogar fase.bat`, digite **3b** para começar já no chefe (o Abominação), com a AK, ou **6b** para começar já no Rei dos Esporos, com a bullpup grande.
+- Depois dos 250 da fase 7 vem o resgate: 60 s até um helicóptero pousar num canto sorteado, uma seta amarela mostra onde, e chegar na porta termina a campanha com a cena final. No `Jogar fase.bat`, **7r** começa direto no resgate.
 - A partir da fase 2, o Jogar fase.bat começa na loja, com o dinheiro das fases anteriores.
 - Os infectados nascem **perto das 4 bocas de túnel nos muros, fora da tela** (mais chance no túnel mais perto de você), e a boca geme quando solta um. Parado em cima de uma boca, a horda vem dos outros túneis.
 - Os `.bat` acham o Godot sozinhos (`tools/achar-godot.bat`): procuram a instalação do winget, a pasta Downloads e o PATH.
@@ -55,6 +56,11 @@ Campanha de 7 fases: cada fase tem um total de infectados, e **cada um que você
 - `scripts/fx/` → a terra se abrindo: `ground_break.gd` (o andamento), `ground_break_shapes.gd` (placas e rachaduras) e `ground_break_materials.gd` (os desenhos); a explosão da granada: `blast_cloud.gd`; a névoa de esporos do Rei: `spore_fog.gd` (névoa em volume e nuvens) e `spore_jets.gd` (os 4 jatos dos ombros)
 - `scripts/chase_path.gd` → o caminho até o soldado, usado pelos zumbis e pelo chefe
 - `scripts/hud/hud_boss_bar.gd` → a barra de vida do chefe
+- `scripts/hud/hud_arrow.gd` → a seta amarela do resgate (aponta o helicóptero)
+- `scripts/rescue/` → o resgate: `rescue_rules.gd`, `rescue.gd`, `helicopter.gd`, `door_gunner.gd`, `rescue_puppet.gd`, `gun_mount.gd`; e a cena final: `final_scene.gd`, `final_bombing.gd`, `cinema_overlay.gd`
+- `scripts/fx/bomb_fx.gd`, `scripts/fx/ragdoll_toss.gd` → a explosão das bombas e os corpos jogados
+- `assets/resgate/` → o helicóptero, o caça, as animações e os sons do resgate
+- `tools/resgate_shots.gd` → fotos e medidas de peso do resgate e da cena final
 - `scripts/fx.gd`, `scripts/sfx.gd` → efeitos e sons (os arquivos de som ficam em `assets/sounds`)
 - `tools/` → testes automáticos (bot que joga sozinho e tira prints)
 - `tools/fence_shots.gd` → fotos da cerca de arame nos muros (de cima, no jogo, nos postes de luz e nos cantos)
