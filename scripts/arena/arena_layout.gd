@@ -218,12 +218,42 @@ static func footprint_radius(o: Dictionary) -> float:
 		return s.x / 2.0
 	return Vector2(s.x / 2.0, s.z / 2.0).length()
 
-## Verdadeiro se o ponto (no chão) está dentro da pegada de algum obstáculo ou de alguma boca de túnel, aumentada de "margin".
+## A pegada do helicóptero no espaço dele: o x do Rect2 é o x do helicóptero e o y do Rect2 é o z dele (do nariz à cauda).
+const HELI_FOOTPRINT := Rect2(-2.24, -5.13, 4.48, 15.01)
+
+## Pegadas que valem só enquanto o helicóptero está pousado: {"xf": Transform3D, "rect": Rect2}. São static: sobrevivem a
+## recarregar a cena, por isso o Arena.build() zera antes de tudo.
+static var _temp_blocks: Array[Dictionary] = []
+
+static func add_temp_block(xf: Transform3D, rect: Rect2) -> void:
+	_temp_blocks.append({"xf": xf, "rect": rect})
+
+static func clear_temp_blocks() -> void:
+	_temp_blocks.clear()
+
+## Os 4 cantos da pegada do helicóptero no mundo (para o obstáculo do caminho).
+static func heli_outline(corner_xf: Transform3D) -> PackedVector3Array:
+	var r := HELI_FOOTPRINT
+	return PackedVector3Array([
+		corner_xf * Vector3(r.position.x, 0.0, r.position.y), corner_xf * Vector3(r.end.x, 0.0, r.position.y),
+		corner_xf * Vector3(r.end.x, 0.0, r.end.y), corner_xf * Vector3(r.position.x, 0.0, r.end.y),
+	])
+
+## Verdadeiro se o ponto (no chão) está dentro de uma pegada temporária aumentada de "margin".
+static func in_temp_block(pos: Vector3, margin: float) -> bool:
+	for b in _temp_blocks:
+		var local: Vector3 = (b["xf"] as Transform3D).affine_inverse() * pos
+		if (b["rect"] as Rect2).grow(margin).has_point(Vector2(local.x, local.z)):
+			return true
+	return false
+
+## Verdadeiro se o ponto (no chão) está dentro da pegada de algum obstáculo, de alguma boca de túnel ou do helicóptero
+## pousado, aumentada de "margin".
 static func is_blocked(pos: Vector3, margin: float) -> bool:
 	for o in OBSTACLES:
 		if in_footprint(o, pos, margin):
 			return true
-	return in_any_tunnel(pos, margin)
+	return in_any_tunnel(pos, margin) or in_temp_block(pos, margin)
 
 ## Verdadeiro se o ponto está dentro da pegada deste obstáculo aumentada de "margin".
 static func in_footprint(o: Dictionary, pos: Vector3, margin: float) -> bool:

@@ -15,8 +15,11 @@ var decor: Node3D
 var vegetation: ArenaVegetation
 var tunnels: Array[TunnelMouth] = []
 var _wall_material: StandardMaterial3D # a luz muda a cor dele conforme a hora do dia
+var _posts: Array[Node3D] = []
+var _inside_decor: Array[Dictionary] = [] # {"node": Node3D, "pos": Vector3}: os enfeites que o helicóptero pousado esconde
 
 func build() -> void:
+	ArenaLayout.clear_temp_blocks() # as pegadas são static: sobrevivem a recarregar a cena, e o mato usa o is_blocked
 	ground = ArenaGround.new()
 	ground.name = "Ground"
 	add_child(ground)
@@ -123,12 +126,30 @@ func _build_decor() -> void:
 	for row in ArenaLayout.POSTS:
 		var m := _add_model(decor, row, row["pos"], row["rot_y"], 1.0)
 		m.basis = Basis(Vector3.UP, deg_to_rad(row["rot_y"])) * Basis(Vector3.RIGHT, deg_to_rad(row["tilt_deg"]))
+		_posts.append(m)
 	for row in ArenaLayout.OUTSIDE:
 		var far := _add_model(decor, row, row["pos"], row["rot_y"], row["scale"])
 		_no_shadows(far, "fora")
 	for row in ArenaLayout.INSIDE_DECOR:
 		var small := _add_model(decor, row, row["pos"], row["rot_y"], row["scale"])
 		_no_shadows(small, "dentro")
+		_inside_decor.append({"node": small, "pos": row["pos"]})
+
+## Esconde ou mostra os 6 postes (a cena final esconde do corte da tomada 5 até o bombardeio).
+func set_posts_visible(on: bool) -> void:
+	for p in _posts:
+		p.visible = on
+
+## Esconde os enfeites de INSIDE_DECOR que ficam embaixo do helicóptero pousado (`rect` no espaço de `xf`).
+func hide_decor_under(xf: Transform3D, rect: Rect2) -> void:
+	for d in _inside_decor:
+		var local: Vector3 = xf.affine_inverse() * (d["pos"] as Vector3)
+		if rect.has_point(Vector2(local.x, local.z)):
+			(d["node"] as Node3D).visible = false
+
+func restore_decor() -> void:
+	for d in _inside_decor:
+		(d["node"] as Node3D).visible = true
 
 ## O que a linha mostra: uma peça do posto ("piece") ou um modelo solto ("model").
 func _instance(row: Dictionary) -> Node3D:

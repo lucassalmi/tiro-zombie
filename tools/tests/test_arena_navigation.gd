@@ -148,6 +148,98 @@ func _check_not_stuck(id: String, open_past: int) -> void:
 	check(run["past"] >= need, "%s: %d passam para o lado do soldado (campo aberto: %d; mínimo %d)" % [id, run["past"], open_past, need])
 	check(run["stuck"] <= MAX_STUCK, "%s: parados encostados na peça: %d (máximo %d)" % [id, run["stuck"], MAX_STUCK])
 
+const HELI_SIDE := 4.5 # de que lado do helicóptero saem os pontos de prova (a pegada tem 2,24 m para cada lado)
+const HELI_CLEAR := 0.5 # o caminho fica pelo menos tanto fora da pegada
+const HELI_HEIGHT := 2.4
+const BAKE_WAIT_MAX := 600 # quadros esperando o caminho refeito
+
+func _heli_across(xf: Transform3D) -> PackedVector3Array:
+	var map: RID = main.arena.navigation.get_navigation_map()
+	return NavigationServer3D.map_get_path(map, xf * Vector3(-HELI_SIDE, 0, 2.0), xf * Vector3(HELI_SIDE, 0, 2.0), true)
+
+func _inside_footprint(path: PackedVector3Array, xf: Transform3D, grow: float) -> int:
+	var rect := ArenaLayout.HELI_FOOTPRINT.grow(grow)
+	var n := 0
+	for i in range(1, path.size()):
+		var seg := path[i - 1].distance_to(path[i])
+		for k in int(seg / PATH_STEP) + 1:
+			var local: Vector3 = xf.affine_inverse() * path[i - 1].lerp(path[i], k * PATH_STEP / maxf(seg, PATH_STEP))
+			if rect.has_point(Vector2(local.x, local.z)):
+				n += 1
+	return n
+
+## Espera o resultado de um refazer (o caminho muda de forma quando ele chega).
+func _wait_path(xf: Transform3D, want_around: bool) -> PackedVector3Array:
+	var path := _heli_across(xf)
+	for i in BAKE_WAIT_MAX:
+		var around: bool = _path_length(path) > HELI_SIDE * 2.0 + 2.0
+		if around == want_around and not path.is_empty():
+			break
+		await physics_frame
+		path = _heli_across(xf)
+	return path
+
+## O casco, o caminho velho: o refazer sem travar contorna a pegada, e o resultado velho nunca cobre o novo.
+func _check_heli_paths(nav: ArenaNavigation) -> void:
+	var xf := ArenaLayout.heli_rest(0)
+	var open := _path_length(_heli_across(xf))
+	check(open < HELI_SIDE * 2.0 + 1.0, "sem o helicóptero o caminho passa reto (%.1f m)" % open)
+	nav.bake_async(ArenaLayout.heli_outline(xf), HELI_HEIGHT)
+	var path := await _wait_path(xf, true)
+	check(_path_length(path) > HELI_SIDE * 2.0 + 2.0, "com o casco o caminho contorna (%.1f m)" % _path_length(path))
+	check(_inside_footprint(path, xf, HELI_CLEAR) == 0, "nenhum ponto do caminho a menos de 0,5 m da pegada")
+	nav.bake_now()
+	path = await _wait_path(xf, false)
+	check(_path_length(path) < HELI_SIDE * 2.0 + 1.0, "sem o obstáculo, refazendo, o caminho passa reto de novo (%.1f m)" % _path_length(path))
+	# caminho velho: o refazer sem travar com a pegada, e logo o bake_now sem ela
+	nav.bake_async(ArenaLayout.heli_outline(xf), HELI_HEIGHT)
+	nav.bake_now()
+	for i in 90:
+		await physics_frame
+	check(_path_length(_heli_across(xf)) < HELI_SIDE * 2.0 + 1.0, "o caminho velho não cobre o novo: a reta pela pegada antiga existe")
+
+## Recarregar a cena com o bloqueio ligado: nenhum bloqueio sobra e o mato nasce de novo em cima da pegada antiga.
+func _check_heli_reload() -> void:
+	var xf := ArenaLayout.heli_rest(0)
+	var rect := ArenaLayout.HELI_FOOTPRINT
+	ArenaLayout.add_temp_block(xf, rect)
+	var under := 0
+	for g in ArenaVegetation.grass_positions():
+		var local: Vector3 = xf.affine_inverse() * g
+		if rect.has_point(Vector2(local.x, local.z)):
+			under += 1
+	check(under == 0, "com o helicóptero pousado nenhum mato nasce na pegada (%d)" % under)
+	var fresh := Arena.new()
+	get_root().add_child(fresh)
+	fresh.build()
+	check(not ArenaLayout.is_blocked(ArenaLayout.HELI_CORNERS[0]["mast"], 0.0), "o Arena.build() novo zera os bloqueios temporários")
+	for g in ArenaVegetation.grass_positions():
+		var local: Vector3 = xf.affine_inverse() * g
+		if rect.has_point(Vector2(local.x, local.z)):
+			under += 1
+	check(under > 0, "e o mato nasce também em cima da pegada antiga (%d)" % under)
+	fresh.queue_free()
+	await process_frame
+	_check_arena_toggles()
+
+## Postes, folhas e enfeites que o helicóptero pousado esconde (a cena final e o resgate).
+func _check_arena_toggles() -> void:
+	var arena: Arena = main.arena
+	arena.set_posts_visible(false)
+	var decor_posts := arena._posts
+	check(decor_posts.size() == ArenaLayout.POSTS.size() and decor_posts.all(func(n: Node3D) -> bool: return not n.visible), "os 6 postes somem")
+	arena.set_posts_visible(true)
+	check(decor_posts.all(func(n: Node3D) -> bool: return n.visible), "e voltam")
+	arena.lighting.set_leaves(false)
+	check(not (arena.lighting.get_node("Leaves") as CPUParticles3D).visible, "as folhas somem")
+	arena.lighting.set_leaves(true)
+	check((arena.lighting.get_node("Leaves") as CPUParticles3D).visible, "e voltam")
+	var bag: Dictionary = arena._inside_decor.filter(func(d: Dictionary) -> bool: return (d["pos"] as Vector3).is_equal_approx(Vector3(18.3, 0, 21)))[0]
+	arena.hide_decor_under(ArenaLayout.heli_rest(0), ArenaLayout.HELI_FOOTPRINT)
+	check(not (bag["node"] as Node3D).visible, "o saco de lixo embaixo do helicóptero some")
+	arena.restore_decor()
+	check((bag["node"] as Node3D).visible, "e volta")
+
 func _initialize() -> void:
 	await process_frame
 	current_scene = null
@@ -238,6 +330,9 @@ func _initialize() -> void:
 	check(free_run["past"] >= MIN_OPEN_PAST, "campo aberto: %d passam (a régua das peças)" % free_run["past"])
 	for id in ["barreira", "caixotes", "sacos", "barris"]: # as peças do posto
 		await _check_not_stuck(id, free_run["past"])
+
+	await _check_heli_paths(nav)
+	await _check_heli_reload()
 
 	# Foco 4: reiniciar a cena duas vezes
 	var record_before := FileAccess.get_file_as_string("user://recorde_fase.txt")

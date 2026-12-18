@@ -123,6 +123,10 @@ func set_spore_fog(on: bool) -> void:
 		env.volumetric_fog_density = 0.0
 		env.volumetric_fog_length = SPORE_FOG_LENGTH
 
+## As folhas que o vento leva: a cena final esconde (de perto viravam quadradinhos marrons no céu).
+func set_leaves(on: bool) -> void:
+	(get_node("Leaves") as CPUParticles3D).visible = on
+
 func spore_fog_on() -> bool:
 	return env.volumetric_fog_enabled
 

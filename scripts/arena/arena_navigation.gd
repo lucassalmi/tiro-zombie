@@ -11,8 +11,9 @@ const PROBE_A := Vector3(-1, 0, 1) # dois pontos livres no meio do mapa, para pr
 const PROBE_B := Vector3(1, 0, -1)
 
 var _ready_latched := false
+var _generation := 0 # cada refazer soma 1: o resultado de um refazer velho nunca cobre um novo
 
-func bake_now() -> void:
+func _new_mesh() -> NavigationMesh:
 	var nm := NavigationMesh.new()
 	nm.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_STATIC_COLLIDERS
 	nm.geometry_collision_mask = COLLISION_MASK
@@ -20,9 +21,39 @@ func bake_now() -> void:
 	nm.agent_height = AGENT_HEIGHT
 	nm.cell_size = CELL_SIZE
 	nm.cell_height = CELL_SIZE
+	return nm
+
+func bake_now() -> void:
+	_generation += 1
+	_ready_latched = false
+	var nm := _new_mesh()
 	var data := NavigationMeshSourceGeometryData3D.new()
 	NavigationServer3D.parse_source_geometry_data(nm, data, get_parent())
 	NavigationServer3D.bake_from_source_geometry_data(nm, data)
+	navigation_mesh = nm
+
+## Refaz o caminho sem travar o jogo. A leitura da arena é na linha principal; a conta pesada, em outra.
+## `obstruction` é a pegada do helicóptero pousado: entra como obstáculo projetado, e o `false` é de propósito, para
+## o raio dos infectados (AGENT_RADIUS) ser somado em volta (eles passam a 0,6 m do casco em vez de raspar nele).
+func bake_async(obstruction := PackedVector3Array(), obstruction_height := 0.0) -> void:
+	_generation += 1
+	_ready_latched = false
+	var gen := _generation
+	var nm := _new_mesh()
+	var data := NavigationMeshSourceGeometryData3D.new()
+	NavigationServer3D.parse_source_geometry_data(nm, data, get_parent())
+	if not obstruction.is_empty():
+		data.add_projected_obstruction(obstruction, 0.0, obstruction_height, false)
+	NavigationServer3D.bake_from_source_geometry_data_async(nm, data, _baked.bind(nm, gen))
+
+## O aviso de "pronto" pode vir de outra linha: o resultado entra na linha principal.
+func _baked(nm: NavigationMesh, gen: int) -> void:
+	_apply_baked.call_deferred(nm, gen)
+
+## Só entra o resultado da geração atual, e só se a região ainda existe (recarregar a cena no meio não dá erro).
+func _apply_baked(nm: NavigationMesh, gen: int) -> void:
+	if gen != _generation or not is_inside_tree():
+		return
 	navigation_mesh = nm
 
 ## Pronto = tem polígonos e o servidor de navegação já juntou o mapa (testado com um caminho de prova).
