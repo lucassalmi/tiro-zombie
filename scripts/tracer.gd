@@ -8,6 +8,8 @@ const STYLES := {
 	"rifle": {"speed": 220.0, "bolt_len": 4.8, "bolt_width": 0.058, "trail_width": 0.015, "glow": 1.0},
 	"pistol": {"speed": 200.0, "bolt_len": 3.0, "bolt_width": 0.05, "trail_width": 0.022, "glow": 1.2},
 	"pellet": {"speed": 180.0, "bolt_len": 1.6, "bolt_width": 0.04, "trail_width": 0.012, "glow": 0.8},
+	# cena final: a câmera fica longe e de lado; o traço é mais grosso e vira de frente para ela
+	"cine": {"speed": 170.0, "bolt_len": 6.0, "bolt_width": 0.16, "trail_width": 0.045, "glow": 1.5},
 }
 const TRAIL_FADE := 0.15
 const CLOSE_STREAK := 0.3 # alvo mais perto que o cano: o traço vira um risco curto até o alvo, nunca para trás
@@ -142,6 +144,14 @@ func advance(delta: float) -> void:
 func _update_visual() -> void:
 	var st: Dictionary = STYLES[style]
 	var up := Vector3.UP if absf(_dir.y) < 0.99 else Vector3.RIGHT
+	if style == "cine":
+		# a fita é chata: de lado (câmera baixa) ela sumia. Aqui ela fica de frente para a câmera
+		var cam := get_viewport().get_camera_3d()
+		if cam != null:
+			var to_cam := cam.global_position - (_from + _dir * (_head * 0.5))
+			var n := to_cam - _dir * to_cam.dot(_dir)
+			if n.length() > 0.01:
+				up = n.normalized()
 	var basis := Basis.looking_at(_dir, up)
 	var tail := tail_distance()
 	_place(_head_mi, basis, tail, _head, st["bolt_width"])
