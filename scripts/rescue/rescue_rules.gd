@@ -16,6 +16,18 @@ const START_MESSAGE_TIME := 3.0
 const RUN_TEXT := "CORRA PARA O HELICÓPTERO"
 const LIGHTS_OFF_TIME := 2.0 # os postes apagam aos poucos
 
+# O helicóptero na partida (segundos que faltam para o pouso)
+const ARRIVE_AT := 20.0 # aparece
+const FIRE_FROM := 15.0 # o atirador começa a atirar
+const FIRE_UNTIL := 4.0 # para e abaixa a M4 (a "lowering" dura 4 s e acaba no pouso)
+const WASH_HEIGHT := 6.0 # abaixo desta altura a hélice já empurra
+const WASH_RADIUS := 9.0 # m do mastro
+const WASH_PUSH := 7.0 # m/s, no meio e na altura 0; cai até 0 na borda
+const REACH := 1.5 # m da porta: chegou
+const GRASS_RADIUS := 8.0 # o mato some em volta do mastro
+const DUST_FADE := 1.0 # a poeira some em tanto tempo depois do pouso
+const CLEAR_MARGIN := 0.4 # quem está embaixo sai da pegada mais esta folga
+
 ## Sorteia um canto de ArenaLayout.HELI_CORNERS entre os 3 que não são o mais perto do soldado.
 static func pick_corner(rng: RandomNumberGenerator, soldier: Vector3) -> int:
 	var nearest := 0

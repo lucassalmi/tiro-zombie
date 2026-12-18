@@ -29,6 +29,7 @@ var world: Node3D
 var arena: Arena
 var zombies_node: Node3D
 var boss_fight: BossFight # só durante (e logo depois) da luta com um boss
+var rescue: Rescue # só no resgate (da chegada do helicóptero até a troca de fase)
 
 var kills := 0
 var pending := 0
@@ -70,6 +71,7 @@ func _ready() -> void:
 	ZombieLook.prewarm()
 	AbominacaoLook.prewarm()
 	ReiLook.prewarm()
+	Helicopter.prewarm()
 
 	fx = Fx.new()
 	fx.name = "Fx"
@@ -272,13 +274,13 @@ func start_boss_test(n: int) -> void:
 	_start_boss()
 
 ## "7r" no Jogar fase.bat: a fase 7 com a horda vencida, direto no resgate, com a bullpup grande e a pistola nível 2.
-func start_rescue_test() -> void:
+func start_rescue_test(corner := -1) -> void:
 	start_phase(Phases.count())
 	campaign.skip_to_rescue()
 	shop.owned.assign(["rifle", ReiDosEsporos.TEST_WEAPON])
 	player.give_primary(ReiDosEsporos.TEST_WEAPON)
 	player.pistol_level = 2
-	_start_rescue()
+	_start_rescue(corner)
 
 ## Caiu o último da fase: paga, avisa e começa a esperar a loja.
 func _phase_done() -> void:
@@ -294,7 +296,7 @@ func _phase_done() -> void:
 # ---------------- resgate ----------------
 
 ## Os 250 da fase 7 caíram: começa a corrida de 60 s. A vida não enche; munição e granadas sim.
-func _start_rescue() -> void:
+func _start_rescue(corner := -1) -> void:
 	pending = campaign.take(RescueRules.START_CALL)
 	player.top_up(RescueRules.MIN_GRENADES)
 	player.sprint_speed = RescueRules.SPRINT
@@ -303,12 +305,27 @@ func _start_rescue() -> void:
 	h["lamps"] = 0.0
 	arena.lighting.go_to(h, RescueRules.LIGHTS_OFF_TIME)
 	hud.notify(RescueRules.START_MESSAGE, RescueRules.START_MESSAGE_TIME)
+	if corner < 0:
+		var rng := RandomNumberGenerator.new()
+		rng.randomize()
+		corner = RescueRules.pick_corner(rng, player.global_position)
+	rescue = Rescue.new()
+	world.add_child(rescue)
+	rescue.start(self, corner)
+	rescue.door_reached.connect(start_ending)
 
 ## Desfaz o que o resgate mudou; toda troca de fase chama isto primeiro.
 func _end_rescue() -> void:
+	if rescue != null:
+		rescue.free_now()
+		rescue = null
 	player.sprint_speed = Player.SPRINT_SPEED
 	player.flashlight_on = true
 	player.untouchable = false
+
+## O soldado chegou à porta: a cena final assume (a Tarefa 9 preenche).
+func start_ending() -> void:
+	pass
 
 func _win() -> void:
 	pending = 0

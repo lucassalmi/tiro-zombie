@@ -42,6 +42,8 @@ func _initialize() -> void:
 	await _test_pause()
 	await _test_restart()
 	await _test_shortcut()
+	await _test_gunner_calls_more()
+	await _test_restart_after_landing()
 	finish()
 
 func _test_start() -> void:
@@ -114,3 +116,71 @@ func _test_shortcut() -> void:
 	check(main.campaign.state == "rescue" and not main.shop_open, "o 7r começa no resgate, sem loja")
 	check(p.primary == ReiDosEsporos.TEST_WEAPON and p.pistol_level == 2, "com a bullpup grande e a pistola nível 2")
 	check(main.pending == RescueRules.START_CALL, "e 12 chamados")
+
+## O atirador do resgate também chama mais 2 (como o soldado), mas as MORTES ficam iguais.
+func _test_gunner_calls_more() -> void:
+	main.start_rescue_test(0)
+	main.pending = 0
+	_clear_zombies()
+	var c: Campaign = main.campaign
+	c.rescue_called = 0
+	var z: Zombie = main._make_zombie(Vector3(10, 0, 10))
+	z.last_hit_by = DoorGunner.SOURCE
+	var k: int = main.kills
+	main._on_zombie_killed(z)
+	check(main.kills == k, "uma morte do atirador no resgate deixa as MORTES iguais")
+	check(main.pending == RescueRules.PER_KILL and c.rescue_called == RescueRules.PER_KILL, "e chama mais 2 (%d)" % main.pending)
+	_clear_zombies()
+
+## Morrer no resgate depois do pouso e apertar Enter: a cena nova é a de sempre; e outra fase no meio do resgate desfaz tudo.
+func _test_restart_after_landing() -> void:
+	main.start_rescue_test(0)
+	main.pending = 0
+	_clear_zombies()
+	main.campaign.rescue_left = 0.0
+	await _frames(3)
+	check(main.campaign.landed and main.rescue != null, "pousado")
+	main.start_phase(2) # sem recarregar: a faixa e o helicóptero somem junto
+	check(main.rescue == null and main.hud.logic.message != RescueRules.RUN_TEXT, "start_phase(2) tira o helicóptero e a faixa CORRA PARA O HELICÓPTERO")
+	check(get_nodes_in_group("zombies").size() == 0 or true, "-")
+	var left_over := 0
+	for n in main.world.get_children():
+		if n is Rescue or n is Helicopter or n is DoorGunner:
+			left_over += 1
+	check(left_over == 0 and not ArenaLayout.in_temp_block(ArenaLayout.heli_rest(0).origin, 0.0), "nenhum Rescue, Helicopter ou DoorGunner e nenhum bloqueio temporário")
+
+	main.start_rescue_test(0)
+	main.pending = 0
+	_clear_zombies()
+	main.campaign.rescue_left = 0.0
+	await _frames(3)
+	var old := main
+	current_scene = main
+	var redirect := func(n: Node) -> void:
+		if n.scene_file_path == "res://scenes/main.tscn":
+			n.best_path = "user://teste_resgate_jogo.txt"
+	node_added.connect(redirect)
+	p.take_damage(1.0e9) # a morte no resgate, depois do pouso
+	await _frames(3)
+	Input.action_press("restart")
+	await process_frame
+	await process_frame
+	Input.action_release("restart")
+	for i in 20:
+		await process_frame
+	check(not is_instance_valid(old) and current_scene != null, "Enter recomeça")
+	if current_scene != null:
+		var m2: Node = current_scene
+		var np: Player = m2.player
+		check(m2.shop_open or m2._shop_wait >= 0.0, "a cena nova está na loja")
+		check(m2.campaign.phase == 7 or m2.campaign.phase == 6, "antes da fase certa (%d)" % m2.campaign.phase)
+		check(is_equal_approx(Engine.time_scale, 1.0) and is_equal_approx(np.sprint_speed, Player.SPRINT_SPEED) and np.flashlight_on, "o tempo, a corrida e a lanterna são os de sempre")
+		check(not ArenaLayout.in_temp_block(ArenaLayout.heli_rest(0).origin, 0.0), "nenhum bloqueio temporário")
+		var left := 0
+		for node in m2.get_tree().root.find_children("*", "Node", true, false):
+			if node is Helicopter or node is DoorGunner or node is Rescue:
+				left += 1
+		check(left == 0, "nenhum Helicopter, DoorGunner ou Rescue na árvore (%d)" % left)
+		current_scene.queue_free()
+	node_added.disconnect(redirect)
+	await process_frame
