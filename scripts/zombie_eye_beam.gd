@@ -32,41 +32,61 @@ void fragment() {
 """
 
 static var _mesh: CylinderMesh
+static var _materials := {} # cor do feixe -> material (os magros dividem um; o Rei usa outro)
 
-## Prende o feixe (apagado) no osso da cabeça e põe o ajuste que levanta o rosto. Chame depois de pôr a escala no modelo.
+## O feixe vermelho do magro, preso (apagado) ao osso da cabeça dele, mais o ajuste que levanta o rosto.
+## Chame depois de pôr a escala no modelo.
 static func attach(model_root: Node3D, skeleton: Skeleton3D) -> Node3D:
+	var body := ZombieLook.TARGET_HEIGHT / model_root.scale.x # altura do corpo antes da escala
+	var eyes: Array[Vector3] = []
+	for side in [-1.0, 1.0]:
+		eyes.append(Vector3(side * EYE_SIDE, EYE_HEIGHT, EYE_FORWARD) * body)
+	var holder := attach_at(model_root, skeleton, eyes, COLOR)
+	var lift := ZombieHeadRaise.new()
+	lift.name = ZombieHeadRaise.NODE_NAME
+	skeleton.add_child(lift)
+	return holder
+
+## O feixe (apagado) em olhos que o chamador mediu: `eyes_root` são os dois pontos no espaço da raiz do modelo,
+## sem escala, com o rosto olhando para +Z. Preso ao osso `head_bone`, com o mesmo cone, só que na cor dada.
+## Chame depois de pôr a escala no modelo.
+static func attach_at(model_root: Node3D, skeleton: Skeleton3D, eyes_root: Array[Vector3], color: Color, head_bone := ZombieLook.HEAD) -> Node3D:
 	var holder := BoneAttachment3D.new()
 	holder.name = NODE_NAME
 	skeleton.add_child(holder)
-	holder.bone_name = ZombieLook.HEAD
+	holder.bone_name = head_bone
 	holder.visible = false
 
 	var scale := model_root.scale.x
-	var body := ZombieLook.TARGET_HEIGHT / scale # altura do corpo antes da escala
+	var head_rest := _rest_in_root(model_root, skeleton, skeleton.find_bone(head_bone))
+	var tilt := deg_to_rad(TILT_DEG)
+	var forward := Vector3(0.0, -sin(tilt), cos(tilt)) # o rosto olha para +Z antes do giro do zombie.gd
+	var up := -forward # o +Y do cilindro é a ponta fina, que fica no olho
+	var basis := Basis(Vector3.RIGHT, up, Vector3.RIGHT.cross(up)).scaled(Vector3.ONE / scale)
+	for eye in eyes_root:
+		var cone := MeshInstance3D.new()
+		cone.mesh = _cone()
+		if color != COLOR:
+			cone.set_surface_override_material(0, _material(color))
+		cone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		cone.layers = ZombieLook.RENDER_LAYER
+		cone.transform = head_rest.affine_inverse() * Transform3D(basis, eye + forward * (LENGTH * 0.5 / scale))
+		holder.add_child(cone)
+	return holder
+
+## Leva um ponto do espaço da raiz do modelo (sem escala) para o espaço do osso, na pose de descanso.
+static func to_bone_rest(model_root: Node3D, skeleton: Skeleton3D, bone: int, root_point: Vector3) -> Vector3:
+	return _rest_in_root(model_root, skeleton, bone).affine_inverse() * root_point
+
+## O osso em repouso, no espaço da raiz do modelo.
+static func _rest_in_root(model_root: Node3D, skeleton: Skeleton3D, bone: int) -> Transform3D:
 	var to_root := Transform3D.IDENTITY
 	var n: Node = skeleton
 	while n != null and n != model_root:
 		if n is Node3D:
 			to_root = (n as Node3D).transform * to_root
 		n = n.get_parent()
-	var head_rest := to_root * skeleton.get_bone_global_rest(skeleton.find_bone(ZombieLook.HEAD))
-
-	var tilt := deg_to_rad(TILT_DEG)
-	var forward := Vector3(0.0, -sin(tilt), cos(tilt)) # o rosto olha para +Z antes do giro do zombie.gd
-	var up := -forward # o +Y do cilindro é a ponta fina, que fica no olho
-	var basis := Basis(Vector3.RIGHT, up, Vector3.RIGHT.cross(up)).scaled(Vector3.ONE / scale)
-	for side in [-1.0, 1.0]:
-		var eye := Vector3(side * EYE_SIDE, EYE_HEIGHT, EYE_FORWARD) * body
-		var cone := MeshInstance3D.new()
-		cone.mesh = _cone()
-		cone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		cone.layers = ZombieLook.RENDER_LAYER
-		cone.transform = head_rest.affine_inverse() * Transform3D(basis, eye + forward * (LENGTH * 0.5 / scale))
-		holder.add_child(cone)
-	var lift := ZombieHeadRaise.new()
-	lift.name = ZombieHeadRaise.NODE_NAME
-	skeleton.add_child(lift)
-	return holder
+	return to_root * skeleton.get_bone_global_rest(bone)
 
 static func set_on(model_root: Node3D, on: bool) -> void:
 	var beam := model_root.find_child(NODE_NAME, true, false) as Node3D
@@ -76,22 +96,28 @@ static func set_on(model_root: Node3D, on: bool) -> void:
 	if lift != null:
 		lift.on = on
 
-## Malha e material são um só para todos os magros.
+## A malha é uma só para todos; o material (na cor do magro) vai nela.
 static func _cone() -> CylinderMesh:
 	if _mesh != null:
 		return _mesh
-	var shader := Shader.new()
-	shader.code = SHADER
-	var material := ShaderMaterial.new()
-	material.shader = shader
-	material.set_shader_parameter("beam_color", COLOR)
-	material.set_shader_parameter("strength", STRENGTH)
-	material.set_shader_parameter("height", LENGTH)
 	_mesh = CylinderMesh.new()
 	_mesh.top_radius = TIP_RADIUS
 	_mesh.bottom_radius = tan(deg_to_rad(HALF_ANGLE_DEG)) * LENGTH
 	_mesh.height = LENGTH
 	_mesh.radial_segments = 12
 	_mesh.rings = 1
-	_mesh.material = material
+	_mesh.material = _material(COLOR)
 	return _mesh
+
+## Um material por cor: o feixe de cada cor divide o dele.
+static func _material(color: Color) -> ShaderMaterial:
+	if not _materials.has(color):
+		var shader := Shader.new()
+		shader.code = SHADER
+		var material := ShaderMaterial.new()
+		material.shader = shader
+		material.set_shader_parameter("beam_color", color)
+		material.set_shader_parameter("strength", STRENGTH)
+		material.set_shader_parameter("height", LENGTH)
+		_materials[color] = material
+	return _materials[color]

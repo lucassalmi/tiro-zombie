@@ -67,6 +67,7 @@ func _ready() -> void:
 	arena.build()
 	ZombieLook.prewarm()
 	AbominacaoLook.prewarm()
+	ReiLook.prewarm()
 
 	fx = Fx.new()
 	fx.name = "Fx"

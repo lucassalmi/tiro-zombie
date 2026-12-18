@@ -82,6 +82,7 @@ func _boss() -> Node3D:
 ## A terra rachando e ele saindo não travam o jogo: o modelo já vem carregado e a rachadura é feita à parte.
 func _test_no_stall_on_arrival() -> void:
 	check(AbominacaoLook._library != null, "o jogo já carrega o chefe quando abre")
+	check(ReiLook._library != null, "e já carrega o Rei dos Esporos também")
 	check(GroundBreakMaterials._cracks_shader != null and GroundBreakMaterials._pit_shader != null and GroundBreakMaterials._dust_material != null, "e já deixa prontos os desenhos do chão e da poeira")
 	_kill_last()
 	var worst := 0.0

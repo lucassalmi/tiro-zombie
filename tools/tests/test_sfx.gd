@@ -7,6 +7,7 @@ const NAMES := [
 	"ak", "shotgun", "shotgun_combat", "bullpup", "bullpup_big", "mag_out", "mag_in", "bolt",
 	"pistol_mag_out", "pistol_mag_in", "pistol_bolt", "pump", "shell",
 	"boss_roar_long", "boss_roar", "boss_hit", "boss_pain", "boss_death", "boss_crash", "ground_rumble", "ground_burst",
+	"rei_scream_long", "rei_scream", "rei_pain", "rei_death", "rei_spit", "rei_splat", "spore_burst",
 ]
 
 func _initialize() -> void:

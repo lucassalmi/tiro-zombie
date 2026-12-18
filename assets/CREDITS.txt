@@ -173,3 +173,16 @@ O Abominação (boss da fase 3)
   - boss_death_1.ogg : "Zombie scream" - autor: mrsoundguy84859983975479387597 - https://freesound.org/s/678437/ - CC0
   - boss_crash_1.ogg : "Wall Street Crash" - autor: MagnusWaker - https://freesound.org/s/697736/ - CC0
   - ground_rumble_1.ogg, ground_burst_1.ogg : feitos dos sons de terra e de explosão que o jogo já tinha.
+
+O Rei dos Esporos (boss da fase 6)
+- Modelo: "Necromorph Horror Creature - Dead Space Inspired", de adhamasalah - CC BY 4.0 (exige crédito) - https://sketchfab.com/3d-models/necromorph-horror-creature-dead-space-inspired-9c3a86c5ffed48ba86ba53712812f307
+  Mudado: de muitos para 24 mil triângulos, tentáculos encolhidos para brotos, pele verde de fungo nova, esqueleto e animações do Mixamo.
+- Animações: Mixamo (Adobe) - https://www.mixamo.com . Andar, dor e morte foram feitas pelo Opus a partir das do Mixamo.
+- Sons (cortados, afinados no mesmo tom e nivelados pelo Opus):
+  - rei_scream_long_1.ogg : "inhuman screech" - autor: Wolfsinger - https://freesound.org/s/25713/ - CC BY (exige crédito)
+  - rei_scream_1.ogg, rei_scream_2.ogg, rei_scream_3.ogg : "crazy creature screeching 1_1" e "1_3" - autor: Joao_Janz - https://freesound.org/s/483763/ e https://freesound.org/s/483761/ - CC0
+  - rei_pain_1.ogg, rei_pain_2.ogg, rei_pain_3.ogg : "s_pain_slith" - autor: Andromadax24 - https://freesound.org/s/177451/ , https://freesound.org/s/177438/ e https://freesound.org/s/177441/ - CC BY (exige crédito)
+  - rei_death_1.ogg : "s_death_slith_01" - autor: Andromadax24 - https://freesound.org/s/177428/ - CC BY (exige crédito)
+  - rei_spit_1.ogg, rei_spit_2.ogg, rei_spit_3.ogg : "gross monster spitting belching effect 02" - autor: rubberduck9999 - https://freesound.org/s/676317/ - CC0; "zombiespit" - autor: goony124 - https://freesound.org/s/712957/ - CC BY (exige crédito)
+  - rei_splat_1.ogg, rei_splat_2.ogg : "wet splat 1" - autor: nebulasnails - https://freesound.org/s/495118/ - CC0; "splatsquish 2" - autor: mrickey13 - https://freesound.org/s/515619/ - CC0
+  - spore_burst_1.ogg, spore_burst_2.ogg, spore_burst_3.ogg : "steam_burst" - autor: pengo_au - https://freesound.org/s/90143/ - CC0; "poof of smoke" - autor: Planman - https://freesound.org/s/208111/ - CC0; "carbonation release and fizz" - autor: baidonovan - https://freesound.org/s/187332/ - CC0

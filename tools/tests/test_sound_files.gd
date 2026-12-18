@@ -11,6 +11,7 @@ const MIN_VARIATIONS := {
 	"mag_out": 1, "mag_in": 1, "bolt": 1, "pistol_mag_out": 1, "pistol_mag_in": 1, "pistol_bolt": 1, "pump": 3, "shell": 1, "dry_fire": 1, "ammo_pickup": 1,
 	"boss_roar_long": 1, "boss_roar": 6, "boss_hit": 1, "boss_pain": 3, "boss_death": 1, "boss_crash": 1,
 	"ground_rumble": 1, "ground_burst": 1,
+	"rei_scream_long": 1, "rei_scream": 3, "rei_pain": 3, "rei_death": 1, "rei_spit": 3, "rei_splat": 2, "spore_burst": 3,
 }
 
 func _initialize() -> void:
