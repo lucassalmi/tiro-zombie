@@ -8,6 +8,7 @@ const MAX_CRAWLERS := 6 # no máximo tantas metades rastejando ao mesmo tempo
 const CRAWL_TIME := 3.0 # quanto tempo a metade rasteja
 const CRAWL_SPEED := 0.6 # m/s
 const CRAWL_TUNNEL_MARGIN := 0.2 # a metade rastejando não passa para cima da boca de um túnel: para a esta folga da beira
+const CRAWL_BODY_REACH := 1.3 # o corpo deitado vai até tanto à frente do quadril (cabeça ~0,6 m, mãos até ~1,3 m)
 const CRAWL_SINK_TIME := 1.5 # depois de parar, afunda no chão e some
 const CRAWL_BLOOD_HEIGHT := 0.9 # altura do jato de sangue na cintura
 const RISE_DEPTH := 1.9 # começa tanto abaixo do chão e sobe
@@ -244,7 +245,7 @@ func _die(dir: Vector3, by_grenade: bool) -> void:
 	remove_from_group("zombies")
 	main.fx.blood_decal(global_position + dir * 0.6, randf_range(1.4, 2.2))
 	main.sfx.play_at("zombie_death", global_position, -4.0)
-	if by_grenade and get_tree().get_nodes_in_group("crawlers").size() < MAX_CRAWLERS:
+	if by_grenade and get_tree().get_nodes_in_group("crawlers").size() < MAX_CRAWLERS and not _body_over_tunnel(global_position, 0.0):
 		# a explosão leva as pernas: a metade de cima rasteja uns segundos e some
 		state = "crawl"
 		add_to_group("crawlers")
@@ -257,6 +258,19 @@ func _die(dir: Vector3, by_grenade: bool) -> void:
 		ZombieEyeBeam.set_on(model, false)
 	killed.emit(self)
 
+## O corpo deitado (quadril, cabeça, mãos) vai até CRAWL_BODY_REACH à frente do quadril, na direção do soldado: algum desses pontos
+## em cima de uma boca de túnel enfiaria o tronco na mureta e os braços por cima do poço.
+func _body_over_tunnel(hip: Vector3, margin: float) -> bool:
+	var front := Vector3.ZERO
+	if target != null and is_instance_valid(target):
+		front = target.global_position - hip
+		front.y = 0.0
+		front = front.normalized()
+	for k in [0.0, 0.5, 1.0]:
+		if ArenaLayout.in_any_tunnel(hip + front * (CRAWL_BODY_REACH * float(k)), margin):
+			return true
+	return false
+
 ## Metade rastejando: anda reto para o soldado, sem navegação nem colisão; depois afunda e some.
 func _crawl(delta: float) -> void:
 	if _t < CRAWL_TIME:
@@ -265,7 +279,7 @@ func _crawl(delta: float) -> void:
 			to.y = 0.0
 			if to.length() > 0.05:
 				var step := to.normalized() * CRAWL_SPEED * delta
-				if not ArenaLayout.in_any_tunnel(global_position + step, CRAWL_TUNNEL_MARGIN): # na beira de uma boca ela para
+				if not _body_over_tunnel(global_position + step, CRAWL_TUNNEL_MARGIN): # na beira de uma boca ela para (corpo todo, não só o quadril)
 					global_position += step
 				_face_target(delta, 6.0)
 		global_position.y = 0.0

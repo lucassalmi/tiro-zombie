@@ -26,6 +26,7 @@ func _initialize() -> void:
 	main.sfx.played.connect(func(sound: String, _positional: bool) -> void: groans.append(sound))
 	_test_built()
 	_test_merged_pieces()
+	_test_deep_light_reach()
 	_test_collision_shapes()
 	await _test_shots()
 	await _test_lights()
@@ -130,6 +131,39 @@ func _test_merged_pieces() -> void:
 				joined_cast += 1 if (mi as MeshInstance3D).cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON else 0
 		check(joined == 3 and joined_cast == joined, "%s: 3 malhas juntas (degrau, concreto e metal), todas projetam sombra como antes (%d de %d)" % [id, joined_cast, joined])
 	check(mesh_ids.size() <= MAX_DRAW_UNITS, "as 4 bocas dividem as mesmas malhas (%d malhas no total)" % mesh_ids.size())
+
+## A luz do corredor fica 2,4 m para trás do muro (do lado de fora da arena) e não tem sombra: se acendesse tudo, pintaria de
+## laranja a cara de fora do muro e a cerca. Ela só acende as peças da própria boca.
+func _test_deep_light_reach() -> void:
+	for m in tunnels:
+		var id := String(m.name)
+		var mask := m.deep_light.light_cull_mask
+		check(mask != 0 and mask & 1 == 0, "%s: a luz do corredor não acende a camada normal do jogo (máscara %d)" % [id, mask])
+		var model_meshes := 0
+		var model_ok := 0
+		for mi in (m.get_node("Modelo") as Node3D).find_children("*", "MeshInstance3D", true, false):
+			model_meshes += 1
+			var layers := (mi as MeshInstance3D).layers
+			model_ok += 1 if layers & mask != 0 and layers & 1 != 0 else 0
+		check(model_meshes > 0 and model_ok == model_meshes, "%s: todas as peças da boca recebem a luz do corredor e seguem na camada normal (%d de %d)" % [id, model_ok, model_meshes])
+		check(m.entrance_light.light_cull_mask & 1 != 0, "%s: a luz da entrada segue acendendo a arena" % id)
+	var mask := tunnels[0].deep_light.light_cull_mask
+	var walls := 0
+	var wall_hit := 0
+	var other_hit := 0
+	for child in main.arena.get_children():
+		if child is StaticBody3D:
+			for mi in child.find_children("*", "MeshInstance3D", true, false):
+				walls += 1
+				wall_hit += 1 if (mi as MeshInstance3D).layers & mask != 0 else 0
+	for g in main.arena.find_children("*", "GeometryInstance3D", true, false):
+		var node := g as GeometryInstance3D
+		if not tunnels.any(func(t: TunnelMouth) -> bool: return t.is_ancestor_of(node)) and node.layers & mask != 0:
+			other_hit += 1
+	var fence := main.arena.find_child("Fence", true, false) as GeometryInstance3D
+	check(walls >= 4 and wall_hit == 0, "a luz do corredor não acende os muros nem os obstáculos (%d peças sólidas achadas, %d acesas)" % [walls, wall_hit])
+	check(fence != null and fence.layers & mask == 0, "nem a cerca em cima do muro")
+	check(other_hit == 0, "e nenhuma outra peça da arena (chão, mato, obstáculos...): %d acesas" % other_hit)
 
 func _test_collision_shapes() -> void:
 	for m in tunnels:

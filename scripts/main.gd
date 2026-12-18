@@ -450,7 +450,7 @@ func _is_hidden(p: Vector3) -> bool:
 
 ## Nasce perto da boca de um túnel, fora da tela, e a boca geme (a regra toda é do SpawnPicker).
 func _spawn_zombie() -> void:
-	var spot := SpawnPicker.pick(_spawn_rng, player.global_position, _is_hidden)
+	var spot := SpawnPicker.pick(_spawn_rng, player.global_position, _is_hidden, player.velocity)
 	var z := _make_zombie(spot["pos"])
 	z.killed.connect(_on_zombie_killed)
 	if spot["tunnel"] >= 0:

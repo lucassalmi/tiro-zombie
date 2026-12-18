@@ -13,11 +13,13 @@ const FALLBACK_TRIES := 40 # tentativas em qualquer lugar fora da tela
 const OLD_RULE_TRIES := 30 # a regra de antes, quando nada está fora da tela
 const SCREEN_SLACK := 0.05 # a folga da borda da tela, em fração dela
 const HEAD_HEIGHT := 1.8
+const RISE_LOOKAHEAD := 0.9 # a subida do chão (0,8 s) e a terra (0,9 s): o ponto tem que ficar fora da tela até aqui, com o soldado andando
 const RING_HALF_ANGLE := PI / 2.0 # o anel é o meio círculo que olha para dentro da arena
 
 ## Devolve {"pos": Vector3, "tunnel": int}; tunnel = -1 quando o ponto não veio de um túnel.
-## `is_hidden.call(p) -> bool` diz se o ponto do chão está fora da tela.
-static func pick(rng: RandomNumberGenerator, soldier: Vector3, is_hidden: Callable) -> Dictionary:
+## `is_hidden.call(p) -> bool` diz se o ponto do chão está fora da tela. `velocity` é a do soldado: a câmera anda com ele durante a subida,
+## então o ponto também tem que estar fora da tela de onde ela vai estar quando a subida acabar.
+static func pick(rng: RandomNumberGenerator, soldier: Vector3, is_hidden: Callable, velocity: Vector3 = Vector3.ZERO) -> Dictionary:
 	var open: Array[int] = []
 	for i in ArenaLayout.TUNNELS.size():
 		open.append(i)
@@ -26,12 +28,12 @@ static func pick(rng: RandomNumberGenerator, soldier: Vector3, is_hidden: Callab
 		var t: Dictionary = ArenaLayout.TUNNELS[index]
 		for k in SPOT_TRIES:
 			var p := ring_point(t, rng)
-			if spot_ok(p, soldier, is_hidden):
+			if spot_ok(p, soldier, is_hidden, velocity):
 				return {"pos": p, "tunnel": index}
 		open.erase(index)
 	for k in FALLBACK_TRIES:
 		var p := _random_point(rng)
-		if spot_ok(p, soldier, is_hidden):
+		if spot_ok(p, soldier, is_hidden, velocity):
 			return {"pos": p, "tunnel": -1}
 	return {"pos": _old_rule(rng, soldier), "tunnel": -1}
 
@@ -54,7 +56,7 @@ static func ring_point(t: Dictionary, rng: RandomNumberGenerator) -> Vector3:
 	return Vector3(mouth.x + cos(angle) * radius, 0.0, mouth.z + sin(angle) * radius)
 
 ## Dentro da arena (longe do muro), fora dos obstáculos e das bocas, longe do soldado e fora da tela.
-static func spot_ok(p: Vector3, soldier: Vector3, is_hidden: Callable) -> bool:
+static func spot_ok(p: Vector3, soldier: Vector3, is_hidden: Callable, velocity: Vector3 = Vector3.ZERO) -> bool:
 	var limit := ArenaLayout.HALF_SIZE - ArenaLayout.SPAWN_WALL_MARGIN
 	if absf(p.x) > limit or absf(p.z) > limit:
 		return false
@@ -62,7 +64,10 @@ static func spot_ok(p: Vector3, soldier: Vector3, is_hidden: Callable) -> bool:
 		return false
 	if Vector2(p.x - soldier.x, p.z - soldier.z).length() < MIN_SOLDIER_DISTANCE:
 		return false
-	return is_hidden.call(p)
+	if not is_hidden.call(p):
+		return false
+	var drift := Vector3(velocity.x, 0.0, velocity.z) * RISE_LOOKAHEAD # a câmera anda com o soldado: o ponto fica onde ela estará
+	return drift.length() < 0.1 or is_hidden.call(p - drift)
 
 ## Sorteia um túnel entre os que ainda não foram descartados, com chance proporcional ao peso.
 static func _draw_tunnel(rng: RandomNumberGenerator, soldier: Vector3, open: Array[int]) -> int:

@@ -23,6 +23,7 @@ func _initialize() -> void:
 	_test_more_chance_near()
 	_test_middle()
 	_test_only_where_unseen()
+	_test_moving_soldier()
 	_test_no_tunnel_serves()
 	_test_nothing_off_screen()
 	_test_same_seed()
@@ -91,6 +92,33 @@ func _test_only_where_unseen() -> void:
 			wrong_side += 1
 	check(north_draws == 0, "só nasce onde não se vê: nenhum sorteio no túnel do norte (%d)" % north_draws)
 	check(wrong_side == 0, "e todo ponto fica do lado escondido (%d fora)" % wrong_side)
+
+## A subida leva ~0,8 s: com o soldado andando, o ponto tem que continuar fora da tela quando a câmera chegar lá.
+## A tela de mentira é uma caixa em volta do soldado (8,6 m para o norte, 10,7 m para os lados, 10 m para o sul).
+func _screen_box(center: Vector3) -> Callable:
+	return func(p: Vector3) -> bool: return absf(p.x - center.x) > 10.7 or p.z < center.z - 8.6 or p.z > center.z + 10.0
+
+func _test_moving_soldier() -> void:
+	var north: Dictionary = ArenaLayout.TUNNELS[_tunnel_index("tunel_norte")]
+	var soldier := ArenaLayout.tunnel_mouth(north) + ArenaLayout.tunnel_dir(north) * 11.0
+	for speed in [4.8, 7.8]: # andando e correndo, para a boca
+		var velocity := ArenaLayout.tunnel_dir(north) * -float(speed)
+		var later := _screen_box(soldier + velocity * SpawnPicker.RISE_LOOKAHEAD)
+		var now := _screen_box(soldier)
+		var shown := 0
+		var from_north := 0
+		for s in 400:
+			var spot := SpawnPicker.pick(_rng(s), soldier, now, velocity)
+			var p: Vector3 = spot["pos"]
+			if spot["tunnel"] >= 0:
+				shown += 0 if later.call(p) else 1
+				from_north += 1 if spot["tunnel"] == _tunnel_index("tunel_norte") else 0
+		check(shown == 0, "soldado a %.1f m/s para a boca: nenhum ponto aparece na tela antes da subida acabar (%d de 400)" % [speed, shown])
+		check(from_north < 400, "e a boca para onde ele corre não fica como única fonte (%d de 400 vieram dela)" % from_north)
+	# parado, nada muda: a mesma semente dá o mesmo ponto com e sem a velocidade zero
+	var a := SpawnPicker.pick(_rng(5), soldier, _screen_box(soldier))
+	var b := SpawnPicker.pick(_rng(5), soldier, _screen_box(soldier), Vector3.ZERO)
+	check(a["pos"] == b["pos"] and a["tunnel"] == b["tunnel"], "parado, o ponto é o mesmo de antes")
 
 ## Nenhum anel serve (todos longe do quadrado onde se esconde): o ponto vem de qualquer lugar fora da tela.
 func _test_no_tunnel_serves() -> void:

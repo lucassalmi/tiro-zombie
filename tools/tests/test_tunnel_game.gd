@@ -116,16 +116,23 @@ func _test_standing_on_the_mouth() -> void:
 	var close := 0
 	var seen := 0
 	var by_north := 0
+	var from_others := 0
 	for z in born:
 		var p := z.global_position
 		close += 1 if Vector2(p.x - soldier.x, p.z - soldier.z).length() < FAR_ENOUGH else 0
 		seen += 1 if BossScreen.on_screen(cam, p) or BossScreen.on_screen(cam, p + HEAD) else 0
 		var mouth := ArenaLayout.tunnel_mouth(north)
 		by_north += 1 if Vector2(p.x - mouth.x, p.z - mouth.z).length() < SpawnPicker.RING_MAX else 0
+		for i in range(1, ArenaLayout.TUNNELS.size()): # os outros três túneis: cada um nasce no anel da sua boca
+			var other := ArenaLayout.tunnel_mouth(ArenaLayout.TUNNELS[i])
+			if Vector2(p.x - other.x, p.z - other.z).length() <= NEAR_MOUTH:
+				from_others += 1
+				break
 	check(born.size() == 40, "parado na boca: 40 nasceram (%d)" % born.size())
 	check(close == 0, "parado na boca: ninguém a menos de 13 m (%d)" % close)
 	check(seen == 0, "parado na boca: ninguém na tela (%d)" % seen)
 	check(by_north == 0, "parado na boca: ninguém a menos de 8 m da boca do norte (%d)" % by_north)
+	check(from_others == born.size(), "parado na boca: todos nascem no anel de um dos outros 3 túneis, não em ponto solto (%d de %d)" % [from_others, born.size()])
 	await _clear_zombies()
 
 # ---------------- gemido ----------------
@@ -190,31 +197,53 @@ func _test_around_the_mouth() -> void:
 	check(over == 0, "e nunca passa por cima da boca (%d quadros)" % over)
 	await _clear_zombies()
 
-## Review Focus 5: a metade rastejando para na beira da boca.
+## Review Focus 5: a metade rastejando para antes de o corpo (cabeça e braços, até ~1,3 m à frente do quadril) chegar na boca.
+func _body_over_mouth(z: Zombie, to: Vector3) -> bool:
+	var dir := to - z.global_position
+	dir.y = 0.0
+	dir = dir.normalized()
+	for reach in [0.0, Zombie.CRAWL_BODY_REACH * 0.5, Zombie.CRAWL_BODY_REACH]:
+		if ArenaLayout.in_any_tunnel(z.global_position + dir * float(reach), 0.0):
+			return true
+	return false
+
 func _test_crawling_half() -> void:
 	var t: Dictionary = ArenaLayout.TUNNELS[0] # norte
 	var pos: Vector3 = t["pos"]
 	var d := ArenaLayout.tunnel_dir(t)
 	var side := _side(t)
-	await _settle(pos + d * 2.0 - side * 4.0)
-	var z: Zombie = main._make_zombie(pos + d * 2.0 + side * 2.4)
+	var soldier := pos + d * 2.0 - side * 4.0
+	await _settle(soldier)
+	# longe: rasteja e para com o corpo todo fora da boca
+	var z: Zombie = main._make_zombie(pos + d * 2.0 + side * 4.4)
 	var guard := 0
 	while z.state == "rise" and guard < 600:
 		await physics_frame
 		guard += 1
 	check(z.state != "rise", "o infectado terminou de subir")
+	var start_x := z.global_position.x
 	z.explode_damage(z.hp + 1.0, side)
 	check(z.state == "crawl", "a granada deixa só a metade rastejando (%s)" % z.state)
 	var over := 0
-	var start := z.global_position
 	var frames := 0
 	while is_instance_valid(z) and z.state == "crawl" and frames < 600:
 		await physics_frame
 		frames += 1
 		if is_instance_valid(z):
-			over += 1 if ArenaLayout.in_any_tunnel(z.global_position, 0.0) else 0
-	check(over == 0, "a metade rastejando nunca fica em cima da boca (%d quadros)" % over)
+			over += 1 if _body_over_mouth(z, soldier) else 0
+	check(over == 0, "a metade rastejando nunca põe cabeça nem braços em cima da boca (%d quadros)" % over)
 	check(frames > 100, "e rasteja por uns segundos (%d quadros)" % frames)
+	if is_instance_valid(z):
+		check(absf(start_x - z.global_position.x) > 0.4, "e andou um pouco antes de parar (%.2f m)" % absf(start_x - z.global_position.x))
+	await _clear_zombies()
+	# colado na boca, com o soldado do outro lado: o corpo já cairia em cima dela, então morre normal (sem rastejar)
+	var near: Zombie = main._make_zombie(pos + d * 2.0 + side * 2.4)
+	guard = 0
+	while near.state == "rise" and guard < 600:
+		await physics_frame
+		guard += 1
+	near.explode_damage(near.hp + 1.0, side)
+	check(near.state == "dead" and not near.is_in_group("crawlers"), "colado na boca a granada mata normal, sem metade rastejando (%s)" % near.state)
 	await _clear_zombies()
 
 # ---------------- a horda é a mesma ----------------

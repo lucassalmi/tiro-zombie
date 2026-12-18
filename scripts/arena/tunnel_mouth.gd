@@ -13,6 +13,10 @@ const BULB_MATERIAL := "LuzLampada"
 const FUNGUS_NODE := "Fungo"
 const NO_SHADOW_NODES: Array[String] = ["Fungo"] # sem sombra, e fica separado na junção das peças (cada boca tem o seu material)
 
+## Camada de render só das peças da boca: a luz do corredor acende só ela (fica 2,4 m atrás do muro, do lado de fora, e não tem
+## sombra: acendendo tudo pintaria de laranja a cara de fora do muro e a cerca). A 1 é a do jogo; a 2 é dos infectados e a 4 do soldado.
+const MODEL_LIGHT_LAYER := 8
+
 const LIGHT_COLOR := Color(1.0, 0.70, 0.36)
 const ENTRANCE_ENERGY := 1.4
 const ENTRANCE_RANGE := 4.0
@@ -82,8 +86,11 @@ func setup(p_row: Dictionary) -> void:
 	_merge_pieces(model)
 	add_child(model)
 	_build_collision()
+	for mi in model.find_children("*", "MeshInstance3D", true, false):
+		(mi as MeshInstance3D).layers |= MODEL_LIGHT_LAYER # segue na camada 1 e entra na da luz do corredor
 	entrance_light = _build_light(model, ENTRANCE_POINT, ENTRANCE_ENERGY, ENTRANCE_RANGE)
 	deep_light = _build_light(model, DEEP_POINT, DEEP_ENERGY, DEEP_RANGE)
+	deep_light.light_cull_mask = MODEL_LIGHT_LAYER
 	_own_bulb_material(model)
 	_own_fungus_material(model)
 	_cut_shadows(model)
