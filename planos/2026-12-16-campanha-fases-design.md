@@ -128,7 +128,7 @@ Total: 960 infectados, mais até 450 no resgate.
     - fica **tonto 2 s**, e durante esse tempo todo dano nele vale o dobro
   - **Se não bater em nada:** freia em meio segundo e volta a andar.
 - **Soco de perto:** quando o soldado está a até 2,2 m, ele dá um tapa com as garras, que tira 20 e empurra. Fica 1,5 s sem socar de novo.
-- **Vida:** **6.000**, que são uns 6 pentes de AK com ele parado (pedido do Lucas; a AK da fase 3 tira 34 por tiro, com pente de 30).
+- **Vida:** **10.540** (decisão do Lucas em 17/12: mais vida no boss, não menos dano nas armas). São 310 dos 330 tiros do pente total da AK (34 por tiro, pente de 30): quem mira bem sobra pouca bala; a pistola tem o mesmo dano e munição sem fim.
 - **Tiro não faz ele cambalear.**
 - **Granada** *(decisão do Opus, para ela ser "a melhor arma contra ele", como combinado)*:
   - vale 4 vezes contra ele: uma granada bem colada tira uns 1.080, mais ou menos um pente
@@ -349,7 +349,7 @@ Como no Abominação, tudo o que ele faz de importante acontece **dentro da tela
   - anda a 1,6 m/s
   - chama a cada 5 s, com até **24** extras vivos
   - cospe **3 bolas em leque**: uma no soldado e duas a 2,5 m para cada lado dele, cada uma com o seu círculo e caindo ao mesmo tempo
-- **Vida:** **8.000**, uns 4 pentes do bullpup grande (35 por tiro, pente de 60) com ele parado.
+- **Vida:** **12.000** (decisão do Lucas em 17/12). São 343 dos 420 tiros do bullpup grande (35 por tiro, pente de 60 e 360 de reserva), 14% a mais que o Abominação; com as 3 granadas ele cai com uns 251 tiros.
   - É menos que o Abominação porque quem joga também gasta munição e tempo nos extras.
   - O bullpup grande é a arma nova da loja antes da fase 6.
 - **Tiro não faz ele cambalear.** Às vezes ele solta um som de dor, como o Abominação.
@@ -959,7 +959,7 @@ Medidas exatas, cores de "passar o mouse", nomes das funções internas e se os 
   - nos últimos segundos da descida, o vento da hélice levanta poeira e empurra os infectados para fora do lugar do pouso
   - quando encosta no chão, sobe a **fumaça colorida: azul** (pedido do Lucas)
   - pousado, o corpo dele vira um obstáculo, e a horda contorna
-  - **o atirador desce** (pedido do Lucas): logo depois do pouso, ele desce pela porta (a subida ao contrário), dá uns passos para o lado e fica de pé no chão, ao lado do helicóptero, deixando a porta livre. Dali continua atirando
+  - **o atirador desce** (pedido do Lucas): logo depois do pouso, ele desce pela porta, dá uns passos para o lado e fica de pé no chão, ao lado do helicóptero, deixando a porta livre. Dali continua atirando. Como desce (Lucas, 17/12: "já que ele tá de frente, é só ele cair pra frente mesmo"): sentado na porta, escorrega até a borda e cai de pé para a frente. Antes de subir, ele guarda a M4 nas costas e anda até a porta (a "volta"). As duas animações estão prontas em `saidas\resgate\descida\`, aprovadas pelo Lucas em 17/12 e depois deixadas mais rápidas a pedido dele ("tá muito lerdo, tem zumbis vindo"): 2,6 s cada
 - a fita vira **"CORRA PARA O HELICÓPTERO"**, e a faixa mostra a mesma frase
 
 **3. A seta** (pedido do Lucas):
@@ -995,6 +995,15 @@ Medidas exatas, cores de "passar o mouse", nomes das funções internas e se os 
 ### A cena final (não pula, uns 30 s)
 - o HUD some e entram as faixas pretas de cinema, as mesmas da abertura
 - nada machuca o soldado, e a horda continua se mexendo nas tomadas da arena
+- **a câmera não mostra o que não ficou 100%** (pedido do Lucas, 17/12: "na hora de montar a cinemática, foque em não mostrar muito os pontos fora do normal que não deram para ser 100% corrigidos"). Os pontos conhecidos e como cada tomada os evita *(decisões do Opus)*:
+  - **os pés no chão:** a ponta da bota esquerda do idle do jogo entra 1 cm no chão (é do próprio idle) e, na subida, a ponta da bota afunda 1,4 cm no empurrão. Nas tomadas perto, a câmera não fica na altura do chão olhando os pés: enquadra da cintura para cima ou olha de cima. Na descida, a fumaça azul do pouso ajuda a cobrir os pés
+  - **o atirador virando no lugar:** se ele virou para mirar, o código o vira de volta para fora antes da volta (uns 0,3 s, sem dar passo). Essa virada acontece num corte de tomada, ou com ele longe ou fora do quadro
+  - **o piloto** é uma pose parada (não respira, não mexe) e os dedos entram um pouco no manche e na alavanca, porque a mão fecha em volta deles. Ele só aparece pelo vidro, de longe ou com o helicóptero se mexendo; nada de close na cabine
+  - **lá dentro, a mão do soldado** passando do teto para o assento fica até 3 cm longe do apoio. A câmera de fora não dá close nessa hora
+  - **o caça camuflado** perdeu as linhas dos painéis, e as caudas clareiam vistas de trás. Ele só aparece de cima e passando rápido, como já está nas tomadas
+  - **a hélice girando** vira um disco borrado, que de perto pode parecer estranho. Nas tomadas baixas e perto, a câmera fica abaixo do disco ou corta antes de entrar nele
+  - **o infectado andando escorrega o pé** (é do andar de hoje; o Lucas decidiu deixar assim, 17/12: "O pé tá de boa, não precisa"). No bombardeio a câmera fica bem alta, como já está nas tomadas; nada de tomada baixa seguindo infectado andando
+  - a prévia da cena final, no Godot, é onde o Lucas confere isso antes do plano 9. Se aparecer mais algum ponto assim nela, ele entra nesta lista
 - **as tomadas** *(tempos aproximados, decisão do Opus)*:
   1. **Subir** (uns 5 s): a câmera desce perto do helicóptero, de lado. O soldado vai até a porta e sobe "como uma pessoa faz", enquanto o atirador, de pé ao lado, continua atirando na horda que vem (pedido do Lucas).
      - antes de pôr as mãos no helicóptero, ele pendura a arma principal nas costas, pela alça *(decisão do Opus: é o que um soldado de verdade faz, e a subida usa as duas mãos)*
@@ -1002,8 +1011,8 @@ Medidas exatas, cores de "passar o mouse", nomes das funções internas e se os 
   3. **A decolagem** (uns 5 s): o helicóptero sobe inclinando para a frente. **Quando ele começa a subir, o atirador para de atirar e só segura a M4**, com o cano para baixo (pedido do Lucas, 17/12: "se caso helicóptero no chão, deixa ele atirando, aí quando ir subindo, segura a M4"). A câmera acompanha de baixo.
   4. **Voando reto** (uns 3 s): ele se afasta voando reto, com o atirador segurando a M4, e o som some aos poucos.
   5. **O bombardeio** (uns 10 s): corta para a arena vista bem de cima, inteira, cheia de infectados e de cópias dos dois bosses andando.
-     - os caças passam por cima em 3 passadas, 2 caças em cada, e cada passada solta uma fileira de bombas que explodem pela arena
-     - as explosões matam todo mundo, com as mortes de sempre (a metade rastejando e os bosses caindo)
+     - os caças passam por cima em 3 passadas, 2 caças em cada, e cada caça solta uma fileira de 4 bombas que explodem pela arena (24 bombas, mais a última). As 6 fileiras caem em faixas diferentes, todas dentro do muro, e nenhuma cai perto do lugar da última bomba *(decisão do Opus, depois da prévia: com 5 bombas por caça, as explosões viravam um tapete só e a fumaça cobria a arena inteira)*
+     - as explosões matam todo mundo, com as mortes de sempre (a metade rastejando e os bosses caindo), menos **alguns infectados que voam longe** com a explosão (veja abaixo)
      - a tela treme a cada explosão
   6. **O fim** (uns 3 s): a última bomba explode em câmera lenta, o clarão cobre a tela de branco e aparece **"VOCÊ SOBREVIVEU"** (a tela de vitória do plano 1). O recorde vira "RESGATADO".
      - a tela de vitória fica como é hoje, com as linhas MORTES e TEMPO e a dica do Enter *(decisão do Opus: "sem texto final" quer dizer sem texto de história)*
@@ -1015,7 +1024,32 @@ Medidas exatas, cores de "passar o mouse", nomes das funções internas e se os 
 - uns 80 infectados da fase 7, mais as cópias: 2 Abominações e 1 Rei dos Esporos, com os jatos e a névoa dele
   - se o jogo ficar pesado na foto, o número de infectados diminui
 - as cópias são só o visual andando e caindo: sem luta, sem barra de vida e sem mexer na campanha
-- as explosões são a da granada, maiores
+- **as explosões são grandes, de bombardeio** (pedido do Lucas, 17/12: "As explosões são grandes de bombardeamento, né? Aprimore o máximo no Godot elas"). O Opus já montou e testou no Godot; as peças prontas estão em `C:\Zombie\saidas\resgate\bombardeio\` (com LEIA-ME). **A prévia do bombardeio foi aprovada pelo Lucas em 17/12 ("Aprovado")**, com as explosões e os infectados voando como estão no vídeo `video\bombardeio_previa.mp4`:
+  - a bola de fogo é uma **simulação de fogo e fumaça de verdade feita no Blender** (Mantaflow), virada numa folha de 64 quadros (8×8). Ela passa de branco-amarelo para laranja e é engolida pela fumaça escura, como bomba de verdade. Uma de fileira tem uns 13 m; a última, 35% maior
+  - em volta dela: o clarão e a luz que acende a arena, a onda de calor que entorta a imagem, o anel de poeira rente ao chão, jatos de terra, pedras voando, faíscas, a coluna de fumaça que sobe e fica, a marca queimada com a cratera no chão e foguinhos no chão
+  - o **estrondo e o tremor chegam depois do clarão**, como na vida real (distância da câmera ÷ 336 m/s, contada no tempo do jogo). Na câmera lenta da última bomba, o clarão vem mudo e o estrondo chega logo depois
+  - a névoa da arena fica bem mais fraca durante o bombardeio (0,0028), porque a névoa de jogo, vista lá de cima, deixa tudo cinza. A fumaça e o fogo fazem a névoa deles mesmos (a névoa normal do Godot pintava um quadrado cinza em volta de cada nuvem)
+  - a câmera começa bem alta (52 m) e desce devagar até uns 31 m durante as passadas, para os corpos voando aparecerem
+  - na primeira bomba o jogo travaria uns 0,3 s montando o efeito; o plano 9 chama `BombFx.prepare()` antes da cena (com a tela preta) para isso não acontecer
+  - **Vulkan × DirectX 12 (achado do Opus, 17/12):** no PC do Lucas (GTX 1060), com o Vulkan (o que o Godot usa por padrão no Windows), quando várias explosões aparecem juntas a tela se borra por meio segundo: faixas amarelas ou azuis no alto da tela e buracos pretos. O defeito não é de nenhuma peça do efeito: ele aparece mesmo sem a onda de calor, sem o clarão e sem a luz, e some com o DirectX 12 (a mesma cena com 12 explosões juntas: com Vulkan, defeito sempre, nos mesmos quadros; com DirectX 12, limpa). A prévia foi gravada com DirectX 12. **Decidido pelo Lucas (17/12, "pode colocar"):** o jogo inteiro passa para DirectX 12 já no começo do plano 8 (Tarefa 0b do `2026-12-17-tuneis-plano.md`), com uma linha no project.godot: `rendering/rendering_device/driver.windows="d3d12"`. As duas trocas automáticas (para Vulkan e para o modo Compatibilidade) ficam ligadas. O plano 9 já começa com DirectX 12 e só confere, ao jogar a cena, que o borrão não aparece *(atualizar o driver da NVIDIA não resolveria no lugar da troca, porque o do Lucas já é recente: 582.78, de junho de 2026)*. Com DirectX 12 **o visual não muda**: comparei o mesmo quadro antes das bombas nas duas gravações e o brilho médio difere menos de 1%. As poucas diferenças ficam só na borda de detalhes miúdos e não se veem a olho. A documentação do Godot reforça a escolha: desde o Godot 4.6 os projetos novos já começam com DirectX 12 no Windows, e os antigos ficam no Vulkan só por compatibilidade (a recomendação deles é trocar). **DirectX 11 não serve** (pergunta do Lucas, 17/12): no Godot 4 ele só existe no modo "Compatibilidade", que é um modo mais simples, e o jogo inteiro perderia a sombra suave dos cantos (SSAO) e parte do brilho e das luzes. **PC fraco** (pergunta do Lucas, 17/12): o DirectX 12 não deixa ninguém de fora. Pela documentação do Godot, o mínimo para Vulkan e para DirectX 12 é o mesmo (vídeo integrado da época do Intel HD 510, de 2015), e o Godot troca sozinho: se o PC não tem DirectX 12, usa o Vulkan; se também não tem Vulkan, abre no modo "Compatibilidade", mais simples. As duas trocas automáticas (`rendering/rendering_device/fallback_to_vulkan` e `fallback_to_opengl3`) já vêm ligadas e ficam assim. O teste `test_render_driver.gd` da Tarefa 0b do plano 8 confere isso
+  - **Desempenho (pergunta do Lucas, 17/12: o mais fácil é desenhar menos coisas?):** sim, para o PC ficar leve, o que mais pesa é ter muita coisa na tela ao mesmo tempo. Mas o borrão do Vulkan não é falta de força: menos explosões juntas só diminuem a chance dele, e o DirectX 12 resolve de vez. A prévia não mostra se trava, porque a gravação faz um quadro de cada vez, sem pressa. **Medida no PC do Lucas (17/12)**, com a cena de teste do bombardeio rodando ao vivo, 1600×900, sem limite de quadros, duas vezes cada:
+
+| | Arena calma | Pior momento (bombas) | Média |
+|---|---|---|---|
+| Vulkan | ~97 quadros/s | 42–49 | 65–67 |
+| DirectX 12 | ~81–86 | 46–48 | 57–62 |
+
+O DirectX 12 corrige o defeito, o visual fica igual e o pior momento empata. Na arena calma ele roda uns 13% mais devagar, mas os dois passam de 60 quadros/s ali, e numa tela de 60 Hz a diferença não se sente. Ele **não** deixa o jogo mais rápido. **O plano 9 mede de novo, no jogo de verdade.** Se cair muito, a ordem para aliviar é: (1) menos pedras e faíscas por bomba; (2) menos foguinhos no chão; (3) menos bombas por passada. O tamanho da explosão, a bola de fogo e os infectados voando ficam como estão, porque são o que ele aprovou *(decisão do Opus)*
+  - **as fileiras caem em volta e a horda junta no meio:** na tomada do bombardeio os infectados andam para o meio da arena, onde cai a última bomba, e nenhuma fileira cai a menos de 11 m dali. Assim sobra um bando grande para a bomba final, em câmera lenta, com corpos voando *(decisão do Opus: na primeira prévia a horda inteira morria nas duas primeiras passadas e a última bomba caía no chão vazio)*
+  - os corpos ficam no chão até o fim da cena (no jogo, o morto afunda aos 6 s; aqui não)
+- **só alguns infectados voam** (pedido do Lucas, 17/12: "o toss dos zombies, se caso tiver na cinemática, mas só alguns apenas"):
+  - só quem está a menos de 6 m da bomba, com 30% de chance e **no máximo 2 por bomba**; os outros morrem do jeito de sempre
+  - o corpo vira boneco de pano (os ossos com física, `RagdollToss`): sai voando inteiro, girando, com os braços e as pernas soltos, e cai no chão uns metros longe
+  - o joelho e o cotovelo dobram só para o lado certo (dobradiça); o resto dos ossos é preso por pino. Com a física padrão do jogo, as juntas de "cone" explodiam o corpo no ar (testado); dobradiça + pino não explodiu nenhuma vez em 40 testes. **O jogo não precisa trocar o motor de física**
+  - quem voa morre inteiro (não vira metade rastejando) e não afunda nem some depois: fica onde caiu até o fim da cena
+  - nenhum corpo passa do muro: a força do arremesso diminui quando o muro está perto (fora da arena o chão é só desenho, e o corpo cairia para sempre)
+  - a última bomba joga até 3 corpos, de até 8 m dela
+  - os ossos com física batem só no chão, nos muros e nos obstáculos (camada 1), não entre si nem no soldado
 
 ### Os jeitos que o Opus pesou (o Lucas deixa o "como" com ele)
 - **A. Tudo na própria arena (escolhido):**
@@ -1040,8 +1074,8 @@ Medidas exatas, cores de "passar o mouse", nomes das funções internas e se os 
 5. **O atirador:** o soldado com a M4. Na chegada e na decolagem fica preso à porta; pousado, fica de pé no chão ao lado dela. Ele mira só no que a câmera mostra. Atira enquanto o helicóptero está no chão (de pé ao lado ou já sentado na porta); quando o helicóptero sobe, para e só segura a M4.
    - **subir:** a animação "Climbing" que o Lucas baixou é uma subida de escada e não serviu: a porta é larga e o piso fica na altura do quadril. O Opus montou a subida osso por osso no Blender, nas medidas do helicóptero, e o jogo toca como animação (.res), igual às do Rei. Pé esquerdo no esqui, mão direita no batente da frente, mão esquerda no piso; o joelho direito sobe pela frente, um pouco aberto (reto para a frente ele bateria na borda do piso), com o pé logo embaixo dele; o pé passa por cima da borda e pisa lá dentro; o corpo sobe por cima desse pé, e só então a perna esquerda sai do esqui e entra. Ajuste do Lucas (17/12): o joelho tem que se mexer como o de uma pessoa normal
    - **sentar:** também montado no Blender, emendado depois da subida. Lá dentro a altura livre é de 1,49 m (o teto fica a 2,39 m do chão), e o soldado de 1,8 m não cabe em pé. Ele anda curvado, com os joelhos meio dobrados e a mão direita apoiada no teto, em passos curtos; vira de costas para o banco, apoia a mão esquerda no assento e senta. Ajuste do Lucas (17/12): nada de ir agachado, tem que parecer alguém entrando num helicóptero militar de verdade
-   - **descer (o atirador):** a subida ao contrário
-   - o atirador sobe e desce do mesmo jeito do soldado
+   - **descer (o atirador):** ele cai de pé para a frente, da porta (pedido do Lucas, 17/12), e depois guarda a M4 nas costas e volta para a porta; feitas no Blender em `saidas\resgate\descida\`
+   - o atirador sobe do mesmo jeito do soldado
    - **antes do plano 9, o Opus mostra a prévia da subida e do sentar** para o Lucas aprovar, como foi com o Rei
 6. **HUD:** a fita do resgate, a seta e as frases de morte.
 7. **A cena final:** o diretor das tomadas, as cópias dos bosses, os caças, as bombas, a câmera lenta e o clarão.
@@ -1054,10 +1088,10 @@ Os originais ficam em `C:\Zombie\downloads\resgate-helicoptero\`. O que o Opus j
 | O quê | O arquivo | Como ficou |
 |---|---|---|
 | **helicóptero** | UH-1Y Venom (Sketchfab, 42manako) | pintado de azul-noturno onde era branco e com as hélices pretas (pedido do Lucas), com as hélices separadas do corpo: `saidas\resgate\helicoptero\uh1y_azul.glb`, com os nós `Corpo`, `HeliceGrande` (gira no eixo Y) e `HelicePequena` (gira no eixo X). Em metros, com o chão no zero e a origem embaixo do mastro da hélice |
-| **som do helicóptero** | lorenzosu, "helicopterraw 30sec" | o Opus trata quando escrever o plano 9 (para repetir sem emenda) |
+| **som do helicóptero** | lorenzosu, "helicopterraw 30sec" | pronto em `saidas\sons\helicoptero\`: `helicoptero_loop.ogg` (12 s, repete sem emenda; só as batidas das pás, sem o fundo, e mais alto, a pedido do Lucas em 17/12) |
 | **animação de subir** | `Climbing.fbx` do Mixamo, no esqueleto do soldado (confere com o `idle.fbx`) | não serviu (é subida de escada). A subida e o sentar foram montados no Blender e aprovados pelo Lucas em 17/12: `saidas\resgate\subida\` (`soldado.json`, `atirador.json`, vídeos em `fotos\`) |
-| **caça** | F-35A Lightning II (Sketchfab, shangus930) | pesado demais (190 mil triângulos e uns 100 MB de textura): o Opus diminui, porque ele passa rápido e é visto de cima |
-| **som do caça** | tetenoise, "flying military jets" (55 s) | o Opus corta 2 ou 3 passadas |
+| **caça** | F-35A Lightning II (Sketchfab, shangus930) | diminuído e camuflado igual ao helicóptero (pedido do Lucas, 17/12): `saidas\resgate\caca\f35_preto.glb` (28 mil triângulos, 5 MB, 15,7 m de comprimento, nariz para -Z) |
+| **som do caça** | tetenoise, "flying military jets" (55 s) | cortado em `saidas\sons\cacas\`: `jato_1`, `jato_2` e `jato_longe` (o LEIA-ME diz quantos segundos antes da passada cada um começa) |
 | **som das bombas** | samsterbirdies, "astronomical explosion" (12 s) | pronto em `saidas\sons\bombas\`: `bomba_1` e `bomba_2` (3 s, uma mais grave) para as fileiras e `bomba_final` (quase o som inteiro, mais grave) para a última bomba, a da câmera lenta |
 
 **Medidas do helicóptero** (o tamanho de verdade do UH-1Y):
@@ -1068,7 +1102,7 @@ Os originais ficam em `C:\Zombie\downloads\resgate-helicoptero\`. O que o Opus j
 - *(decisão do Opus)* fica no tamanho de verdade, mesmo sendo maior que os 11 m pedidos antes: menor, a porta ficaria baixa demais para o soldado. Para caber, o centro dele fica perto de 20 m do meio da arena em cada eixo, com a porta virada para o meio; os pontos exatos são medidos no plano 9
 
 ### Paradas para o Lucas
-- **Antes do plano 9:** os arquivos chegaram em 17/12, e o Opus já conferiu tudo e mediu o helicóptero. As bombas já estão tratadas. A prévia da subida e do sentar foi aprovada em 17/12. Falta tratar os sons do helicóptero e do caça.
+- **Antes do plano 9:** os arquivos chegaram em 17/12, e o Opus já conferiu tudo e mediu o helicóptero. As bombas já estão tratadas. A prévia da subida e do sentar foi aprovada em 17/12. Adiantado em 17/12 (Lucas: "pode adiantar"): o som da hélice repetindo sem emenda, os cortes do caça, o caça leve, as animações da subida para o Godot (`.res`, conferidas no `soldado.glb` do jogo), o piloto (`saidas\resgate\piloto\`), a descida e a volta do atirador (`saidas\resgate\descida\`). O Lucas aprovou o piloto, os sons, o caça, a descida e a volta em 17/12; depois pediu a hélice só com as batidas das pás e mais alta, o caça com o camuflado do helicóptero (`f35_preto.glb`) e a descida e a volta mais rápidas (2,6 s).
 - **A prévia da cena final** (pedido do Lucas, 17/12): um vídeo da cena inteira, com o piloto, para ele aprovar as tomadas e o ritmo antes de virar jogo. **Espera as etapas** (resposta dele: "Espera as etapas serem feitas"): é feita depois que os planos 5 a 8 estiverem no jogo, dentro do Godot, com a arena, a luz, os infectados, os bosses e os túneis de verdade. Só então o Opus escreve o plano 9.
 - **No meio do plano:** fotos tiradas no jogo:
   - o helicóptero chegando
