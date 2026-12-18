@@ -29,7 +29,11 @@ static func place(vs: Vector2, cam: Camera3D, target: Vector3, time: float) -> D
 		var bob := sin(time * BOB_SPEED) * BOB * s
 		var pos := Vector2(at.x, at.y - ABOVE * s + bob)
 		pos = Vector2(clampf(pos.x, rect.position.x, rect.end.x), clampf(pos.y, rect.position.y, rect.end.y))
-		return {"pos": pos, "angle": PI * 0.5, "on_screen": true}
+		var angle := PI * 0.5
+		if pos.y > at.y: # a porta está no alto, sob a fita: a seta ficou presa embaixo dela e aponta para cima, para a porta
+			var to_door := at - pos
+			angle = to_door.angle() if to_door.length() > 1.0 else -PI * 0.5
+		return {"pos": pos, "angle": angle, "on_screen": true}
 	var dir := _ground_direction(cam, target)
 	return {"pos": _edge_point(rect, dir), "angle": dir.angle(), "on_screen": false}
 

@@ -16,6 +16,7 @@ func _initialize() -> void:
 	_test_tape()
 	_test_long_texts()
 	_test_arrow_on_screen()
+	_test_arrow_door_near_top()
 	_test_arrow_off_screen()
 	_test_arrow_behind()
 	_test_arrow_never_on_hud()
@@ -83,6 +84,25 @@ func _test_arrow_on_screen() -> void:
 		lo = minf(lo, pos.y)
 		hi = maxf(hi, pos.y)
 	check(hi - lo > HudArrow.BOB * s and hi - lo <= 2.0 * HudArrow.BOB * s + 0.01, "o balanço vai até %.0f px para cada lado (%.1f px de variação)" % [HudArrow.BOB * s, hi - lo])
+
+## A porta no alto da tela, sob a fita: a seta fica presa embaixo dela e tem de apontar para cima, para a porta.
+func _test_arrow_door_near_top() -> void:
+	var vs := Vector2(1600, 900)
+	var soldier := Vector3(0, 0, 0)
+	_aim_cam(soldier)
+	var seen := 0
+	for i in 60:
+		var target := soldier + Vector3(0, 0, -4.0 - 0.1 * i)
+		var info := HudArrow.place(vs, cam, target, 0.0)
+		if not info["on_screen"]:
+			continue
+		var at := cam.unproject_position(target)
+		var pos: Vector2 = info["pos"]
+		if pos.y > at.y:
+			seen += 1
+			var dir := Vector2.from_angle(info["angle"])
+			check(dir.dot((at - pos).normalized()) > 0.9, "a seta abaixo da porta (y %.0f, porta %.0f) aponta para ela (%.0f°)" % [pos.y, at.y, rad_to_deg(info["angle"])])
+	check(seen > 0, "a prova pegou o caso da porta no alto da tela (%d)" % seen)
 
 func _test_arrow_off_screen() -> void:
 	var vs := Vector2(1600, 900)
