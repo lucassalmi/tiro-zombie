@@ -301,6 +301,7 @@ func _test_door() -> void:
 	await _begin(0)
 	var e3 := [0]
 	rescue.door_reached.connect(func() -> void: e3[0] += 1)
+	p.global_position = Vector3.ZERO # o soldado de antes ficou na porta do canto 0
 	_left(0.0)
 	await _frames(3)
 	door = rescue.heli.door_point()

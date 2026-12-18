@@ -1,0 +1,204 @@
+extends "res://tools/tests/test_base.gd"
+## A cena final: a entrada, o corte, a horda, os tiros, o fim em "VOCÊ FOI RESGATADO"/"VOCÊ SOBREVIVEU", o Enter, o recomeço no
+## meio, e o recorde 8.
+## Rodar com: --fixed-fps 60
+
+const RECORD := "user://teste_cena_final.txt"
+
+var main: Node
+var p: Player
+var scene: FinalScene
+
+func _frames(n: int) -> void:
+	for i in n:
+		await process_frame
+
+func _new_main() -> void:
+	main = load("res://scenes/main.tscn").instantiate()
+	main.best_path = RECORD # nunca o recorde de verdade
+	root.add_child(main)
+	current_scene = main # o Enter recarrega a cena atual
+	main.record_enabled = true # o _ready o desliga em teste
+	p = main.player
+	await _frames(5)
+
+func _clear_zombies() -> void:
+	for z in get_nodes_in_group("zombies"):
+		z.remove_from_group("zombies")
+		z.queue_free()
+
+func _stop_pool() -> void:
+	for s in main.sfx._pool3d:
+		(s as AudioStreamPlayer3D).stop()
+
+## Pousa o helicóptero no canto e leva o soldado à porta: a cena final começa.
+func _begin(corner: int) -> void:
+	Engine.time_scale = 1.0
+	_clear_zombies()
+	main.start_rescue_test(corner)
+	main.pending = 0
+	_clear_zombies()
+	TestImmortal.set_on(p, true)
+	p.controls_locked = false
+	await _frames(2)
+	main.campaign.rescue_left = 0.0
+	await _frames(3) # pousa
+	while main.arena.lighting.is_changing():
+		await process_frame
+	main.start_ending()
+	scene = main.final_scene
+	await _frames(1)
+
+## Anda a cena até o segundo `t` dela, em passos de 1/10 s (as tomadas e os tiros acontecem na hora certa).
+func _run_to(t: float) -> void:
+	Engine.time_scale = 6.0
+	var guard := 0
+	while is_instance_valid(scene) and scene.t < t and not scene._ended and guard < 4000:
+		await process_frame
+		guard += 1
+	Engine.time_scale = 1.0
+
+func _dead_in_horde() -> int:
+	var n := 0
+	for z in main.zombies_node.get_children():
+		if z is Zombie and (z as Zombie).state == "dead":
+			n += 1
+	return n
+
+func _initialize() -> void:
+	await process_frame
+	root.size = Vector2i(1600, 900)
+	if FileAccess.file_exists(RECORD):
+		DirAccess.remove_absolute(RECORD)
+	await _new_main()
+	await _test_entry()
+	await _test_cut()
+	await _test_horde_and_shots()
+	await _test_takeoff()
+	await _test_end()
+	await _test_restart_in_the_middle()
+	await _test_cameras_every_corner()
+	_test_record_label()
+	finish()
+
+func _test_entry() -> void:
+	await _begin(0)
+	check(main.in_ending and scene != null, "a cena começou")
+	check(main.campaign.state == "ending", "a campanha está em 'ending' (%s)" % main.campaign.state)
+	check(not main.hud.visible, "o HUD some")
+	check(p.controls_locked and p.untouchable, "o soldado fica parado e intocável")
+	check(main.rescue != null and main.rescue.gunner == null, "o resgate entregou o atirador à cena")
+	check(is_instance_valid(scene.overlay), "a faixa de cinema existe")
+	main.start_ending()
+	check(main.final_scene == scene, "chamar de novo não refaz a cena")
+
+func _test_cut() -> void:
+	await _run_to(0.2)
+	var rest: Transform3D = ArenaLayout.heli_rest(0)
+	check(scene._cut_done, "o corte aconteceu")
+	var loose := 0
+	for n in main.world.get_children():
+		if n is Pickup or n is Grenade:
+			loose += 1
+	check(loose == 0, "sem pickups nem granadas soltos (%d)" % loose)
+	check(main.zombies_node.get_child_count() == FinalScene.HORDE_A, "a horda da chegada tem %d (%d)" % [FinalScene.HORDE_A, main.zombies_node.get_child_count()])
+	check(scene.cam.current, "a câmera da cena é a atual")
+	check(main.listener.global_position.distance_to(scene.cam.global_position) < 0.01, "o som é ouvido da câmera")
+	var want := (rest * RescuePuppet.root_xf(Helicopter.CLIMB_ROOT + Vector3(FinalScene.RUN_FROM, 0, 0), Helicopter.CLIMB_GIRO)).origin
+	check(p.global_position.distance_to(want) < 1.2, "o soldado começa a 6,8 m da porta (%s)" % str(p.global_position))
+	check(is_equal_approx(main.arena.lighting.env.fog_density, FinalScene.FOG_CINEMA), "a névoa de cinema")
+	check(main.pending == 0, "nada de fila de infectados")
+
+func _test_horde_and_shots() -> void:
+	var kills_before: int = main.campaign.phase_kills
+	await _run_to(FinalScene.TURN_BACK + 0.1)
+	check(_dead_in_horde() >= 1, "o atirador de pé derrubou alguém da horda (%d)" % _dead_in_horde())
+	check(main.campaign.phase_kills == kills_before, "as mortes da cena não contam")
+	check(main.pending == 0, "as mortes da cena não chamam mais infectados")
+	await _run_to(FinalScene.GSUB + 7.0)
+	check(main.final_scene._climbing, "o soldado subiu")
+	check(_dead_in_horde() >= 3, "o atirador sentado também derruba (%d)" % _dead_in_horde())
+
+func _test_takeoff() -> void:
+	await _run_to(FinalScene.LIFT0 + 1.0)
+	check(scene.heli.global_position.y > ArenaLayout.heli_rest(0).origin.y + 0.5, "o helicóptero decolou")
+	# a horda corre para baixo dele
+	var under := 0
+	var hull: Vector3 = scene.heli.global_transform.origin
+	for z in main.zombies_node.get_children():
+		if z is Zombie and (z as Zombie).state != "dead" and Vector2(z.global_position.x - hull.x, z.global_position.z - hull.z).length() < 8.0:
+			under += 1
+	check(under >= 3, "a horda corre para baixo do helicóptero (%d)" % under)
+	check(scene.cam.far >= 400.0, "a câmera enxerga longe")
+
+func _test_end() -> void:
+	main.start_phase(1) # limpa antes de começar outra
+	await _begin(1)
+	await _run_to(FinalScene.BOMB0 - 0.2)
+	check(main.campaign.state == "ending", "antes do fim a campanha ainda não acabou")
+	var white_before: float = scene.overlay.white
+	await _run_to(FinalScene.BOMB0 + 0.05)
+	await _frames(2)
+	check(main.campaign.state == "won", "no corte para o fim a campanha acabou")
+	check(main.best_phase == 0 and FileAccess.get_file_as_string(RECORD) == str(Phases.count() + 1), "grava o recorde 8 (%s)" % FileAccess.get_file_as_string(RECORD))
+	check(scene.overlay.white > 0.9, "a tela vai a branco")
+	check(not scene.enter_ready(), "o Enter ainda não vale")
+	# Esc nunca pausa
+	Input.action_press("pause")
+	await _frames(2)
+	Input.action_release("pause")
+	await _frames(2)
+	check(not get_root().get_tree().paused, "Esc não pausa a cena")
+	# Enter antes da dica não recomeça
+	var old := main
+	Input.action_press("restart")
+	await _frames(2)
+	Input.action_release("restart")
+	await _frames(2)
+	check(is_instance_valid(old) and old == main, "Enter antes da dica não faz nada")
+	# a dica
+	var t0 := Time.get_ticks_msec()
+	while not scene.enter_ready() and Time.get_ticks_msec() - t0 < 12000:
+		await process_frame
+	check(scene.enter_ready(), "a dica aparece")
+	check(scene.overlay.first > 0.99 and scene.overlay.second > 0.99, "as duas frases inteiras")
+	check(p.controls_locked, "o soldado continua travado")
+	Input.action_press("restart")
+	await _frames(2)
+	Input.action_release("restart")
+	await _frames(10)
+	check(not is_instance_valid(old), "Enter depois da dica recomeça")
+	check(Engine.time_scale == 1.0, "o tempo volta ao normal")
+	if current_scene != null:
+		current_scene.queue_free()
+	await process_frame
+	await _new_main()
+
+func _test_restart_in_the_middle() -> void:
+	for t in [FinalScene.CLIMB + 0.5, FinalScene.SHOTS[5] + 0.5]:
+		await _begin(2)
+		await _run_to(t)
+		main.start_phase(1)
+		await _frames(2)
+		check(main.final_scene == null and not main.in_ending, "recomeçar em %.1f s desfaz a cena" % t)
+		check(is_equal_approx(Engine.time_scale, 1.0), "o tempo normal")
+		check(main.cam.current and main.hud.visible, "a câmera e o HUD do jogo voltam")
+		check(p.visible and p.collision_layer == 2, "o soldado volta inteiro")
+		check(not p.untouchable and not p.controls_locked, "o soldado volta tocável e solto")
+		check(main.zombies_node.get_child_count() == 0, "sem restos da horda")
+
+## A tomada 5 funciona nos 4 cantos: o helicóptero fica no meio da imagem.
+func _test_cameras_every_corner() -> void:
+	for c in 4:
+		main.start_phase(1)
+		await _begin(c)
+		await _run_to(FinalScene.SHOTS[5] + 0.3)
+		var target: Vector3 = scene.heli.global_transform * Vector3(0, 2.0, 0)
+		var look: Vector3 = scene.cam.global_transform.basis * Vector3(0, 0, -1)
+		var want := (target - scene.cam.global_position).normalized()
+		check(look.dot(want) > 0.9, "tomada 5, canto %d: câmera olha para o helicóptero (%.3f)" % [c, look.dot(want)])
+		check(scene.cam.global_position.distance_to(scene.heli.global_transform.origin) > 3.0, "canto %d: a câmera fica longe" % c)
+	main.start_phase(1)
+
+func _test_record_label() -> void:
+	check(HudLogic.record_label(8) == "RESGATADO", "o recorde 8 se chama RESGATADO (%s)" % HudLogic.record_label(8))

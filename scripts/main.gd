@@ -29,6 +29,8 @@ var world: Node3D
 var arena: Arena
 var zombies_node: Node3D
 var boss_fight: BossFight # só durante (e logo depois) da luta com um boss
+var in_ending := false # a cena final está rodando: o jogo não responde, só o Enter depois do fim
+var final_scene: FinalScene
 var rescue: Rescue # só no resgate (da chegada do helicóptero até a troca de fase)
 
 var kills := 0
@@ -55,6 +57,8 @@ var _intro_end_frame := -1
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	Engine.time_scale = 1.0 # a câmera lenta da cena final nunca passa para a partida seguinte
+	BombFx.prepare()
 	GameInput.setup()
 	randomize()
 	_spawn_rng.randomize()
@@ -316,6 +320,10 @@ func _start_rescue(corner := -1) -> void:
 
 ## Desfaz o que o resgate mudou; toda troca de fase chama isto primeiro.
 func _end_rescue() -> void:
+	if final_scene != null:
+		final_scene.free_now()
+		final_scene = null
+	in_ending = false
 	if rescue != null:
 		rescue.free_now()
 		rescue = null
@@ -323,12 +331,24 @@ func _end_rescue() -> void:
 	player.flashlight_on = true
 	player.untouchable = false
 
-## O soldado chegou à porta: a cena final assume (a Tarefa 9 preenche).
+## O soldado chegou à porta: a cena final assume o jogo.
 func start_ending() -> void:
-	pass
+	if in_ending or rescue == null:
+		return
+	campaign.start_ending()
+	in_ending = true
+	hud.visible = false
+	player.controls_locked = true
+	player.untouchable = true
+	rescue.hand_over()
+	final_scene = FinalScene.new()
+	world.add_child(final_scene)
+	final_scene.start(self, rescue)
 
-func _win() -> void:
+## "VOCÊ FOI RESGATADO": a campanha acabou (o recorde, o mouse e o jogo parado).
+func finish_campaign() -> void:
 	pending = 0
+	campaign.finish()
 	_save_record(Phases.count() + 1)
 	player.controls_locked = true
 	_release_lock = false
@@ -431,6 +451,12 @@ func _process(delta: float) -> void:
 		_release_lock = false
 	# Esc que pulou a abertura neste mesmo quadro não pausa
 	var won := campaign.state == "won"
+	if in_ending: # a cena final: só o Enter, e só depois da dica
+		if won and final_scene != null and final_scene.enter_ready() and Input.is_action_just_pressed("restart"):
+			Engine.time_scale = 1.0
+			get_tree().paused = false
+			get_tree().reload_current_scene()
+		return
 	if Input.is_action_just_pressed("pause") and not player.dead and not won and not in_intro and not shop_open and Engine.get_process_frames() != _intro_end_frame:
 		get_tree().paused = not get_tree().paused
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if get_tree().paused else Input.MOUSE_MODE_HIDDEN
