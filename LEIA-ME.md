@@ -42,6 +42,7 @@ Campanha de 7 fases: cada fase tem um total de infectados, e **cada um que você
 - `scripts/arena/posto_kit.gd` → peças do posto militar (sacos de areia, concreto, cerca, caixotes, barris, caixa de munição), separadas dos modelos do Sketchfab
 - `scripts/arena/day_cycle.gd` → as 7 horas do dia, uma por fase (do fim de tarde à noite fechada e ao amanhecer)
 - `scripts/arena/fireflies.gd` + `firefly.gdshader` → os vaga-lumes (pequenos insetos que aparecem quando as luzes acendem)
+- `scripts/arena/leaves.gd` + `leaf.gdshader` → as folhas secas que o vento leva (o voo inteiro é feito pela placa de vídeo)
 - `scripts/player.gd` → jogador, armas, stamina, deslizar
 - `scripts/weapons.gd` → tabela das 7 armas (força, munição, modelo e onde as mãos seguram)
 - `scripts/reloader.gd` → os passos da recarga de cada tipo de arma
@@ -53,12 +54,16 @@ Campanha de 7 fases: cada fase tem um total de infectados, e **cada um que você
 - `scripts/zombie_head_raise.gd` → o magro levanta o rosto enquanto o feixe está aceso, para os olhos aparecerem de cima
 - `scripts/hud.gd` + `scripts/hud/` → HUD "quarentena": `hud_style.gd` (cores e letra), `hud_logic.gd` (tempos e estados), `hud_tape.gd` (fita do topo), `hud_aim.gd` (mira e fôlego), `hud_corners.gd` (vida e arma), `hud_screens.gd` (teclas, pausa, morte)
 - `scripts/boss/` → os chefes: `boss.gd` (o que todo chefe faz igual: subir, levar dano, morrer, o tapa e o andar), `boss_spec.gd` (o cartão de dados de cada um), `boss_look.gd` (base do visual), `abominacao.gd` e `abominacao_look.gd` (o Abominação), `rei_dos_esporos.gd` e `rei_look.gd` (o Rei dos Esporos: névoa que queima, chamado, cuspe, tapa e fúria), `spore_spit.gd` (a bola de esporos com o círculo e a nuvem que queima), `boss_fight.gd` (a chegada e a luta, com os extras que o chefe chama) e `boss_screen.gd` (se ele está na tela)
+- `scripts/boss/abominacao_aura.gd` + `aura.gdshader` → os efeitos da Abominação: aura vermelha na silhueta, brasas e a luz no chão
 - `scripts/fx/` → a terra se abrindo: `ground_break.gd` (o andamento), `ground_break_shapes.gd` (placas e rachaduras) e `ground_break_materials.gd` (os desenhos); a explosão da granada: `blast_cloud.gd`; a névoa de esporos do Rei: `spore_fog.gd` (névoa em volume e nuvens) e `spore_jets.gd` (os 4 jatos dos ombros)
 - `scripts/chase_path.gd` → o caminho até o soldado, usado pelos zumbis e pelo chefe
 - `scripts/hud/hud_boss_bar.gd` → a barra de vida do chefe
 - `scripts/hud/hud_arrow.gd` → a seta amarela do resgate (aponta o helicóptero)
 - `scripts/rescue/` → o resgate: `rescue_rules.gd`, `rescue.gd`, `helicopter.gd`, `door_gunner.gd`, `rescue_puppet.gd`, `gun_mount.gd`; e a cena final: `final_scene.gd`, `final_bombing.gd`, `cinema_overlay.gd`
 - `scripts/fx/bomb_fx.gd`, `scripts/fx/ragdoll_toss.gd` → a explosão das bombas e os corpos jogados
+- `scripts/fx/shell_casings.gd` + `shell_casings.gdshader` → as cápsulas que saem das armas, por calibre
+- `scripts/fx/muzzle_shapes.gd` + `muzzle_flash.gdshader` → o clarão do cano, com um formato por tipo de arma
+- `scripts/fx/gun_smoke.gd` + `gun_smoke.gdshader` → os fiapos de fumaça depois da rajada
 - `assets/resgate/` → o helicóptero, o caça, as animações e os sons do resgate
 - `tools/resgate_shots.gd` → fotos e medidas de peso do resgate e da cena final
 - `scripts/graphics_settings.gd` → qualidade dos gráficos (Alta, Média e Baixa) e a trava de 60 quadros por segundo (30 na pausa)
@@ -67,6 +72,7 @@ Campanha de 7 fases: cada fase tem um total de infectados, e **cada um que você
 - `tools/fence_shots.gd` → fotos da cerca de arame nos muros (de cima, no jogo, nos postes de luz e nos cantos)
 - `tools/tunel_shots.gd` → fotos das 4 bocas de túnel (de dia e de noite), da arena de cima e da horda chegando
 - `tools/boss_shots.gd` → fotos dos chefes (Abominação e Rei dos Esporos) e da terra se abrindo
+- `tools/casing_shots.gd`, `muzzle_shots.gd`, `tracer_video.gd`, `impact_shots.gd`, `blast_shots.gd`, `leaf_shots.gd`, `abomination_shots.gd` → fotos e vídeos dos efeitos
 - `assets/ui/guns/` → fotos das armas que aparecem na loja (feitas por `tools/shop_icons.gd`)
 - `assets/models/arena/` → modelos da arena (caminhonete, container, caminhão, árvores...)
 - `assets/models/posto/` → modelos do posto (Sketchfab; autores e licenças no `assets/CREDITS.txt`)
