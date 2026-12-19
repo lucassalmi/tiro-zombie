@@ -30,7 +30,7 @@ func _initialize() -> void:
 	await process_frame
 	var skel: Skeleton3D = look.skeleton_of(model)
 	var ap: AnimationPlayer = model.find_children("*", "AnimationPlayer", true, false)[0]
-	_check_height(model)
+	_check_height()
 	_check_material(look, model)
 	_check_library(look, ap, skel)
 	_check_motion(look, model, ap, skel)
@@ -53,13 +53,20 @@ func _check_credits() -> void:
 	for who in CREDITS:
 		check(text.contains(who), "os créditos citam %s" % who)
 
-func _check_height(model: Node3D) -> void:
+## Só a malha do corpo: o feixe dos olhos é preso ao osso da cabeça, sem pele.
+func _body_meshes(model: Node3D) -> Array:
+	return model.find_children("*", "MeshInstance3D", true, false).filter(func(n: MeshInstance3D) -> bool: return n.skin != null)
+
+## Medida no modelo antes dos efeitos (o feixe não entra na altura).
+func _check_height() -> void:
+	var model := BossLook.build_model(AbominacaoLook.MODEL, AbominacaoLook.SKIN_TEXTURE, AbominacaoLook.ROUGHNESS, HEIGHT, AbominacaoLook.CULL_MARGIN)
 	var zombie: GDScript = load("res://scripts/zombie_look.gd")
 	var height: float = zombie.model_height(model) * model.scale.y
 	check(absf(height - HEIGHT) <= 0.03, "tem 2,7 m (mediu %.2f)" % height)
+	model.free()
 
 func _check_material(look: GDScript, model: Node3D) -> void:
-	var meshes := model.find_children("*", "MeshInstance3D", true, false)
+	var meshes := _body_meshes(model)
 	check(not meshes.is_empty(), "o modelo tem malha")
 	for node in meshes:
 		var mi := node as MeshInstance3D
@@ -67,7 +74,7 @@ func _check_material(look: GDScript, model: Node3D) -> void:
 		check(mi.extra_cull_margin >= look.CULL_MARGIN, "%s: tem folga para não sumir na borda da tela" % mi.name)
 		for s in mi.mesh.get_surface_count():
 			var mat := mi.get_active_material(s) as StandardMaterial3D
-			check(mat != null and mat.albedo_texture != null and mat.albedo_texture.resource_path == DIR + "pele_cor.png" and is_equal_approx(mat.roughness, 0.8), "%s: usa a pele com aspereza 0,8" % mi.name)
+			check(mat != null and mat.albedo_texture != null and mat.albedo_texture.resource_path == DIR + "pele_cor.png" and mat.roughness_texture != null, "%s: usa a pele, com o brilho do sangue por textura" % mi.name)
 
 func _check_library(look: GDScript, ap: AnimationPlayer, skel: Skeleton3D) -> void:
 	var from := ap.get_node(ap.root_node)
@@ -129,7 +136,7 @@ func _check_placement(look: GDScript, model: Node3D, ap: AnimationPlayer, skel: 
 
 func _lowest(model: Node3D, skel: Skeleton3D) -> float:
 	var lo := 99.0
-	for node in model.find_children("*", "MeshInstance3D", true, false):
+	for node in _body_meshes(model):
 		var mi := node as MeshInstance3D
 		var binds: Array[Transform3D] = []
 		for j in mi.skin.get_bind_count():

@@ -48,6 +48,7 @@ const PUNCH_ANIM_SCALE := 2.0
 const HURT_ANIM_SCALE := 2.0
 
 var charge_cd := 0.0
+var aura: AbominacaoAura # brasas, luz no chão e a força da aura
 
 var _dir := Vector3.FORWARD # direção travada da investida
 var _charged := 0.0
@@ -96,6 +97,30 @@ func _init() -> void:
 func setup(p_main: Node, p_target: Player) -> void:
 	super.setup(p_main, p_target)
 	charge_cd = randf_range(CHARGE_COOLDOWN_MIN, CHARGE_COOLDOWN_MAX)
+
+func _ready() -> void:
+	super._ready()
+	aura = AbominacaoAura.new()
+	add_child(aura)
+
+func _set_state(next: String) -> void:
+	super._set_state(next)
+	_update_aura()
+
+## Fim da subida: os efeitos acendem.
+func _on_risen() -> void:
+	super._on_risen()
+	_update_aura()
+
+## Mais forte no aviso e na investida; morto, apaga tudo (o feixe dos olhos junto).
+func _update_aura() -> void:
+	if aura == null:
+		return
+	var dead := state == "dead"
+	aura.set_mode(not dead, state == "warn" or state == "charge")
+	AbominacaoLook.set_aura(model, aura.strength)
+	if dead:
+		ZombieEyeBeam.set_on(model, false)
 
 func is_dazed() -> bool:
 	return state == "dazed"
