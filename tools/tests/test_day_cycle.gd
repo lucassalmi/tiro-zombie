@@ -19,7 +19,7 @@ func _initialize() -> void:
 		var h: Dictionary = hours[i]
 		check(h.size() == KEYS.size() and h.has_all(KEYS), "fase %d: as 11 chaves" % (i + 1))
 	var lantern := hours.map(func(h: Dictionary) -> bool: return h.get("flashlight", true))
-	check(lantern == [false, false, false, true, true, true, false], "a lanterna só acende nas fases 4, 5 e 6 (%s)" % str(lantern))
+	check(lantern == [false, false, true, true, true, true, false], "a lanterna só acende nas fases 3, 4, 5 e 6 (%s)" % str(lantern))
 	var lamps := hours.map(func(h: Dictionary) -> float: return h["lamps"])
 	check(lamps == [0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0], "as luzes só acendem a partir da fase 3 (%s)" % str(lamps))
 

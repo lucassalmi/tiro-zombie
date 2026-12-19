@@ -101,7 +101,7 @@ func _test_pause() -> void:
 func _test_restart() -> void:
 	main.start_phase(3)
 	var c: Campaign = main.campaign
-	check(c.state == "fight" and is_equal_approx(p.sprint_speed, 7.8) and not p.flashlight_on and not p.untouchable, "start_phase(3) desfaz o resgate (anoitecendo: lanterna apagada)")
+	check(c.state == "fight" and is_equal_approx(p.sprint_speed, 7.8) and p.flashlight_on and not p.untouchable, "start_phase(3) desfaz o resgate (anoitecendo: lanterna acesa)")
 	check(main.arena.lighting.current == DayCycle.hour(3), "a luz é a da fase 3")
 	main.start_phase(5)
 	check(p.flashlight_on, "na fase 5 a lanterna acende")
@@ -109,7 +109,7 @@ func _test_restart() -> void:
 	_close_seven()
 	check(c.state == "rescue" and not p.flashlight_on, "de volta ao resgate")
 	main.start_at_shop(4)
-	check(c.state == "shop" and is_equal_approx(p.sprint_speed, 7.8) and not p.flashlight_on, "start_at_shop(4) também desfaz (a hora ainda é a da fase 3)")
+	check(c.state == "shop" and is_equal_approx(p.sprint_speed, 7.8) and p.flashlight_on, "start_at_shop(4) também desfaz (a hora ainda é a da fase 3)")
 	await _frames(5)
 	main.close_shop()
 

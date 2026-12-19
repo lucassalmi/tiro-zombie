@@ -21,17 +21,17 @@ func _initialize() -> void:
 	var decal: Decal = main.fx.get_children().filter(func(c: Node) -> bool: return c is Decal).back()
 	check(decal.cull_mask & Player.PLAYER_RENDER_LAYER == 0, "poça de sangue não pinta o soldado")
 	_test_phases(main)
-	await _test_break(main, 4, false, true)
+	await _test_break(main, 3, false, true)
 	await _test_break(main, 7, true, false)
 	main.queue_free()
 	await process_frame
 	finish()
 
-## A lanterna só acende à noite: apagada nas fases 1, 2, 3 e 7, acesa nas 4, 5 e 6.
+## A lanterna só acende à noite: apagada nas fases 1, 2 e 7, acesa nas 3, 4, 5 e 6.
 func _test_phases(main: Node) -> void:
 	for n in range(1, Phases.count() + 1):
 		main.start_phase(n)
-		check(main.player.flashlight_on == (n >= 4 and n <= 6), "fase %d: lanterna %s" % [n, main.player.flashlight_on])
+		check(main.player.flashlight_on == (n >= 3 and n <= 6), "fase %d: lanterna %s" % [n, main.player.flashlight_on])
 
 ## Na loja e na contagem vale a hora da fase que acabou; a da nova entra quando ela começa.
 func _test_break(main: Node, n: int, before: bool, after: bool) -> void:
@@ -41,8 +41,7 @@ func _test_break(main: Node, n: int, before: bool, after: bool) -> void:
 	await process_frame
 	main.close_shop()
 	check(main.player.flashlight_on == before, "na contagem da fase %d ainda é a hora anterior" % n)
-	for i in int((Campaign.BREAK_TIME + 1.0) * 60.0):
-		if main.campaign.state == "fight":
-			break
+	var limit := Time.get_ticks_msec() + int((Campaign.BREAK_TIME + 3.0) * 1000.0) # os testes rodam sem a trava: conta tempo, não quadros
+	while main.campaign.state != "fight" and Time.get_ticks_msec() < limit:
 		await process_frame
 	check(main.campaign.state == "fight" and main.player.flashlight_on == after, "fase %d começou: lanterna %s" % [n, after])

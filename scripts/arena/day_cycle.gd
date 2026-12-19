@@ -20,7 +20,7 @@ const HOURS: Array[Dictionary] = [
 	{ # 3: anoitecendo
 		"sky": Color(0.14, 0.12, 0.19), "ambient": Color(0.60, 0.54, 0.70), "ambient_energy": 0.72,
 		"sun_color": Color(0.80, 0.62, 0.80), "sun_energy": 0.7, "sun_rot": Vector3(-40, -20, 0),
-		"fog": Color(0.15, 0.12, 0.18), "fog_density": 0.008, "lamps": 1.0, "wall_tint": Color(1.0, 1.03, 1.12), "flashlight": false,
+		"fog": Color(0.15, 0.12, 0.18), "fog_density": 0.008, "lamps": 1.0, "wall_tint": Color(1.0, 1.03, 1.12), "flashlight": true,
 	},
 	{ # 4: noite (a de sempre)
 		"sky": Color(0.02, 0.025, 0.035), "ambient": Color(0.38, 0.44, 0.58), "ambient_energy": 0.46,
