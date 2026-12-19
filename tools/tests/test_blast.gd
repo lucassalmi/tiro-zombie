@@ -24,6 +24,7 @@ func _initialize() -> void:
 	cloud_script = load(PATH)
 	blasts = fx.get("blasts")
 	_test_one_cloud()
+	_test_layers()
 	_test_nothing_created_per_blast()
 	_test_slots()
 	_test_draw_order()
@@ -60,7 +61,8 @@ func _test_one_cloud() -> void:
 	check(clouds.size() == 1, "uma nuvem só para todas as explosões (%d)" % clouds.size())
 	cloud = clouds[0]
 	var mm := cloud.multimesh
-	check(mm.instance_count == 330 and mm.use_custom_data and not mm.use_colors and mm.mesh is QuadMesh, "330 quadrinhos com dados próprios (%d)" % mm.instance_count)
+	var total: int = cloud_script.MAX_BLASTS * cloud_script.PER_BLAST
+	check(mm.instance_count == total and mm.use_custom_data and not mm.use_colors and mm.mesh is QuadMesh, "%d quadrinhos com dados próprios (%d)" % [total, mm.instance_count])
 	check(cloud.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "sem sombra")
 	var mat := cloud.material_override as ShaderMaterial
 	check(mat != null, "um material de shader")
@@ -68,6 +70,14 @@ func _test_one_cloud() -> void:
 	for word in ["blend_premul_alpha", "unshaded", "fog_disabled", "depth_draw_never", "u_now"]:
 		check(code.contains(word), "o shader tem %s" % word)
 	check(not code.contains("TIME"), "o shader não usa o relógio dele (senão andaria na pausa)")
+
+## As camadas novas: um anel de poeira por explosão, uns 12 torrões e a fumaça que fica uns 6 s.
+func _test_layers() -> void:
+	var counts: Array = cloud_script.COUNTS
+	check(counts.size() == 6 and counts[cloud_script.RING] == 1, "um anel de poeira por explosão")
+	check(counts[cloud_script.CLODS] == 12, "12 torrões de terra")
+	check(cloud_script.PER_BLAST == counts.reduce(func(a: int, b: int) -> int: return a + b, 0), "PER_BLAST é a soma das camadas")
+	check(cloud_script.MAX_LIFE >= 6.0 and cloud_script.MAX_LIFE <= 6.6, "vive o bastante para a fumaça de 6 s (%.1f)" % cloud_script.MAX_LIFE)
 
 func _test_nothing_created_per_blast() -> void:
 	_clear()
@@ -101,19 +111,20 @@ func _test_slots() -> void:
 func _test_draw_order() -> void:
 	var used := {}
 	var last_of_layer := -1
-	for layer in 4:
+	var total: int = cloud_script.MAX_BLASTS * cloud_script.PER_BLAST
+	for layer in cloud_script.COUNTS.size():
 		var first := 1000
 		var last := -1
 		for slot in 6:
 			for i in cloud_script.COUNTS[layer]:
 				var k: int = cloud_script.index(layer, slot, i)
-				check_quiet(k >= 0 and k < 330 and not used.has(k), "índice %d repetido ou fora" % k)
+				check_quiet(k >= 0 and k < total and not used.has(k), "índice %d repetido ou fora" % k)
 				used[k] = true
 				first = mini(first, k)
 				last = maxi(last, k)
 		check(first > last_of_layer, "a camada %d é desenhada depois da anterior" % layer)
 		last_of_layer = last
-	check(used.size() == 330, "os 330 têm dono (%d)" % used.size())
+	check(used.size() == total, "todos têm dono (%d de %d)" % [used.size(), total])
 
 func check_quiet(cond: bool, msg: String) -> void:
 	if not cond:
@@ -126,11 +137,11 @@ func _test_age_and_expiry() -> void:
 	fx.explosion(at)
 	var box := cloud.custom_aabb
 	check(cloud.visible and box.has_point(at + Vector3(6, 0, 0)) and box.has_point(at - Vector3(6, 0, 0)) and box.has_point(at + Vector3(0, 4, 0)), "a caixa de visão cobre faíscas e fumaça")
-	for i in 35:
+	for i in 58:
 		_step(0.1)
-	check(blasts.active_count() == 1 and cloud.visible, "aos 3,5 s ainda tem fumaça")
-	_step(0.2)
-	check(blasts.active_count() == 0 and not cloud.visible, "depois de 3,6 s a vaga fica livre e nada é desenhado")
+	check(blasts.active_count() == 1 and cloud.visible, "aos 5,8 s ainda tem a fumaça que fica")
+	_step(0.8)
+	check(blasts.active_count() == 0 and not cloud.visible, "depois a vaga fica livre e nada é desenhado")
 	blasts.set_process(true)
 
 func _test_pause() -> void:
@@ -154,7 +165,7 @@ func _test_lights() -> void:
 	var at := Vector3(2, 0, 2)
 	fx.explosion(at)
 	var on := _lights_on()
-	check(on.size() == 1 and on[0].light_energy > 9.0 and on[0].light_energy <= 12.6, "um clarão forte no estouro")
+	check(on.size() == 1 and on[0].light_energy > 13.0 and on[0].light_energy <= 16.5, "um clarão forte no estouro")
 	check(on[0].global_position.distance_to(at) < 2.0, "no lugar da explosão")
 	var falling := true
 	var before: float = on[0].light_energy

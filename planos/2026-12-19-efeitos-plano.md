@@ -50,6 +50,8 @@ Ramo `efeitos`. A cada tarefa terminada, marque aqui qual foi e o commit.
 - Tarefa 2 (clarão e fumacinha): feita. Fotos em `saidas\efeitos\clarao`.
 - Tarefa 3 (traço): feita. Fotos e vídeo em `saidas\efeitos\traco`.
 - Tarefa 4 (faísca): feita. Fotos em `saidas\efeitos\faisca`.
+- Tarefa 5 (granada): feita. Fotos e vídeo em `saidas\efeitos\granada`.
+- Pedidos do Lucas no meio (19/12): traço mais grosso, por calibre, Bullpup Grande a maior; faixa amarela do chão retirada.
 
 ## Regras gerais
 

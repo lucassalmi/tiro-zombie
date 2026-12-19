@@ -1,15 +1,17 @@
 class_name BlastCloud
 extends Node3D
 ## As explosões de granada: uma nuvem só (um MultiMesh, uma chamada de desenho, quantas explosões houver),
-## com fogo, fumaça, clarão e faíscas. Nada é criado a cada explosão: ela ocupa uma vaga e o shader faz o
+## com anel de poeira, fumaça, fogo, clarão, faíscas e torrões de terra. Nada é criado a cada explosão: ela ocupa uma vaga e o shader faz o
 ## movimento pela idade. Os clarões de luz também são reaproveitados.
 
 const SHADER := preload("res://scripts/fx/blast_cloud.gdshader")
 
 const MAX_BLASTS := 6
-const COUNTS := [14, 16, 1, 24] # fumaça, fogo, clarão, faíscas: é a ordem de desenho
-const PER_BLAST := 55
-const MAX_LIFE := 3.6
+const RING := 0 # o número de cada camada é o `tipo` do shader
+const CLODS := 5
+const COUNTS := [1, 14, 16, 1, 24, 12] # anel, fumaça, fogo, clarão, faíscas, torrões: é a ordem de desenho
+const PER_BLAST := 68 # a soma de COUNTS
+const MAX_LIFE := 6.2 # a fumaça que fica
 const FREE := -10000.0 # nascimento de uma vaga livre
 const WARM_AT := Vector3(0.0, -8.0, 0.0)
 const WARM_TIME := 0.5
@@ -155,7 +157,7 @@ func _flash(pos: Vector3) -> void:
 	_lights[pick].visible = true
 
 static func _flash_energy(age: float) -> float:
-	return 10.0 * exp(-age / 0.08) + 2.5 * clampf(1.0 - age / 0.7, 0.0, 1.0)
+	return 13.0 * exp(-age / 0.08) + 3.0 * clampf(1.0 - age / 0.7, 0.0, 1.0)
 
 func _busy() -> bool:
 	return _cloud.visible or _lights.any(func(l: OmniLight3D) -> bool: return l.visible)
