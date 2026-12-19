@@ -231,10 +231,15 @@ func start_phase(n: int) -> void:
 	_end_boss_fight()
 	campaign.start(n)
 	arena.lighting.set_hour(n)
+	_set_flashlight(n)
 	pending = campaign.take(campaign.stats()["start"])
 	_spawn_cd = 1.5
 	hud.show_phase_banner(START_BANNER_TIME)
 	_save_record(record_now())
+
+## A lanterna segue a tabela das horas (DayCycle): só acende à noite.
+func _set_flashlight(phase: int) -> void:
+	player.flashlight_on = DayCycle.hour(phase)["flashlight"]
 
 # ---------------- boss ----------------
 
@@ -304,7 +309,7 @@ func _start_rescue(corner := -1) -> void:
 	pending = campaign.take(RescueRules.START_CALL)
 	player.top_up(RescueRules.MIN_GRENADES)
 	player.sprint_speed = RescueRules.SPRINT
-	player.flashlight_on = false
+	_set_flashlight(Phases.count()) # o resgate amanhece: apagada
 	var h := DayCycle.hour(Phases.count()).duplicate() # a tabela do DayCycle é const: só se escreve numa cópia
 	h["lamps"] = 0.0
 	arena.lighting.go_to(h, RescueRules.LIGHTS_OFF_TIME)
@@ -328,7 +333,6 @@ func _end_rescue() -> void:
 		rescue.free_now()
 		rescue = null
 	player.sprint_speed = Player.SPRINT_SPEED
-	player.flashlight_on = true
 	player.untouchable = false
 
 ## O soldado chegou à porta: a cena final assume o jogo.
@@ -425,6 +429,7 @@ func start_at_shop(n: int) -> void:
 	_end_boss_fight()
 	campaign.start(n)
 	arena.lighting.set_hour(n - 1) # a hora da fase que "acabou"
+	_set_flashlight(n - 1)
 	campaign.enter_shop()
 	pending = 0
 	shop.money = Shop.dev_money(n)
@@ -473,6 +478,7 @@ func _process(delta: float) -> void:
 
 	if not player.dead:
 		if campaign.tick(delta) == "fight": # acabou a pausa entre fases
+			_set_flashlight(campaign.phase)
 			pending = campaign.take(campaign.stats()["start"])
 			_spawn_cd = 0.5
 		_tick_shop_wait(delta)

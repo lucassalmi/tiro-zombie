@@ -1,9 +1,11 @@
 extends "res://tools/tests/test_base.gd"
 ## Testa a tabela das 7 horas do dia (uma por fase).
 
-const KEYS: Array[String] = ["sky", "ambient", "ambient_energy", "sun_color", "sun_energy", "sun_rot", "fog", "fog_density", "lamps", "wall_tint"]
+const KEYS: Array[String] = ["sky", "ambient", "ambient_energy", "sun_color", "sun_energy", "sun_rot", "fog", "fog_density", "lamps", "wall_tint", "flashlight"]
 
 func _same(a: Variant, b: Variant) -> bool:
+	if a is bool:
+		return a == b
 	return is_equal_approx(a, b) if a is float else a.is_equal_approx(b)
 
 func _equal_hours(a: Dictionary, b: Dictionary) -> bool:
@@ -15,7 +17,9 @@ func _initialize() -> void:
 	check(hours.size() == 7, "7 horas, uma por fase (%d)" % hours.size())
 	for i in hours.size():
 		var h: Dictionary = hours[i]
-		check(h.size() == KEYS.size() and h.has_all(KEYS), "fase %d: as 10 chaves" % (i + 1))
+		check(h.size() == KEYS.size() and h.has_all(KEYS), "fase %d: as 11 chaves" % (i + 1))
+	var lantern := hours.map(func(h: Dictionary) -> bool: return h.get("flashlight", true))
+	check(lantern == [false, false, false, true, true, true, false], "a lanterna só acende nas fases 4, 5 e 6 (%s)" % str(lantern))
 	var lamps := hours.map(func(h: Dictionary) -> float: return h["lamps"])
 	check(lamps == [0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0], "as luzes só acendem a partir da fase 3 (%s)" % str(lamps))
 
@@ -23,7 +27,7 @@ func _initialize() -> void:
 	var night := {
 		"sky": Color(0.02, 0.025, 0.035), "ambient": Color(0.38, 0.44, 0.58), "ambient_energy": 0.46,
 		"sun_color": Color(0.62, 0.72, 0.95), "sun_energy": 0.5, "sun_rot": Vector3(-58, -35, 0),
-		"fog": Color(0.045, 0.060, 0.085), "fog_density": 0.008, "lamps": 1.0, "wall_tint": Color(1.0, 1.05, 1.2),
+		"fog": Color(0.045, 0.060, 0.085), "fog_density": 0.008, "lamps": 1.0, "wall_tint": Color(1.0, 1.05, 1.2), "flashlight": true,
 	}
 	for k in KEYS:
 		check(_same(hours[3][k], night[k]), "fase 4, %s como a noite de hoje (%s)" % [k, str(hours[3][k])])

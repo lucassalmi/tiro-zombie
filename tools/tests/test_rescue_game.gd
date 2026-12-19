@@ -101,13 +101,15 @@ func _test_pause() -> void:
 func _test_restart() -> void:
 	main.start_phase(3)
 	var c: Campaign = main.campaign
-	check(c.state == "fight" and is_equal_approx(p.sprint_speed, 7.8) and p.flashlight_on and not p.untouchable, "start_phase(3) desfaz o resgate")
+	check(c.state == "fight" and is_equal_approx(p.sprint_speed, 7.8) and not p.flashlight_on and not p.untouchable, "start_phase(3) desfaz o resgate (anoitecendo: lanterna apagada)")
 	check(main.arena.lighting.current == DayCycle.hour(3), "a luz é a da fase 3")
+	main.start_phase(5)
+	check(p.flashlight_on, "na fase 5 a lanterna acende")
 	check(c.rescue_left == 0.0 and c.rescue_called == 0 and not c.landed, "o relógio e o total zeram")
 	_close_seven()
 	check(c.state == "rescue" and not p.flashlight_on, "de volta ao resgate")
 	main.start_at_shop(4)
-	check(c.state == "shop" and is_equal_approx(p.sprint_speed, 7.8) and p.flashlight_on, "start_at_shop(4) também desfaz")
+	check(c.state == "shop" and is_equal_approx(p.sprint_speed, 7.8) and not p.flashlight_on, "start_at_shop(4) também desfaz (a hora ainda é a da fase 3)")
 	await _frames(5)
 	main.close_shop()
 
@@ -173,7 +175,7 @@ func _test_restart_after_landing() -> void:
 		var np: Player = m2.player
 		check(m2.shop_open or m2._shop_wait >= 0.0, "a cena nova está na loja")
 		check(m2.campaign.phase == 7 or m2.campaign.phase == 6, "antes da fase certa (%d)" % m2.campaign.phase)
-		check(is_equal_approx(Engine.time_scale, 1.0) and is_equal_approx(np.sprint_speed, Player.SPRINT_SPEED) and np.flashlight_on, "o tempo, a corrida e a lanterna são os de sempre")
+		check(is_equal_approx(Engine.time_scale, 1.0) and is_equal_approx(np.sprint_speed, Player.SPRINT_SPEED) and np.flashlight_on == m2.arena.lighting.current["flashlight"], "o tempo e a corrida são os de sempre, e a lanterna segue a hora")
 		check(not ArenaLayout.in_temp_block(ArenaLayout.heli_rest(0).origin, 0.0), "nenhum bloqueio temporário")
 		var left := 0
 		for node in m2.get_tree().root.find_children("*", "Node", true, false):
