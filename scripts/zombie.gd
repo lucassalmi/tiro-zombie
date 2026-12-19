@@ -44,6 +44,7 @@ var _groan_t := 0.0
 var _hurt_cd := 0.0
 var _path: ChasePath
 var _lift: ZombieHeadRaise
+var _shadowless := false
 
 ## Dificuldade em número (testes e ferramentas); o jogo usa setup_phase com a linha da fase.
 func setup(p_main: Node, p_target: Player, difficulty: float) -> void:
@@ -150,6 +151,7 @@ func _physics_process(delta: float) -> void:
 			return
 		"dead":
 			if _t > 6.0:
+				_drop_shadow()
 				model.position.y -= delta * 0.5
 				if _t > 9.0:
 					queue_free()
@@ -320,6 +322,14 @@ func _body_over_tunnel(hip: Vector3, margin: float) -> bool:
 			return true
 	return false
 
+## Corpo entrando no chão: a sombra dele já não se vê, então as malhas param de desenhá-la.
+func _drop_shadow() -> void:
+	if _shadowless:
+		return
+	_shadowless = true
+	for mi: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
 ## Metade rastejando: anda reto para o soldado, sem navegação nem colisão; depois afunda e some.
 func _crawl(delta: float) -> void:
 	if _t < CRAWL_TIME:
@@ -334,6 +344,7 @@ func _crawl(delta: float) -> void:
 		global_position.y = 0.0
 	elif _t < CRAWL_TIME + CRAWL_SINK_TIME:
 		ZombieEyeBeam.set_on(model, false)
+		_drop_shadow()
 		model.position.y -= delta * (RISE_DEPTH / CRAWL_SINK_TIME)
 	else:
 		queue_free()

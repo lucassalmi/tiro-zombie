@@ -11,22 +11,26 @@ const BLEND_TIME := 0.25 # segundos para levantar ou para soltar
 
 var on := false
 var weight := 0.0 # 0 = como na animação, 1 = levantado
+var head_bone := -1 # número dos ossos, procurado pelo nome só na primeira vez
+var neck_bone := -1
 
 func _process_modification_with_delta(delta: float) -> void:
 	weight = move_toward(weight, 1.0 if on else 0.0, delta / BLEND_TIME)
 	if weight <= 0.0:
 		return
 	var skel := get_skeleton()
-	var head := skel.find_bone(ZombieLook.HEAD)
+	if head_bone < 0:
+		head_bone = skel.find_bone(ZombieLook.HEAD)
+		neck_bone = skel.find_bone(ZombieLook.NECK)
 	# para onde o rosto aponta agora (em repouso ele olha para +Z)
-	var face := (skel.get_bone_global_pose(head).basis * skel.get_bone_global_rest(head).basis.inverse()).orthonormalized() * Vector3(0, 0, 1)
+	var face := (skel.get_bone_global_pose(head_bone).basis * skel.get_bone_global_rest(head_bone).basis.inverse()).orthonormalized() * Vector3(0, 0, 1)
 	var raise := clampf(asin(clampf(-face.y, -1.0, 1.0)), 0.0, deg_to_rad(MAX_DEG)) * weight
 	var axis := face.cross(Vector3.UP)
 	if raise <= 0.0 or axis.length_squared() < 0.0001:
 		return
 	axis = axis.normalized()
-	_turn(skel, skel.find_bone(ZombieLook.NECK), axis, raise * NECK_SHARE)
-	_turn(skel, head, axis, raise * (1.0 - NECK_SHARE))
+	_turn(skel, neck_bone, axis, raise * NECK_SHARE)
+	_turn(skel, head_bone, axis, raise * (1.0 - NECK_SHARE))
 
 ## Gira um osso em torno de um eixo do esqueleto. O Godot desfaz isto sozinho antes da próxima animação.
 static func _turn(skel: Skeleton3D, bone: int, axis: Vector3, angle: float) -> void:
