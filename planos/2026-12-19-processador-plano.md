@@ -20,7 +20,7 @@ A física sozinha já passa dos 16,7 ms de um quadro de 60 quando roda mais de u
 
 ## Estado atual e como continuar
 
-Nada foi feito. Comece na Tarefa 0. Faça este plano **depois** do plano 11 (efeitos), para medir já com os efeitos novos. A cada tarefa, marque aqui o resultado e o commit, ou "descartado" com o número que mostrou isso.
+Feito em 19/12, no ramo `processador` (criado a partir do `efeitos`). Ficou só a Tarefa 4 (Jolt, commit "motor de física Jolt"); as Tarefas 2, 3 e 5 foram descartadas e a 6 não foi feita. Registro em `saidas\processador\registro-do-plano-12.md`. Falta o Lucas jogar e o Opus revisar.
 
 ## Regras gerais
 
