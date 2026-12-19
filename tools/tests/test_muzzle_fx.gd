@@ -25,10 +25,22 @@ func _initialize() -> void:
 	await _check_flash()
 	await _check_smoke()
 	await _check_follows_muzzle()
+	await _check_muzzle_leaves()
 	fx.queue_free()
 	await process_frame
 	await _check_game()
 	finish()
+
+## A arma sai de cena antes de a fumaça sair (o atirador é tirado no fim do resgate): fica o ponto do tiro.
+func _check_muzzle_leaves() -> void:
+	var tip := Node3D.new()
+	root.add_child(tip)
+	tip.position = Vector3(4, 1, 4)
+	fx.muzzle_flash(_at(tip.position), "rifle", tip)
+	root.remove_child(tip)
+	await _frames(30)
+	check(fx.smoke.last_origin.distance_to(Vector3(4, 1, 4)) < 0.1, "a fumaça sai do ponto do tiro (%s)" % fx.smoke.last_origin)
+	tip.free()
 
 func _check_shapes() -> void:
 	var size := {}

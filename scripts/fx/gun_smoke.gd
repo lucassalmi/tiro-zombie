@@ -56,7 +56,7 @@ func _process(delta: float) -> void:
 		var p: Dictionary = _pending[key]
 		p["quiet"] += delta
 		if p["quiet"] >= QUIET_TIME:
-			_emit(key.global_position if is_instance_valid(key) else p["at"])
+			_emit(key.global_position if is_instance_valid(key) and key.is_inside_tree() else p["at"])
 			_pending.erase(key)
 	if visible:
 		if _clock > _until:
