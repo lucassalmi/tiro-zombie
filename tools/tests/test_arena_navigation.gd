@@ -220,7 +220,7 @@ func _check_heli_reload() -> void:
 	check(under > 0, "e o mato nasce também em cima da pegada antiga (%d)" % under)
 	fresh.queue_free()
 	await process_frame
-	_check_arena_toggles()
+	await _check_arena_toggles()
 
 ## Postes, folhas e enfeites que o helicóptero pousado esconde (a cena final e o resgate).
 func _check_arena_toggles() -> void:
@@ -238,7 +238,19 @@ func _check_arena_toggles() -> void:
 		check(code.contains("cull_disabled") and not code.contains("unshaded"), "folha com as duas faces e iluminada pela cena")
 		check(code.contains("VERTEX * ends"), "a folha encolhe nas pontas do caminho, sem sumir de repente")
 		check(code.contains("whole_turns("), "a hora do desenho volta a zero de hora em hora sem as folhas pularem")
-		check(not leaves.is_processing(), "o programa não mexe nas folhas a cada quadro")
+		check(not code.contains("TIME *"), "o voo anda pelo relógio das folhas, não pelo TIME (que corre na pausa)")
+		var mat := (leaves.multimesh.mesh as PrimitiveMesh).material as ShaderMaterial
+		var clock := func() -> float: return float(mat.get_shader_parameter("u_time")) if mat.get_shader_parameter("u_time") != null else 0.0
+		var t0: float = clock.call()
+		for i in 30:
+			await process_frame
+		var running: float = clock.call()
+		check(running > t0, "em jogo as folhas andam")
+		paused = true
+		for i in 30:
+			await process_frame
+		check(is_equal_approx(clock.call(), running), "na pausa as folhas param")
+		paused = false
 	check(not (arena.lighting.get_node("Leaves") as Node3D).visible, "as folhas somem")
 	arena.lighting.set_leaves(true)
 	check((arena.lighting.get_node("Leaves") as Node3D).visible, "e voltam")

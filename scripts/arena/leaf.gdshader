@@ -12,8 +12,9 @@ uniform vec3 dark_olive : source_color = vec3(0.30, 0.33, 0.13);
 
 varying flat float pick;
 
-// TIME volta a zero a cada `rendering/limits/time/time_rollover_secs` (3600 s): com um número inteiro de voltas
-// nesse tempo, cada folha recomeça exatamente de onde estava
+// o relógio das folhas (Leaves) para na pausa e volta a zero a cada ROLLOVER: com um número inteiro de voltas
+// nesse tempo, cada folha recomeça exatamente de onde estava. Ele não usa o TIME, que corre na pausa.
+uniform float u_time = 0.0;
 const float ROLLOVER = 3600.0;
 
 float whole_turns(float turns_per_second) {
@@ -22,7 +23,7 @@ float whole_turns(float turns_per_second) {
 
 // o mesmo para uma velocidade em radianos por segundo
 float wave(float radians_per_second) {
-	return TIME * whole_turns(radians_per_second / TAU) * TAU;
+	return u_time * whole_turns(radians_per_second / TAU) * TAU;
 }
 
 mat3 turn(float yaw, float pitch, float roll) {
@@ -37,7 +38,7 @@ void vertex() {
 	float phase = seed * TAU;
 	float span = half_size * 2.0 + 4.0;
 	float speed = wind_speed * (0.8 + 0.5 * seed);
-	float f = fract(INSTANCE_CUSTOM.x + TIME * whole_turns(speed / span));
+	float f = fract(INSTANCE_CUSTOM.x + u_time * whole_turns(speed / span));
 	vec3 p = vec3(f * span - span * 0.5, INSTANCE_CUSTOM.z, INSTANCE_CUSTOM.y + (f - 0.5) * side_drift);
 	// voltas no ar (um laço de vez em quando) e o balanço para os lados
 	float a = wave(1.6 + seed) + phase;
