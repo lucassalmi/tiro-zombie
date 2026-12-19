@@ -46,7 +46,7 @@ Tudo é feito em GDScript e shader, sem download.
 Ramo `efeitos`. A cada tarefa terminada, marque aqui qual foi e o commit.
 
 - Tarefa 0: feita (48441a9).
-- Tarefa 1 (cápsulas): feita. Fotos em `saidas\efeitos\capsulas`; falta o Lucas escolher real ou 1,5x (`CASING_SCALE`, hoje 1,0).
+- Tarefa 1 (cápsulas): feita. Fotos em `saidas\efeitos\capsulas`; o Lucas escolheu o tamanho real (19/12).
 - Tarefa 2 (clarão e fumacinha): feita. Fotos em `saidas\efeitos\clarao`.
 - Tarefa 3 (traço): feita. Fotos e vídeo em `saidas\efeitos\traco`.
 - Tarefa 4 (faísca): feita. Fotos em `saidas\efeitos\faisca`.
