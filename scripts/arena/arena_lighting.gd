@@ -37,10 +37,6 @@ const DUST_AMOUNT := 70
 const DUST_AREA := Vector3(26.0, 1.5, 26.0)
 const DUST_COLOR := Color(0.75, 0.78, 0.85, 0.35)
 const DUST_SIZE := 0.06
-const LEAF_AMOUNT := 14
-const LEAF_COLOR := Color(0.30, 0.22, 0.10)
-const LEAF_SIZE := 0.16
-const LEAF_WIND := Vector3(1.6, 0.0, 0.5) # sem componente vertical: as folhas flutuam e atravessam a arena
 
 var env: Environment
 var sun: DirectionalLight3D
@@ -127,9 +123,9 @@ func set_spore_fog(on: bool) -> void:
 		env.volumetric_fog_density = 0.0
 		env.volumetric_fog_length = SPORE_FOG_LENGTH
 
-## As folhas que o vento leva: a cena final esconde (de perto viravam quadradinhos marrons no céu).
+## As folhas que o vento leva: a cena final esconde (a câmera de lá é baixa e olha o céu).
 func set_leaves(on: bool) -> void:
-	(get_node("Leaves") as CPUParticles3D).visible = on
+	(get_node("Leaves") as Node3D).visible = on
 
 func spore_fog_on() -> bool:
 	return env.volumetric_fog_enabled
@@ -250,8 +246,7 @@ func _build_particles() -> void:
 	d.initial_velocity_min = 0.02
 	d.initial_velocity_max = 0.12
 	# folhas levadas pelo vento, atravessando a arena devagar
-	var lf := _emitter("Leaves", LEAF_AMOUNT, 22.0, Vector3(1.0, 0.6, ArenaLayout.HALF_SIZE), LEAF_SIZE, LEAF_COLOR, Vector3(-ArenaLayout.HALF_SIZE - 2.0, 1.2, 0))
-	lf.direction = LEAF_WIND.normalized()
-	lf.spread = 20.0
-	lf.initial_velocity_min = LEAF_WIND.length()
-	lf.initial_velocity_max = LEAF_WIND.length() * 1.3
+	var leaves := Leaves.new()
+	leaves.name = "Leaves"
+	add_child(leaves)
+	leaves.build()

@@ -231,9 +231,15 @@ func _check_arena_toggles() -> void:
 	arena.set_posts_visible(true)
 	check(decor_posts.all(func(n: Node3D) -> bool: return n.visible), "e voltam")
 	arena.lighting.set_leaves(false)
-	check(not (arena.lighting.get_node("Leaves") as CPUParticles3D).visible, "as folhas somem")
+	var leaves := arena.lighting.get_node("Leaves") as MultiMeshInstance3D
+	check(leaves != null and leaves.multimesh.instance_count >= 14 and leaves.multimesh.instance_count <= 20, "as folhas são um desenho só, de 14 a 20")
+	if leaves != null:
+		var code := ((leaves.multimesh.mesh as PrimitiveMesh).material as ShaderMaterial).shader.code
+		check(code.contains("cull_disabled") and not code.contains("unshaded"), "folha com as duas faces e iluminada pela cena")
+		check(not leaves.is_processing(), "o programa não mexe nas folhas a cada quadro")
+	check(not (arena.lighting.get_node("Leaves") as Node3D).visible, "as folhas somem")
 	arena.lighting.set_leaves(true)
-	check((arena.lighting.get_node("Leaves") as CPUParticles3D).visible, "e voltam")
+	check((arena.lighting.get_node("Leaves") as Node3D).visible, "e voltam")
 	var bag: Dictionary = arena._inside_decor.filter(func(d: Dictionary) -> bool: return (d["pos"] as Vector3).is_equal_approx(Vector3(18.3, 0, 21)))[0]
 	arena.hide_decor_under(ArenaLayout.heli_rest(0), ArenaLayout.HELI_FOOTPRINT)
 	check(not (bag["node"] as Node3D).visible, "o saco de lixo embaixo do helicóptero some")

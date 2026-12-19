@@ -118,7 +118,7 @@ func _set_world_look() -> void:
 	lighting.env.fog_density = FOG_CINEMA
 	BombFx.fog_density = FOG_CINEMA
 	BombFx.fog_color = lighting.env.fog_light_color
-	lighting.set_leaves(false) # as folhas que o vento leva são quadrados chapados: de perto viram quadradinhos no céu
+	lighting.set_leaves(false) # a câmera daqui é baixa: as folhas passariam na frente dela
 
 func _build_sound() -> void:
 	_heli_snd = AudioStreamPlayer.new()

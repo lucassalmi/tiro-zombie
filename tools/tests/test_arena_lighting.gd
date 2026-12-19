@@ -129,7 +129,7 @@ func _initialize() -> void:
 
 	# partículas leves, sem colisão e sem sombra
 	var parts := arena.lighting.find_children("*", "CPUParticles3D", true, false)
-	check(parts.size() >= 2, "tem poeira e folhas (%d emissores)" % parts.size())
+	check(parts.size() >= 1 and arena.lighting.get_node_or_null("Leaves") is Leaves, "tem poeira (%d emissor) e folhas" % parts.size())
 	check(arena.lighting.fireflies != null, "e os vaga-lumes (testados em test_fireflies.gd)")
 	var total := 0
 	for p in parts:
