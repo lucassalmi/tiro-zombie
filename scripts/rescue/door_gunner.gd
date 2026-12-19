@@ -5,7 +5,7 @@ extends Node3D
 ## o rastro é só o desenho, então nunca acerta o soldado nem passa pela parede. Peças da prévia da cena final.
 
 const SOURCE := "atirador" # o `last_hit_by` das mortes dele: o `main` não soma nas MORTES
-const DAMAGE := 20.0
+const DAMAGE := 24.0 # a M4 do soldado continua mais forte
 const BURST := 4
 const RATE := 8.0 # tiros por segundo dentro da rajada
 const PAUSE := 0.6 # do último tiro de uma rajada ao primeiro da outra
@@ -14,7 +14,8 @@ const SEAT_LOWER_T := 8.6 # dali até o fim (12,6 s) ele abaixa a M4
 const SEAT_TURN_DEG := 35.0 # o quanto o corpo gira no assento
 const STAND_TURN_DEG := 50.0 # e de pé
 const TURN_BACK := 0.3 # s para o corpo voltar a olhar para fora
-const SOUND_DB := -7.0 # a M4 dele, mais baixa que a do soldado
+const SOUND_DB := -7.0 # a M4 dele na cena final
+const GAME_SOUND_DB := 0.0 # na partida: o som ainda cai com a distância
 const CLEAR_OF_SOLDIER := 0.7 # m: o rastro nunca passa mais perto do soldado que isto
 const AIM_EVERY := 0.15 # s entre uma procura de alvo e outra
 const TURN_RATE := 6.0
@@ -164,7 +165,7 @@ func tick_burst(delta: float) -> bool:
 	return true
 
 func fire_at(target: Zombie, damage: float, style := "rifle") -> void:
-	shoot(_main, mount.muzzle(), target, Vector3.ZERO, damage, style)
+	shoot(_main, mount.muzzle(), target, Vector3.ZERO, damage, style, GAME_SOUND_DB)
 	shot.emit(target)
 
 ## O vivo (chase ou attack) na tela e dentro do arco (em graus, dos dois lados de `facing`, no chão), o mais perto do soldado.

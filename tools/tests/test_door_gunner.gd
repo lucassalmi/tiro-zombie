@@ -128,8 +128,13 @@ func _test_damage() -> void:
 	gun.shot.connect(func(z: Zombie) -> void: shots.append(z))
 	var z := _zombie_at(heli.global_position + Vector3(14, 0, 0))
 	var hp0: float = z.hp
+	for pl in main.sfx._pool3d:
+		pl.stop()
 	gun.fire_at(z, DoorGunner.DAMAGE)
-	check(is_equal_approx(z.hp, hp0 - 20.0), "um tiro tira 20 de vida (%.1f -> %.1f)" % [hp0, z.hp])
+	var loud: Array = main.sfx._pool3d.filter(func(pl: AudioStreamPlayer3D) -> bool: return pl.playing and is_equal_approx(pl.volume_db, 0.0))
+	check(loud.size() == 1, "na partida o tiro dele sai a 0 dB (%d)" % loud.size())
+	check(is_equal_approx(DoorGunner.SOUND_DB, -7.0), "a cena final continua com -7 dB")
+	check(is_equal_approx(z.hp, hp0 - 24.0), "um tiro tira 24 de vida (%.1f -> %.1f)" % [hp0, z.hp])
 	check(z.last_hit_by == DoorGunner.SOURCE and DoorGunner.SOURCE == "atirador", "grava quem acertou")
 	check(shots.size() == 1 and shots[0] == z, "emite o shot")
 	var z2 := _zombie_at(heli.global_position + Vector3(14, 0, 2))
@@ -141,7 +146,7 @@ func _test_damage() -> void:
 	while z7.state != "dead" and n < 100:
 		gun.fire_at(z7, DoorGunner.DAMAGE)
 		n += 1
-	check(n == int(ceil(hp7 / 20.0)), "morre em ceil(vida/20) tiros: %d tiros para %.0f de vida" % [n, hp7])
+	check(n == int(ceil(hp7 / 24.0)), "morre em ceil(vida/24) tiros:%d tiros para %.0f de vida" % [n, hp7])
 	z2.queue_free()
 	_clear_zombies()
 
