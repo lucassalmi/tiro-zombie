@@ -64,6 +64,7 @@ Mexa só no que está escrito. Não releia o jogo inteiro.
 - **Tarefa 4:** feita. Fotos em `saidas\otimizacao\dedos\antes_depois_*.png`. **Falta o Lucas aprovar antes do merge.**
 - **Tarefa 5:** feita, commit 8052242. Bateria 88/88.
 - **Tarefa 6:** feita, commit 0537b43. Bateria 89/89. LOD conferido: funciona, não precisa chamar o Opus por isso.
+- **Tarefa 7:** feita, commit 56fc418. Bateria 90/90. Fotos em `saidas\otimizacao\efeitos`.
 
 A cada tarefa terminada, marque aqui qual foi e o commit.
 
