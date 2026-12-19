@@ -27,6 +27,8 @@ const HEAD := "Head"
 const NECK := "Neck"
 const LEG_BONES := ["LeftUpperLeg", "RightUpperLeg"]
 const HIDDEN_LEG_SCALE := 0.01 # escala das coxas em CrawlHalf (some com as pernas)
+## Dedos da horda parados: são 40 dos 65 ossos e não se veem da câmera de cima. Nomes do perfil humanoide.
+const FINGER_WORDS: Array[String] = ["Thumb", "Index", "Middle", "Ring", "Little"]
 const FLAT_ROUGHNESS := 0.6 # parte sem textura de aspereza (o cabelo do magro)
 const EYE_GLOW := 8.0 # força do brilho dos olhos do magro (com 4 quase não se via da câmera de cima)
 ## Altura do quadril / altura do corpo no zumbi para o qual RUN_ANIM_SPEED e WALK_ANIM_SPEED foram acertados.
@@ -184,6 +186,7 @@ static func _get_library() -> AnimationLibrary:
 		var shift := _armature_shift(a, (sc.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D).motion_scale)
 		sc.free()
 		_drop_other_tracks(a)
+		_drop_finger_tracks(a)
 		_shift_hips(a, shift)
 		if game_name == "Crawl":
 			_lock_hips(a)
@@ -213,6 +216,14 @@ static func _armature_shift(a: Animation, motion_scale: float) -> Vector3:
 static func _drop_other_tracks(a: Animation) -> void:
 	for t in range(a.get_track_count() - 1, -1, -1):
 		if not String(a.track_get_path(t)).begins_with(SKELETON_PATH + ":"):
+			a.remove_track(t)
+
+static func is_finger_bone(bone: String) -> bool:
+	return FINGER_WORDS.any(func(word: String) -> bool: return bone.contains(word))
+
+static func _drop_finger_tracks(a: Animation) -> void:
+	for t in range(a.get_track_count() - 1, -1, -1):
+		if is_finger_bone(String(a.track_get_path(t)).get_slice(":", 1)):
 			a.remove_track(t)
 
 ## A faixa que move o quadril, ou -1.

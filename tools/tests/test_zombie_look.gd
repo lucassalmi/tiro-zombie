@@ -188,6 +188,33 @@ func _check_not_twisted(n: String) -> void:
 					bad.append("%s %d: pé acima do quadril" % [anim, i])
 	check(bad.is_empty(), "%s: nada torto (%s)" % [n, ", ".join(bad.slice(0, 4))])
 
+## Os dedos da horda ficam parados (pesam no processador e não se veem de cima). Os chefes não mudam.
+func _check_no_fingers(n: String) -> void:
+	var ap := _player(_models[n])
+	var moving := 0
+	for anim in ANIM_NAMES:
+		var a := ap.get_animation(ZombieLook.anim_name(anim))
+		for t in a.get_track_count():
+			if ZombieLook.is_finger_bone(String(a.track_get_path(t)).get_slice(":", 1)):
+				moving += 1
+	check(moving == 0, "%s: nenhuma faixa nos dedos (%d)" % [n, moving])
+
+func _check_finger_names() -> void:
+	for bone in ["LeftThumbMetacarpal", "RightIndexProximal", "LeftMiddleDistal", "RightRingIntermediate", "LeftLittleProximal"]:
+		check(ZombieLook.is_finger_bone(bone), "%s é dedo" % bone)
+	for bone in ["LeftHand", "RightLowerArm", "Head", "Hips", "Spine", "LeftToes"]:
+		check(not ZombieLook.is_finger_bone(bone), "%s não é dedo" % bone)
+	var boss := AbominacaoLook.build()
+	var ap := _player(boss)
+	var fingers := 0
+	for anim in ap.get_animation_list():
+		var a := ap.get_animation(anim)
+		for t in a.get_track_count():
+			if ZombieLook.is_finger_bone(String(a.track_get_path(t)).get_slice(":", 1)):
+				fingers += 1
+	check(fingers > 0, "os dedos do Abominação continuam se mexendo (%d faixas)" % fingers)
+	boss.free()
+
 ## Braço e perna fazem o mesmo movimento nos 4 (pega braço mais baixo num só modelo).
 func _check_same_motion() -> void:
 	var limbs := [["LeftUpperArm", "LeftHand"], ["LeftUpperLeg", "LeftFoot"]]

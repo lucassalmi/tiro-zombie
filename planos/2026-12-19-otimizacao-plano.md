@@ -61,6 +61,7 @@ Mexa só no que está escrito. Não releia o jogo inteiro.
 - **Tarefa 1:** feita. Base em `C:\Zombie\saidas\otimizacao\medidas.md`. O gargalo é o processador.
 - **Tarefa 2:** feita. Vulkan como padrão; fotos sem borrão em `saidas\otimizacao\vulkan`. Cenas a 46,2 e b 40,6 quadros/s.
 - **Tarefa 3:** feita. `scripts/graphics_settings.gd` (Alta/Média/Baixa) e trava de 60/30. O medidor aceita a qualidade como 3º argumento.
+- **Tarefa 4:** feita. Fotos em `saidas\otimizacao\dedos\antes_depois_*.png`. **Falta o Lucas aprovar antes do merge.**
 
 A cada tarefa terminada, marque aqui qual foi e o commit.
 
