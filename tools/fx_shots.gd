@@ -1,5 +1,5 @@
 extends SceneTree
-# Tira prints do traço de fogo (M4, pistola e escopeta) e da lanterna, em câmera lenta.
+# Tira prints do traço de fogo (um por calibre: pistola, M4, AK, Bullpup Grande e escopeta) e da lanterna, em câmera lenta.
 # Uso: godot --path . -s res://tools/fx_shots.gd -- <pasta_saida>   (precisa de janela)
 
 var main: Node
@@ -8,7 +8,7 @@ var _step := 0
 var _wait := 0.0
 var _tracer: Tracer = null
 var _stage := 0
-var _weapon_list := ["rifle", "pistol", "shotgun"]
+var _weapon_list := ["pistol", "rifle", "ak", "bullpup_big", "shotgun"]
 var _wi := 0
 
 func _initialize() -> void:

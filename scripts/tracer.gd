@@ -5,11 +5,14 @@ extends Node3D
 
 ## Estilo copiado do vídeo de cinema: risco reto, fino e comprido, creme com ponta pêssego (sem ondulação, escolha do usuário).
 const STYLES := {
-	"rifle": {"speed": 220.0, "bolt_len": 4.8, "bolt_width": 0.058, "trail_width": 0.015, "glow": 1.0},
-	"pistol": {"speed": 200.0, "bolt_len": 3.0, "bolt_width": 0.05, "trail_width": 0.022, "glow": 1.2},
-	"pellet": {"speed": 180.0, "bolt_len": 1.6, "bolt_width": 0.04, "trail_width": 0.012, "glow": 0.8},
+	# a grossura segue o calibre da bala (em escala de jogo); o comprimento, a velocidade dela
+	"rifle": {"speed": 220.0, "bolt_len": 5.2, "bolt_width": 0.075, "trail_width": 0.022, "glow": 1.0}, # 5,56
+	"rifle_762": {"speed": 220.0, "bolt_len": 5.8, "bolt_width": 0.09, "trail_width": 0.03, "glow": 1.1}, # 7,62 (AK)
+	"rifle_big": {"speed": 220.0, "bolt_len": 7.0, "bolt_width": 0.115, "trail_width": 0.042, "glow": 1.4}, # Bullpup Grande: a mais forte, o maior traço
+	"pistol": {"speed": 200.0, "bolt_len": 3.8, "bolt_width": 0.095, "trail_width": 0.032, "glow": 1.2}, # 9 mm
+	"pellet": {"speed": 180.0, "bolt_len": 1.8, "bolt_width": 0.06, "trail_width": 0.019, "glow": 0.8}, # chumbo da 12
 	# cena final: a câmera fica longe e de lado; o traço é mais grosso e vira de frente para ela
-	"cine": {"speed": 170.0, "bolt_len": 6.0, "bolt_width": 0.16, "trail_width": 0.045, "glow": 1.5},
+	"cine": {"speed": 170.0, "bolt_len": 6.4, "bolt_width": 0.22, "trail_width": 0.065, "glow": 1.5},
 }
 const TRAIL_FADE := 0.15
 const CLOSE_STREAK := 0.3 # alvo mais perto que o cano: o traço vira um risco curto até o alvo, nunca para trás
@@ -18,8 +21,8 @@ const HEAD_EDGE := Color(3.4, 2.1, 0.8) # pêssego (escolha do Lucas)
 const HALO_COLOR := Color(1.5, 0.55, 0.12) # o brilho laranja macio em volta
 const TRAIL_COLOR := Color(1.3, 0.72, 0.34) # laranja apagado
 const LIGHT_COLOR := Color(1.0, 0.78, 0.55)
-const RIBBON_SEGMENTS := 24 # divisões ao longo da fita (o afinamento das pontas precisa de vértices)
-const TIP_WIDTH := 0.3 # largura relativa da ponta da frente (afina)
+const RIBBON_SEGMENTS := 40 # divisões ao longo da fita (o afinamento das pontas precisa de vértices)
+const TIP_WIDTH := 0.2 # largura relativa do bico, bem na frente (fecha em ponta)
 
 ## A fita é mais larga que o traço (`widen`) para caber o halo; as larguras de STYLES são as do traço em si.
 const SHADER := """
@@ -30,20 +33,21 @@ uniform vec3 edge_color = vec3(3.4, 2.1, 0.8);
 uniform vec3 halo_color = vec3(1.5, 0.55, 0.12);
 uniform float alpha = 1.0;
 uniform float taper = 1.0; // 1 = cabeça (afina nas duas pontas), 0 = rastro
-uniform float tip_width = 0.3;
+uniform float tip_width = 0.2;
 uniform float widen = 3.0;
 void vertex() {
 	VERTEX.x *= widen;
 	if (taper > 0.5) {
 		float along_v = 1.0 - UV.y;
-		VERTEX.x *= smoothstep(0.0, 0.7, along_v) * mix(1.0, tip_width, smoothstep(0.8, 1.0, along_v));
+		float bullet = (along_v - 0.94) / 0.045; // o projétil: um bojo perto da frente, que fecha em bico
+		VERTEX.x *= smoothstep(0.0, 0.7, along_v) * (1.0 + 0.6 * exp(-bullet * bullet)) * mix(1.0, tip_width, smoothstep(0.95, 1.0, along_v));
 	}
 }
 void fragment() {
 	float across = abs(UV.x - 0.5) * 2.0 * widen; // 1 = a beirada do traço
 	float along = clamp(1.0 - UV.y, 0.0, 1.0); // 0 na cauda, 1 na cabeça
 	float edge = exp(-across * across * 5.0);
-	float core = exp(-across * across * 90.0);
+	float core = exp(-across * across * 45.0); // miolo mais cheio
 	float halo = exp(-across * across * 0.7) * max(1.0 - across / widen, 0.0);
 	float shape;
 	float fade;
@@ -54,9 +58,9 @@ void fragment() {
 		shape = mix(0.12, 1.0, along * along); // some em curva na direção do cano
 		fade = alpha * alpha; // e apaga em curva no tempo
 	}
-	float ahead = (along - 0.92) / 0.06;
-	float tip = taper * exp(-ahead * ahead) * exp(-across * across * 2.5);
-	ALBEDO = (edge_color * edge + core_color * core + halo_color * halo * 0.3) * shape * fade + core_color * tip * 0.3 * fade;
+	float ahead = (along - 0.94) / 0.045;
+	float tip = taper * exp(-ahead * ahead) * exp(-across * across * 1.6);
+	ALBEDO = (edge_color * edge + core_color * core + halo_color * halo * 0.45) * shape * fade + core_color * tip * 0.9 * fade;
 }
 """
 

@@ -35,7 +35,7 @@ const TABLE: Dictionary = {
 	"ak": {
 		"name": "AK-47", "price": 2000, "shop_phase": 3, "kind": "rifle", "hold": "rifle", "model": "res://assets/models/guns/ak.fbx",
 		"mag": 30, "dmg": 34.0, "pellets": 1, "rate": 0.105, "auto": true, "spread": 3.0, "pellet_spread": 0.0,
-		"recoil": 0.42, "shake": 0.14, "knock": 1.8, "tracer": "rifle", "sound": "ak", "volume": -3.0,
+		"recoil": 0.42, "shake": 0.14, "knock": 1.8, "tracer": "rifle_762", "sound": "ak", "volume": -3.0,
 		"max_reserve": 300, "start_reserve": 300, "drop": 30, "pump_after_shot": false, "snd_prefix": "",
 		"casing": "762", "eject": Vector3(0.028, 0.112, -0.137),
 		"reload": 2.1, "bolt_time": 0.45,
@@ -53,7 +53,7 @@ const TABLE: Dictionary = {
 	"bullpup_big": {
 		"name": "BULLPUP GRANDE", "price": 4500, "shop_phase": 6, "kind": "rifle", "hold": "rifle", "mag_grip": "mag_rear_big", "model": "res://assets/models/guns/bullpup_big.fbx",
 		"mag": 60, "dmg": 35.0, "pellets": 1, "rate": 0.083, "auto": true, "spread": 2.2, "pellet_spread": 0.0,
-		"recoil": 0.36, "shake": 0.13, "knock": 1.8, "tracer": "rifle", "sound": "bullpup_big", "volume": -3.0,
+		"recoil": 0.36, "shake": 0.13, "knock": 1.8, "tracer": "rifle_big", "sound": "bullpup_big", "volume": -3.0,
 		"max_reserve": 360, "start_reserve": 360, "drop": 30, "pump_after_shot": false, "snd_prefix": "",
 		"casing": "556", "eject": Vector3(0.03, 0.119, 0.152),
 		"reload": 2.5, "bolt_time": 0.45,
