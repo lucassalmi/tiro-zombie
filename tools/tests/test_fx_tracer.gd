@@ -38,12 +38,15 @@ func _initialize() -> void:
 	check(_impacts.is_empty(), "tiro em zumbi (sem normal): sem faísca")
 
 	# 2b. parede de pedra: faísca + poeira + lascas; metal: só o leque de faíscas
-	var before := fx.get_children().filter(func(c: Node) -> bool: return c is CPUParticles3D).size()
+	# os emissores são guardados e reusados: conta os que estão à vista, depois de os tiros de antes apagarem
+	var shown := func() -> int: return fx.get_children().filter(func(c: Node) -> bool: return c is CPUParticles3D and (c as CPUParticles3D).visible).size()
+	await create_timer(1.2).timeout
+	var before: int = shown.call()
 	fx.impact_sparks(Vector3(3, 1, 3), Vector3(0, 0, 1), "metal")
-	var metal_n := fx.get_children().filter(func(c: Node) -> bool: return c is CPUParticles3D).size() - before
+	var metal_n: int = shown.call() - before
 	before += metal_n
 	fx.impact_sparks(Vector3(6, 1, 3), Vector3(0, 0, 1), "stone")
-	var stone_n := fx.get_children().filter(func(c: Node) -> bool: return c is CPUParticles3D).size() - before
+	var stone_n: int = shown.call() - before
 	check(metal_n == 1, "metal: 1 emissor de faíscas (teve %d)" % metal_n)
 	check(stone_n == 3, "pedra: 3 emissores — faíscas, poeira e lascas (teve %d)" % stone_n)
 	# o tiro do soldado em parede de pedra avisa o tipo da superfície

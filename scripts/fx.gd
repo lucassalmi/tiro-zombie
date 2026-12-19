@@ -5,6 +5,7 @@ extends Node3D
 const MAX_DECALS := 160
 const TRACER_POOL := 24
 const MAX_TRACER_LIGHTS := 6
+const POOL_MAX := 32 # de cada tipo de efeito guardado; acima disso o mais antigo é reaproveitado
 
 ## Emitido quando faíscas de impacto nascem (usado pelos testes).
 signal impact_spawned(pos: Vector3)
@@ -25,6 +26,16 @@ var _soft_tex: Texture2D
 static var _soft_shared: Texture2D
 var _tracers: Array[Tracer] = []
 var _tracer_next := 0
+var _pools := {} # tipo -> Array de Kept
+var _meshes := {} # tipo -> Mesh (uma para todos os efeitos daquele tipo)
+var _dirt_mat: StandardMaterial3D
+
+## Um efeito guardado: aceso enquanto left > 0, depois fica escondido até ser usado de novo.
+class Kept:
+	var node: Node3D
+	var left := 0.0
+	var life := 0.0
+	var fade := 0.0 # luz que vai apagando: a energia do começo (0 = apaga de uma vez)
 
 func _ready() -> void:
 	for i in TRACER_POOL:
@@ -96,8 +107,86 @@ func _make_splat_texture(c: Color, seed_v: int, blobs: int) -> Texture2D:
 				img.set_pixel(x, y, Color(c.r, c.g, c.b, min(1.0, best) * 0.92))
 	return ImageTexture.create_from_image(img)
 
-func _auto_free(n: Node, t: float) -> void:
-	get_tree().create_timer(t, false).timeout.connect(n.queue_free)
+func _process(delta: float) -> void:
+	if get_tree().paused:
+		return
+	for kind: String in _pools:
+		for k: Kept in _pools[kind]:
+			if k.left <= 0.0:
+				continue
+			k.left -= delta
+			if k.left <= 0.0:
+				k.node.visible = false # parada e à vista, a partícula desenharia lixo no Vulkan
+			elif k.fade > 0.0:
+				(k.node as OmniLight3D).light_energy = k.fade * k.left / k.life
+
+## Um efeito parado deste tipo (ou o mais antigo, ou um novo), já em pos, visível e marcado por life segundos.
+func _take(kind: String, make: Callable, pos: Vector3, life: float) -> Kept:
+	var pool: Array = _pools.get_or_add(kind, [])
+	var pick: Kept = null
+	for k: Kept in pool:
+		if k.left <= 0.0:
+			pick = k
+			break
+		if pool.size() >= POOL_MAX and (pick == null or k.left < pick.left):
+			pick = k
+	if pick == null:
+		pick = Kept.new()
+		pick.node = make.call()
+		pick.node.position = pos # a posição vai ANTES de entrar na cena: senão as partículas nascem no centro do mapa
+		add_child(pick.node)
+		pool.append(pick)
+	pick.node.position = pos
+	pick.node.visible = true
+	pick.left = life
+	pick.life = life
+	return pick
+
+func _light(kind: String, pos: Vector3, color: Color, energy: float, reach: float, life: float, fades: bool) -> void:
+	var k := _take(kind, OmniLight3D.new, pos, life)
+	var l := k.node as OmniLight3D
+	l.light_color = color
+	l.light_energy = energy
+	l.omni_range = reach
+	l.shadow_enabled = false
+	k.fade = energy if fades else 0.0
+
+func _flash(kind: String, pos: Vector3, size: float, life: float) -> void:
+	var q := _take(kind, _make_flash.bind(size), pos, life).node
+	q.rotation.z = randf() * TAU
+
+func _make_flash(size: float) -> MeshInstance3D:
+	var q := MeshInstance3D.new()
+	var qm := QuadMesh.new()
+	qm.size = Vector2(size, size)
+	q.mesh = qm
+	q.material_override = _flash_mat
+	q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return q
+
+## Solta de novo um emissor guardado.
+func _burst(kind: String, make: Callable, pos: Vector3, life: float, direction: Vector3) -> void:
+	var p := _take(kind, make, pos, life).node as CPUParticles3D
+	p.direction = direction
+	p.restart()
+	p.emitting = true
+
+## A base de todo emissor. A quantidade não muda depois: mudar mount refaz a memória e traz o defeito do Vulkan.
+func _emitter(mesh_kind: String, size: Vector3, material: Material, amount: int, lifetime: float) -> CPUParticles3D:
+	if not _meshes.has(mesh_kind):
+		var bm := BoxMesh.new()
+		bm.size = size
+		_meshes[mesh_kind] = bm
+	var p := CPUParticles3D.new()
+	p.mesh = _meshes[mesh_kind]
+	p.material_override = material
+	p.one_shot = true
+	p.explosiveness = 1.0
+	p.amount = amount
+	p.lifetime = lifetime
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	p.emitting = false
+	return p
 
 # ---------- tiro ----------
 
@@ -143,18 +232,15 @@ func impact_sparks(pos: Vector3, normal: Vector3, surface := "metal") -> void:
 		_impact_stone(pos, normal)
 		return
 	_ensure_streak_mat()
-	var sp := CPUParticles3D.new()
-	var bm := BoxMesh.new()
-	bm.size = Vector3(0.012, 0.26, 0.012) # risco fino, comprido no eixo Y (que acompanha a direção)
-	sp.mesh = bm
-	sp.material_override = _streak_mat
+	_burst("sparks_metal", _make_metal_sparks, pos, 0.7, (normal + Vector3(0, 0.15, 0)).normalized())
+	# ponto quente no impacto (brilho redondo que apaga rápido)
+	_flash("flash_metal", pos + normal * 0.05, 0.34, 0.07)
+	_light("light_metal", pos + normal * 0.2, Color(1.0, 0.6, 0.25), 2.5, 2.0, 0.06, true)
+
+func _make_metal_sparks() -> CPUParticles3D:
+	var sp := _emitter("risco_metal", Vector3(0.012, 0.26, 0.012), _streak_mat, 22, 0.32) # risco fino, comprido no eixo Y (que acompanha a direção)
 	sp.color_ramp = _streak_ramp
-	sp.one_shot = true
-	sp.explosiveness = 1.0
-	sp.amount = 22
-	sp.lifetime = 0.32
 	sp.lifetime_randomness = 0.4
-	sp.direction = (normal + Vector3(0, 0.15, 0)).normalized()
 	sp.spread = 70.0
 	sp.initial_velocity_min = 3.5
 	sp.initial_velocity_max = 10.0
@@ -162,61 +248,30 @@ func impact_sparks(pos: Vector3, normal: Vector3, surface := "metal") -> void:
 	sp.scale_amount_max = 1.3
 	sp.gravity = Vector3(0, -9, 0)
 	sp.particle_flag_align_y = true
-	sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	sp.position = pos # a posição vai ANTES de entrar na cena: senão as partículas nascem no centro do mapa
-	add_child(sp)
-	sp.emitting = true
-	_auto_free(sp, 0.7)
-	# ponto quente no impacto (brilho redondo que apaga rápido)
-	var q := MeshInstance3D.new()
-	var qm := QuadMesh.new()
-	qm.size = Vector2(0.34, 0.34)
-	q.mesh = qm
-	q.material_override = _flash_mat
-	q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(q)
-	q.global_position = pos + normal * 0.05
-	q.rotation.z = randf() * TAU
-	_auto_free(q, 0.07)
-	var l := OmniLight3D.new()
-	l.light_color = Color(1.0, 0.6, 0.25)
-	l.light_energy = 2.5
-	l.omni_range = 2.0
-	l.shadow_enabled = false
-	add_child(l)
-	l.global_position = pos + normal * 0.2
-	var tw := l.create_tween()
-	tw.tween_property(l, "light_energy", 0.0, 0.06)
-	tw.tween_callback(l.queue_free)
-
+	return sp
 ## Batida na parede de pedra: clarão quente, faíscas curtas, nuvem de poeira cinza e lascas marrons (estilo do print do usuário).
 func _impact_stone(pos: Vector3, normal: Vector3) -> void:
 	_ensure_streak_mat()
 	var dir := (normal + Vector3(0, 0.1, 0)).normalized()
-	# 1) faíscas curtas e finas
-	var sp := CPUParticles3D.new()
-	var bm := BoxMesh.new()
-	bm.size = Vector3(0.010, 0.16, 0.010)
-	sp.mesh = bm
-	sp.material_override = _streak_mat
+	_burst("sparks_stone", _make_stone_sparks, pos, 0.6, dir) # faíscas curtas e finas
+	_burst("dust", _make_dust, pos + normal * 0.05, 1.0, normal) # poeira cinza que incha e some
+	_burst("chips", _make_chips, pos, 0.9, dir) # lascas de pedra marrons
+	# clarão quente e luz curta
+	_flash("flash_stone", pos + normal * 0.05, 0.4, 0.07)
+	_light("light_stone", pos + normal * 0.2, Color(1.0, 0.65, 0.3), 2.2, 2.0, 0.06, true)
+
+func _make_stone_sparks() -> CPUParticles3D:
+	var sp := _emitter("risco_pedra", Vector3(0.010, 0.16, 0.010), _streak_mat, 14, 0.26)
 	sp.color_ramp = _streak_ramp
-	sp.one_shot = true
-	sp.explosiveness = 1.0
-	sp.amount = 14
-	sp.lifetime = 0.26
 	sp.lifetime_randomness = 0.4
-	sp.direction = dir
 	sp.spread = 75.0
 	sp.initial_velocity_min = 2.5
 	sp.initial_velocity_max = 7.0
 	sp.gravity = Vector3(0, -9, 0)
 	sp.particle_flag_align_y = true
-	sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	sp.position = pos
-	add_child(sp)
-	sp.emitting = true
-	_auto_free(sp, 0.6)
-	# 2) poeira cinza que incha e some
+	return sp
+
+func _make_dust() -> CPUParticles3D:
 	if _dust_mat == null:
 		_dust_mat = StandardMaterial3D.new()
 		_dust_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -231,44 +286,26 @@ func _impact_stone(pos: Vector3, normal: Vector3) -> void:
 		_dust_grow = Curve.new()
 		_dust_grow.add_point(Vector2(0, 0.4))
 		_dust_grow.add_point(Vector2(1, 1.6))
-	var dust := CPUParticles3D.new()
-	var qm := QuadMesh.new()
-	qm.size = Vector2(0.55, 0.55)
-	dust.mesh = qm
-	dust.material_override = _dust_mat
+		var qm := QuadMesh.new()
+		qm.size = Vector2(0.55, 0.55)
+		_meshes["poeira"] = qm
+	var dust := _emitter("poeira", Vector3.ONE, _dust_mat, 5, 0.55)
 	dust.color_ramp = _dust_ramp
 	dust.scale_amount_curve = _dust_grow
-	dust.one_shot = true
-	dust.explosiveness = 1.0
-	dust.amount = 5
-	dust.lifetime = 0.55
 	dust.lifetime_randomness = 0.3
-	dust.direction = normal
 	dust.spread = 50.0
 	dust.initial_velocity_min = 0.3
 	dust.initial_velocity_max = 1.1
 	dust.gravity = Vector3(0, 0.3, 0)
-	dust.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	dust.position = pos + normal * 0.05
-	add_child(dust)
-	dust.emitting = true
-	_auto_free(dust, 1.0)
-	# 3) lascas de pedra marrons
+	return dust
+
+func _make_chips() -> CPUParticles3D:
 	if _chip_mat == null:
 		_chip_mat = StandardMaterial3D.new()
 		_chip_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		_chip_mat.albedo_color = Color(0.55, 0.34, 0.24)
-	var chips := CPUParticles3D.new()
-	var cm := BoxMesh.new()
-	cm.size = Vector3(0.045, 0.032, 0.04)
-	chips.mesh = cm
-	chips.material_override = _chip_mat
-	chips.one_shot = true
-	chips.explosiveness = 1.0
-	chips.amount = 20
-	chips.lifetime = 0.55
+	var chips := _emitter("lasca", Vector3(0.045, 0.032, 0.04), _chip_mat, 20, 0.55)
 	chips.lifetime_randomness = 0.3
-	chips.direction = dir
 	chips.spread = 65.0
 	chips.initial_velocity_min = 1.2
 	chips.initial_velocity_max = 4.5
@@ -277,135 +314,68 @@ func _impact_stone(pos: Vector3, normal: Vector3) -> void:
 	chips.angular_velocity_max = 540.0
 	chips.scale_amount_min = 0.6
 	chips.scale_amount_max = 1.4
-	chips.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	chips.position = pos
-	add_child(chips)
-	chips.emitting = true
-	_auto_free(chips, 0.9)
-	# clarão quente e luz curta
-	var q := MeshInstance3D.new()
-	var fm := QuadMesh.new()
-	fm.size = Vector2(0.4, 0.4)
-	q.mesh = fm
-	q.material_override = _flash_mat
-	q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(q)
-	q.global_position = pos + normal * 0.05
-	q.rotation.z = randf() * TAU
-	_auto_free(q, 0.07)
-	var l := OmniLight3D.new()
-	l.light_color = Color(1.0, 0.65, 0.3)
-	l.light_energy = 2.2
-	l.omni_range = 2.0
-	l.shadow_enabled = false
-	add_child(l)
-	l.global_position = pos + normal * 0.2
-	var tw := l.create_tween()
-	tw.tween_property(l, "light_energy", 0.0, 0.06)
-	tw.tween_callback(l.queue_free)
-
+	return chips
 func muzzle_flash(t: Transform3D) -> void:
-	var l := OmniLight3D.new()
-	l.light_color = Color(1.0, 0.7, 0.35)
-	l.light_energy = 3.5
-	l.omni_range = 5.0
-	add_child(l)
-	l.global_position = t.origin
-	var q := MeshInstance3D.new()
-	var qm := QuadMesh.new()
-	qm.size = Vector2(0.32, 0.32)
-	q.mesh = qm
-	q.material_override = _flash_mat
-	q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(q)
-	q.global_position = t.origin
-	q.rotation.z = randf() * TAU
-	_auto_free(l, 0.05)
-	_auto_free(q, 0.04)
-
+	_light("light_muzzle", t.origin, Color(1.0, 0.7, 0.35), 3.5, 5.0, 0.05, false)
+	_flash("flash_muzzle", t.origin, 0.32, 0.04)
 # ---------- sangue ----------
 
 func blood_hit(pos: Vector3, dir: Vector3, amount := 14) -> void:
-	var p := CPUParticles3D.new()
-	var bm := BoxMesh.new()
-	bm.size = Vector3(0.06, 0.06, 0.06)
-	p.mesh = bm
-	p.material_override = _blood_mat
-	p.one_shot = true
+	_burst("blood_%d" % amount, _make_blood.bind(amount), pos, 1.0, (dir + Vector3(0, 0.6, 0)).normalized())
+	if randf() < 0.55:
+		blood_decal(pos + dir * randf_range(0.6, 1.6) + Vector3(randf_range(-0.3, 0.3), 0, randf_range(-0.3, 0.3)), randf_range(0.6, 1.2))
+
+func _make_blood(amount: int) -> CPUParticles3D:
+	var p := _emitter("gota", Vector3(0.06, 0.06, 0.06), _blood_mat, amount, 0.6)
 	p.explosiveness = 0.95
-	p.amount = amount
-	p.lifetime = 0.6
-	p.direction = (dir + Vector3(0, 0.6, 0)).normalized()
 	p.spread = 35.0
 	p.initial_velocity_min = 2.0
 	p.initial_velocity_max = 5.5
 	p.gravity = Vector3(0, -14, 0)
 	p.scale_amount_min = 0.6
 	p.scale_amount_max = 1.4
-	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	p.position = pos # a posição vai ANTES de entrar na cena: senão as partículas nascem no centro do mapa
-	add_child(p)
-	p.emitting = true
-	_auto_free(p, 1.0)
-	if randf() < 0.55:
-		blood_decal(pos + dir * randf_range(0.6, 1.6) + Vector3(randf_range(-0.3, 0.3), 0, randf_range(-0.3, 0.3)), randf_range(0.6, 1.2))
-
+	return p
 func blood_decal(pos: Vector3, size := 1.0) -> void:
-	var d := Decal.new()
-	d.texture_albedo = _blood_tex[randi() % _blood_tex.size()]
-	d.size = Vector3(size, 1.0, size)
-	d.cull_mask = 1
-	d.upper_fade = 0.1
-	d.lower_fade = 0.1
-	add_child(d)
-	d.global_position = Vector3(pos.x, 0.0, pos.z)
-	d.rotation.y = randf() * TAU
-	_push_decal(d)
+	_decal(_blood_tex[randi() % _blood_tex.size()], Vector3(size, 1.0, size), Color.WHITE, pos)
 
 func scorch(pos: Vector3) -> void:
-	var d := Decal.new()
-	d.texture_albedo = _scorch_tex
-	d.size = Vector3(4.5, 1.0, 4.5)
-	d.cull_mask = 1
-	d.modulate = Color(1, 1, 1, 0.85)
-	add_child(d)
+	_decal(_scorch_tex, Vector3(4.5, 1.0, 4.5), Color(1, 1, 1, 0.85), pos)
+
+## Com o limite cheio, a mancha mais velha muda de lugar em vez de ser apagada e criada de novo.
+func _decal(texture: Texture2D, size: Vector3, tint: Color, pos: Vector3) -> void:
+	var d: Decal
+	if _decals.size() >= MAX_DECALS:
+		d = _decals.pop_front() as Decal
+	else:
+		d = Decal.new()
+		d.cull_mask = 1
+		add_child(d)
+	d.texture_albedo = texture
+	d.size = size
+	d.modulate = tint
+	d.upper_fade = 0.1 if texture != _scorch_tex else 0.3
+	d.lower_fade = 0.1 if texture != _scorch_tex else 0.3
 	d.global_position = Vector3(pos.x, 0.0, pos.z)
 	d.rotation.y = randf() * TAU
-	_push_decal(d)
-
-func _push_decal(d: Node3D) -> void:
 	_decals.append(d)
-	while _decals.size() > MAX_DECALS:
-		var old: Node3D = _decals.pop_front()
-		if is_instance_valid(old):
-			old.queue_free()
-
 # ---------- poeira ao nascer ----------
 
 func dirt_burst(pos: Vector3) -> void:
-	var p := CPUParticles3D.new()
-	var bm := BoxMesh.new()
-	bm.size = Vector3(0.09, 0.09, 0.09)
-	p.mesh = bm
-	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(0.12, 0.11, 0.1)
-	p.material_override = m
-	p.one_shot = true
+	_burst("dirt", _make_dirt, pos, 1.3, Vector3.UP)
+
+func _make_dirt() -> CPUParticles3D:
+	if _dirt_mat == null:
+		_dirt_mat = StandardMaterial3D.new()
+		_dirt_mat.albedo_color = Color(0.12, 0.11, 0.1)
+	var p := _emitter("terra", Vector3(0.09, 0.09, 0.09), _dirt_mat, 18, 0.9)
 	p.explosiveness = 0.7
-	p.amount = 18
-	p.lifetime = 0.9
-	p.direction = Vector3.UP
 	p.spread = 50.0
 	p.initial_velocity_min = 1.5
 	p.initial_velocity_max = 4.0
 	p.gravity = Vector3(0, -12, 0)
 	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
 	p.emission_sphere_radius = 0.4
-	p.position = pos # a posição vai ANTES de entrar na cena: senão as partículas nascem no centro do mapa
-	add_child(p)
-	p.emitting = true
-	_auto_free(p, 1.3)
-
+	return p
 # ---------- explosão ----------
 
 ## Fogo, fumaça, clarão e faíscas saem da nuvem das explosões; no chão fica a mancha.
