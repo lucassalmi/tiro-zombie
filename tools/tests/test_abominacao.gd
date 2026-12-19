@@ -30,6 +30,7 @@ func _initialize() -> void:
 	boss_script = load(SCRIPT)
 	_test_rules()
 	await _test_body_and_bullets()
+	await _test_bullet_from_inside()
 	await _test_rise_is_immune()
 	await _test_charge_hits_once()
 	await _test_charge_into_obstacle()
@@ -124,6 +125,18 @@ func _test_body_and_bullets() -> void:
 	var hp: float = b.hp
 	b.take_damage(34.0, Vector3.RIGHT, b.global_position, 1.6)
 	check(is_equal_approx(b.hp, hp - 34.0), "o tiro tira o dano da arma")
+
+## Na investida ele passa por dentro do soldado: o tiro que sai de dentro do corpo dele também acerta.
+func _test_bullet_from_inside() -> void:
+	var b := await _spawn(Vector3(7, 0, 0))
+	b.charge_cd = 100.0
+	b.set_physics_process(false)
+	b.global_position = p.global_position + Vector3(0.3, 0, 0)
+	await _frames(2)
+	var found := {}
+	var inside := b.global_position + Vector3(-0.3, 1.35, 0) # o soldado dentro do corpo dele
+	p._cast(Weapons.TABLE[p.weapon], inside, Vector3.RIGHT, inside, false, found)
+	check(found.has(b), "com o boss por cima do soldado, o tiro acerta")
 
 ## Subindo ele não leva dano nem segura bala; depois termina o rugido parado, já levando dano, e anda.
 func _test_rise_is_immune() -> void:

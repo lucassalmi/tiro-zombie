@@ -3,8 +3,9 @@ extends NavigationRegion3D
 ## Mapa de navegação da arena, gerado a partir das colisões fixas (camada 1).
 ## Os zumbis só usam o mapa quando há obstáculo no caminho.
 
-const AGENT_RADIUS := 0.6 # zumbi (0,38) + folga
-const AGENT_HEIGHT := 1.8
+# em casas inteiras de CELL_SIZE: o motor arredondava 0,6 e 1,8 para cima (e avisava); o mapa é o mesmo
+const AGENT_RADIUS := 0.75 # zumbi (0,38) + folga
+const AGENT_HEIGHT := 2.0
 const CELL_SIZE := 0.25
 const COLLISION_MASK := 1
 const PROBE_A := Vector3(-1, 0, 1) # dois pontos livres no meio do mapa, para provar que o mapa já funciona
@@ -34,7 +35,7 @@ func bake_now() -> void:
 
 ## Refaz o caminho sem travar o jogo. A leitura da arena é na linha principal; a conta pesada, em outra.
 ## `obstruction` é a pegada do helicóptero pousado: entra como obstáculo projetado, e o `false` é de propósito, para
-## o raio dos infectados (AGENT_RADIUS) ser somado em volta (eles passam a 0,6 m do casco em vez de raspar nele).
+## o raio dos infectados (AGENT_RADIUS) ser somado em volta (eles passam a 0,75 m do casco em vez de raspar nele).
 func bake_async(obstruction := PackedVector3Array(), obstruction_height := 0.0) -> void:
 	_generation += 1
 	_ready_latched = false

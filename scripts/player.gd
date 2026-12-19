@@ -424,6 +424,7 @@ func _cast(w: Dictionary, origin: Vector3, dir: Vector3, muzzle: Vector3, traced
 	var end := origin + dir * SHOT_RANGE
 	var q := PhysicsRayQueryParameters3D.create(origin, end, 1 | 4)
 	q.exclude = [get_rid()]
+	q.hit_from_inside = true # na investida o Abominação passa por dentro do soldado: o tiro sai de dentro do corpo dele
 	var hit := get_world_3d().direct_space_state.intersect_ray(q)
 	var wall_normal := Vector3.ZERO
 	var surface := "metal"

@@ -57,6 +57,7 @@ func _initialize() -> void:
 	await _check_gone()
 	main.queue_free()
 	await process_frame
+	check(ShellCasings.MAX_LIFE >= 9.0, "o estojo que cai do helicóptero tem tempo de pousar, ficar deitado e afundar (%.1f s)" % ShellCasings.MAX_LIFE)
 	finish()
 
 func _check_table() -> void:

@@ -97,6 +97,7 @@ func _test_lean_outward(spans: Array[Dictionary]) -> void:
 func _test_in_the_game(spans: Array[Dictionary]) -> void:
 	var consts := (ArenaLayout as GDScript).get_script_constant_map()
 	check(not consts.has("BARRICADE"), "a tabela da barricada antiga (sacos e concreto no muro) saiu")
+	await process_frame # o jogo só monta direito com a árvore já rodando
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	main.best_path = "user://teste_cerca.txt" # nunca o recorde de verdade
 	get_root().add_child(main)

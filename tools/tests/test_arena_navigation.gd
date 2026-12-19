@@ -236,6 +236,7 @@ func _check_arena_toggles() -> void:
 	if leaves != null:
 		var code := ((leaves.multimesh.mesh as PrimitiveMesh).material as ShaderMaterial).shader.code
 		check(code.contains("cull_disabled") and not code.contains("unshaded"), "folha com as duas faces e iluminada pela cena")
+		check(code.contains("VERTEX * ends"), "a folha encolhe nas pontas do caminho, sem sumir de repente")
 		check(code.contains("whole_turns("), "a hora do desenho volta a zero de hora em hora sem as folhas pularem")
 		check(not leaves.is_processing(), "o programa não mexe nas folhas a cada quadro")
 	check(not (arena.lighting.get_node("Leaves") as Node3D).visible, "as folhas somem")
@@ -249,6 +250,9 @@ func _check_arena_toggles() -> void:
 
 func _initialize() -> void:
 	await process_frame
+	for v: float in [ArenaNavigation.AGENT_RADIUS, ArenaNavigation.AGENT_HEIGHT]:
+		var cells := v / ArenaNavigation.CELL_SIZE
+		check(is_equal_approx(cells, roundf(cells)), "medida do mapa de caminhos em casas inteiras, sem aviso do motor (%.2f m)" % v)
 	current_scene = null
 	main = load("res://scenes/main.tscn").instantiate()
 	get_root().add_child(main)

@@ -11,7 +11,7 @@ const CASING_SCALE := 1.0 # 1 = tamanho real
 const SLOTS := {"9mm": 16, "556": 36, "762": 32, "12": 12} # 96 ao todo; acima disso o mais velho é reaproveitado
 const LIE_TIME := 4.0 # s deitado no chão
 const SINK_TIME := 0.6 # s afundando
-const MAX_LIFE := 6.5 # voo mais longo (da porta do helicóptero) + deitado + sumiço
+const MAX_LIFE := 9.0 # voo mais longo (da porta do helicóptero) + deitado + sumiço
 const WARM_TIME := 0.5
 const WARM_AT := Vector3(0.0, -8.0, 0.0)
 const FREE := -10000.0 # nascimento de uma vaga livre

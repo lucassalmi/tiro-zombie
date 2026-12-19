@@ -47,7 +47,8 @@ void vertex() {
 	p.z += sin(wave(0.7) + phase) * 0.9;
 	p.y = max(p.y, 0.15);
 	mat3 r = turn(wave(0.8 + seed) + phase, sin(wave(1.9) + phase) * 0.9, sin(wave(2.7) + phase) * 1.2);
-	VERTEX = r * VERTEX + p;
+	float ends = smoothstep(0.0, 0.04, f) * (1.0 - smoothstep(0.96, 1.0, f)); // nasce e some aos poucos
+	VERTEX = r * (VERTEX * ends) + p;
 	NORMAL = r * NORMAL;
 	pick = fract(seed * 7.31);
 }
