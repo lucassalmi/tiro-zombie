@@ -356,6 +356,8 @@ func _kill_bosses(pos: Vector3, radius: float) -> int:
 		ap.play(ReiLook.anim_name("Death") if rei else AbominacaoLook.anim_name("Death"), 0.15)
 		main.sfx.play("rei_death" if rei else "boss_death", -8.0)
 		ZombieEyeBeam.set_on(look, false)
+		if not rei:
+			AbominacaoLook.set_aura(look, 0.0)
 		if rei:
 			SporeJets.set_on(look, false)
 			var fog: SporeFog = b[5]

@@ -129,6 +129,15 @@ func _test_whole() -> void:
 		if b[4]:
 			bosses_alive += 1
 	check(final_log["bosses"] >= 1 and bosses_alive == 0, "a final pega os bosses que restam e nenhum sobra (%d pegos, %d vivos)" % [final_log["bosses"], bosses_alive])
+	var glowing := 0
+	for b: Array in bombing._bosses:
+		for mi: MeshInstance3D in (b[0] as Node3D).find_children("*", "MeshInstance3D", true, false):
+			var skin := mi.get_surface_override_material(0) as StandardMaterial3D
+			if skin != null and skin.next_pass != null:
+				var strength: Variant = mi.get_instance_shader_parameter("aura")
+				if strength == null or float(strength) > 0.0:
+					glowing += 1
+	check(glowing == 0, "Abominação morta não fica com a aura acesa (%d)" % glowing)
 	var alive := 0
 	for z in main.zombies_node.get_children():
 		if z is Zombie and (z as Zombie).state != "dead" and (z as Zombie).global_position.distance_to(FinalBombing.FINAL_POS) < 40.0:
