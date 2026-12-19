@@ -61,6 +61,7 @@ Campanha de 7 fases: cada fase tem um total de infectados, e **cada um que você
 - `scripts/fx/bomb_fx.gd`, `scripts/fx/ragdoll_toss.gd` → a explosão das bombas e os corpos jogados
 - `assets/resgate/` → o helicóptero, o caça, as animações e os sons do resgate
 - `tools/resgate_shots.gd` → fotos e medidas de peso do resgate e da cena final
+- `scripts/graphics_settings.gd` → qualidade dos gráficos (Alta, Média e Baixa) e a trava de 60 quadros por segundo (30 na pausa)
 - `scripts/fx.gd`, `scripts/sfx.gd` → efeitos e sons (os arquivos de som ficam em `assets/sounds`)
 - `tools/` → testes automáticos (bot que joga sozinho e tira prints)
 - `tools/fence_shots.gd` → fotos da cerca de arame nos muros (de cima, no jogo, nos postes de luz e nos cantos)
