@@ -110,7 +110,7 @@ func _check_eyes(model: Node3D) -> void:
 	var sides := {}
 	for cone in cones:
 		var mi := cone as MeshInstance3D
-		var eye := mi.global_transform * Vector3(0, (mi.mesh as CylinderMesh).height * 0.5, 0)
+		var eye := mi.global_transform * Vector3(0, mi.mesh.get_aabb().size.y * 0.5, 0)
 		var best := 99.0
 		var which := 0
 		for i in look.EYES.size():

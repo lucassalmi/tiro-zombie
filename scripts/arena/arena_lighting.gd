@@ -7,7 +7,6 @@ const GLOW_INTENSITY := 0.45
 const GLOW_HDR_THRESHOLD := 1.2
 const SSAO_RADIUS := 1.2
 const SSAO_INTENSITY := 1.5
-const SUN_SHADOW_DISTANCE := 45.0
 const LAMP_OFF := 0.01 # abaixo disto a luz do meio some de vez
 const FIREFLY_MIN_LAMPS := 0.5 # os vaga-lumes só aparecem com as luzes mais acesas que apagadas
 const LAMP_HEIGHT := 5.5
@@ -66,11 +65,9 @@ func build() -> void:
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	env.tonemap_exposure = 1.0
-	env.glow_enabled = true
 	env.glow_intensity = GLOW_INTENSITY
 	env.glow_bloom = 0.0
 	env.glow_hdr_threshold = GLOW_HDR_THRESHOLD
-	env.ssao_enabled = true
 	env.ssao_radius = SSAO_RADIUS
 	env.ssao_intensity = SSAO_INTENSITY
 	env.fog_enabled = true
@@ -79,8 +76,8 @@ func build() -> void:
 
 	sun = DirectionalLight3D.new()
 	sun.shadow_enabled = true
-	sun.directional_shadow_max_distance = SUN_SHADOW_DISTANCE
 	add_child(sun)
+	apply_quality(GraphicsSettings.settings())
 
 	for i in ArenaLayout.CENTER_LIGHTS.size():
 		var p: Vector3 = ArenaLayout.CENTER_LIGHTS[i]
@@ -114,6 +111,13 @@ func _build_post_lights() -> void:
 		post_lights.append(l)
 		if row["flicker"]:
 			flicker_light = l
+
+## Brilho, sombra de canto e sombra do sol da qualidade escolhida (GraphicsSettings).
+func apply_quality(q: Dictionary) -> void:
+	env.glow_enabled = q["glow"]
+	env.ssao_enabled = q["ssao"]
+	sun.directional_shadow_mode = q["sun_mode"]
+	sun.directional_shadow_max_distance = q["sun_distance"]
 
 ## A névoa em volume da luta do Rei: liga e desliga sem mexer na névoa comum de distância nem na hora do dia.
 ## A densidade fica em 0: só os FogVolume do Rei (a aura e as nuvens) enchem de névoa; o resto da arena não.

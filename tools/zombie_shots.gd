@@ -1,6 +1,7 @@
 extends SceneTree
 # Prints dos 4 zumbis na hora de uma fase: de perto, o rosto do magro, andando e rastejando.
-# Uso: godot --path . -s res://tools/zombie_shots.gd -- <pasta_saida> <fase>   (precisa de janela)
+# Uso: godot --path . -s res://tools/zombie_shots.gd -- <pasta_saida> <fase> [dedos]   (precisa de janela)
+# "dedos": os 4 modelos em Walk, Run, Punch e Death, de perto e na câmera do jogo (para comparar as mãos)
 
 var out_dir := "user://"
 var phase := 2
@@ -47,6 +48,10 @@ func _initialize() -> void:
 	main.player.global_position = Vector3.ZERO
 	main.player.health = main.player.max_health
 	main.hud.visible = false
+	if args.size() > 2 and args[2] == "dedos":
+		await _fingers()
+		quit()
+		return
 
 	# 1) perto: os 4 modelos lado a lado, parados, com luz própria
 	var base := Vector3(0, 0, -20)
@@ -115,3 +120,40 @@ func _initialize() -> void:
 	await _wait(1.0)
 	_shot("rastejando")
 	quit()
+
+## Os 4 modelos lado a lado, parados no mesmo instante de cada animação: de perto (mãos) e na câmera do jogo.
+func _fingers() -> void:
+	const BASE := Vector3(0, 0, -20)
+	const AT := {"Walk": 0.3, "Run": 0.3, "Punch": 0.45, "Death": 0.95}
+	var holder := Node3D.new()
+	main.world.add_child(holder)
+	var light := OmniLight3D.new()
+	light.omni_range = 16.0
+	light.light_energy = 2.0
+	holder.add_child(light)
+	light.global_position = BASE + Vector3(0, 4, 4)
+	var names: Array = ZombieLook.MODELS.keys()
+	var players: Array[AnimationPlayer] = []
+	for i in names.size():
+		var look := ZombieLook.build(names[i])
+		holder.add_child(look)
+		look.global_position = BASE + Vector3((i - 1.5) * 1.5, 0, 0)
+		players.append(look.find_children("*", "AnimationPlayer", true, false)[0])
+	var cam := Camera3D.new()
+	main.world.add_child(cam)
+	for anim_id: String in AT:
+		for ap in players:
+			ap.play(ZombieLook.anim_name(anim_id), 0.0)
+			ap.seek(ap.current_animation_length * AT[anim_id], true)
+			ap.pause()
+		cam.make_current()
+		cam.fov = 30.0
+		cam.global_position = BASE + Vector3(0, 1.5, 9.0)
+		cam.look_at(BASE + Vector3(0, 0.9, 0))
+		await _frames(10)
+		_shot("dedos_perto_" + anim_id)
+		cam.fov = 40.0
+		cam.global_position = BASE + main.CAM_OFFSET
+		cam.look_at(BASE)
+		await _frames(10)
+		_shot("dedos_jogo_" + anim_id)

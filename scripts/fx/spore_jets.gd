@@ -70,6 +70,8 @@ static func emitters(model_root: Node3D) -> Array[CPUParticles3D]:
 
 static func set_on(model_root: Node3D, on: bool) -> void:
 	for e in emitters(model_root):
+		if on:
+			e.visible = true
 		e.emitting = on
 
 ## Na fúria os jatos saem mais rápidos e a cor escurece, como a névoa.
@@ -108,6 +110,7 @@ static func _emitter() -> CPUParticles3D:
 	p.lifetime_randomness = 0.3
 	p.local_coords = false
 	p.emitting = false
+	p.visible = false # apagado, desenha lixo no Vulkan: aparece ao ligar
 	p.mesh = _mesh
 	p.direction = Vector3.UP
 	p.spread = SPREAD_DEG

@@ -19,6 +19,7 @@ const ATTACK_RANGE := 1.35
 const ATTACK_DAMAGE := 12.0
 const LUNGE_SPEED := 3.5 # enquanto levanta o braço ele dá um passo à frente: quem só anda para trás ainda leva o golpe
 const LUNGE_TIME := 0.35 # até a hora do golpe
+const SHADOW_MARGIN_MIN := 2.0 # folga mínima, em volta do corpo, para o zumbi contar como na tela
 
 var main: Node
 var target: Player
@@ -42,6 +43,8 @@ var _stride := 1.0 # passada do modelo em relação ao de referência (ZombieLoo
 var _groan_t := 0.0
 var _hurt_cd := 0.0
 var _path: ChasePath
+var _lift: ZombieHeadRaise
+var _shadowless := false
 
 ## Dificuldade em número (testes e ferramentas); o jogo usa setup_phase com a linha da fase.
 func setup(p_main: Node, p_target: Player, difficulty: float) -> void:
@@ -97,6 +100,32 @@ func _ready() -> void:
 	anim.speed_scale = 1.4
 	_groan_t = randf_range(1.0, 6.0)
 	collision_layer = 0
+	_lift = model.find_child(ZombieHeadRaise.NODE_NAME, true, false) as ZombieHeadRaise
+	_watch_screen()
+
+## Quanto a sombra do sol mais baixo do dia se estica: um zumbi fora da tela ainda pode ter a sombra dentro dela.
+static func shadow_margin() -> float:
+	var lowest := 90.0
+	for h: Dictionary in DayCycle.HOURS:
+		lowest = minf(lowest, -(h["sun_rot"] as Vector3).x)
+	return maxf(SHADOW_MARGIN_MIN, ZombieLook.TARGET_HEIGHT / tan(deg_to_rad(lowest)))
+
+func _watch_screen() -> void:
+	var reach := shadow_margin()
+	var box := VisibleOnScreenNotifier3D.new()
+	box.aabb = AABB(Vector3(-reach, 0.0, -reach), Vector3(reach * 2.0, ZombieLook.TARGET_HEIGHT + 0.5, reach * 2.0))
+	box.screen_entered.connect(set_on_screen.bind(true))
+	box.screen_exited.connect(set_on_screen.bind(false))
+	add_child(box)
+	# a caixa só avisa quando algo muda na tela, então quem nasce fora começa parado (sem janela ela nunca avisa)
+	if DisplayServer.get_name() != "headless":
+		set_on_screen(false)
+
+## Longe da tela só a animação para: o corpo continua andando, perseguindo e atacando.
+func set_on_screen(on: bool) -> void:
+	anim.active = on
+	if _lift != null:
+		_lift.active = on
 
 func play_anim(n: String, blend := 0.2) -> void:
 	var full := ZombieLook.anim_name(n)
@@ -122,6 +151,7 @@ func _physics_process(delta: float) -> void:
 			return
 		"dead":
 			if _t > 6.0:
+				_drop_shadow()
 				model.position.y -= delta * 0.5
 				if _t > 9.0:
 					queue_free()
@@ -292,6 +322,14 @@ func _body_over_tunnel(hip: Vector3, margin: float) -> bool:
 			return true
 	return false
 
+## Corpo entrando no chão: a sombra dele já não se vê, então as malhas param de desenhá-la.
+func _drop_shadow() -> void:
+	if _shadowless:
+		return
+	_shadowless = true
+	for mi: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
 ## Metade rastejando: anda reto para o soldado, sem navegação nem colisão; depois afunda e some.
 func _crawl(delta: float) -> void:
 	if _t < CRAWL_TIME:
@@ -306,6 +344,7 @@ func _crawl(delta: float) -> void:
 		global_position.y = 0.0
 	elif _t < CRAWL_TIME + CRAWL_SINK_TIME:
 		ZombieEyeBeam.set_on(model, false)
+		_drop_shadow()
 		model.position.y -= delta * (RISE_DEPTH / CRAWL_SINK_TIME)
 	else:
 		queue_free()

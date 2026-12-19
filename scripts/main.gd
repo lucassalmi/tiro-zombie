@@ -93,6 +93,7 @@ func _ready() -> void:
 	player.name = "Player"
 	player.main = self
 	world.add_child(player)
+	GraphicsSettings.apply(GraphicsSettings.current, get_viewport(), arena.lighting, player.flashlight)
 	player.hurt.connect(func(_a): hud.flash_hurt())
 	player.hit_enemy.connect(func(): hud.flash_hit())
 	player.died.connect(_on_player_died)
@@ -450,6 +451,7 @@ func infected_count() -> int:
 	return alive_count() + pending
 
 func _process(delta: float) -> void:
+	Engine.max_fps = GraphicsSettings.fps_limit(get_tree().paused) # a placa folga o resto de cada quadro
 	_close_lock = maxf(0.0, _close_lock - delta)
 	if _release_lock and _close_lock == 0.0 and not in_intro and not _actions_held():
 		player.controls_locked = false

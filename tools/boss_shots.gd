@@ -32,6 +32,7 @@ var main: Node
 var cam: Camera3D
 
 func _initialize() -> void:
+	GraphicsSettings.capped = false # as medidas de quadros/s precisam da placa solta
 	var args := OS.get_cmdline_user_args()
 	if args.size() >= 3 and args[0] == "comparar":
 		_compare(args[1], args[2])

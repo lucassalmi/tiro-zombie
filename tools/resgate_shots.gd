@@ -20,6 +20,7 @@ var p: Player
 var corner := 0
 
 func _initialize() -> void:
+	GraphicsSettings.capped = false # as medidas de quadros/s precisam da placa solta
 	var args := OS.get_cmdline_user_args()
 	if args.size() > 0:
 		out_dir = args[0]

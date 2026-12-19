@@ -33,6 +33,9 @@ func _check_head() -> void:
 	check(seen.x > CAMERA_SEES, "apagado, o magro corre de cabeça baixa, como na animação (%.0f a %.0f)" % [seen.x, seen.y])
 	ZombieEyeBeam.set_on(model, true)
 	await _watch(model, 30)
+	var lift := model.find_child(ZombieHeadRaise.NODE_NAME, true, false) as ZombieHeadRaise
+	var skel := model.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
+	check(lift.head_bone == skel.find_bone(ZombieLook.HEAD) and lift.neck_bone == skel.find_bone(ZombieLook.NECK), "os ossos da cabeça e do pescoço são procurados uma vez só")
 	seen = await _watch(model, 90)
 	check(seen.x > -10.0 and seen.y < 8.0, "aceso, ele corre olhando para a frente (%.0f a %.0f)" % [seen.x, seen.y])
 	ap.play(ZombieLook.anim_name("Punch"))
@@ -57,18 +60,18 @@ func _check_built() -> void:
 	var a := ZombieLook.build("magro")
 	var b := ZombieLook.build("magro")
 	var beam := _beam(a)
-	check(beam != null and _cones(a).size() == 2, "o magro tem o feixe com 2 cones")
+	check(beam != null and _cones(a).size() == 1, "os 2 cones do magro numa malha só")
 	check(beam != null and not beam.visible, "o feixe nasce apagado")
 	for n in ZombieLook.WALKER_MODELS:
 		var other := ZombieLook.build(n)
 		check(_beam(other) == null, "%s não tem feixe" % n)
 		other.free()
-	if _cones(a).size() == 2 and _cones(b).size() == 2:
+	if _cones(a).size() == 1 and _cones(b).size() == 1:
 		var ma := _cones(a)[0] as MeshInstance3D
 		var mb := _cones(b)[0] as MeshInstance3D
-		var mat := (ma.mesh as CylinderMesh).material as ShaderMaterial
+		var mat := ma.mesh.surface_get_material(0) as ShaderMaterial
 		check(ma.mesh == mb.mesh, "dois magros dividem a mesma malha")
-		check(mat != null and mat == (mb.mesh as CylinderMesh).material, "dois magros dividem o mesmo material")
+		check(mat != null and mat == mb.mesh.surface_get_material(0), "dois magros dividem o mesmo material")
 		var code := mat.shader.code if mat != null else ""
 		check(code.contains("blend_add") and code.contains("unshaded") and code.contains("depth_draw_never"), "o feixe é luz somada, sem sombra própria")
 		for cone in _cones(a):
@@ -124,15 +127,10 @@ func _check_place() -> void:
 		await process_frame
 	var glowing := _glowing_eyes(model)
 	check(glowing.size() == 2, "a textura acende os dois olhos")
-	var sides := {}
 	var h := ZombieLook.TARGET_HEIGHT
-	for cone in _cones(model):
-		var mi := cone as MeshInstance3D
-		var half := (mi.mesh as CylinderMesh).height * 0.5
-		var eye := mi.global_transform * Vector3(0, half, 0)
-		var mouth := mi.global_transform * Vector3(0, -half, 0)
-		var side := signf(eye.x)
-		sides[side] = true
+	for side in [-1.0, 1.0]:
+		var eye := _beam_end(model, side, 0.0)
+		var mouth := _beam_end(model, side, 1.0)
 		var expected := Vector3(side * ZombieEyeBeam.EYE_SIDE, ZombieEyeBeam.EYE_HEIGHT, ZombieEyeBeam.EYE_FORWARD) * h
 		check(eye.distance_to(expected) < 0.03, "o feixe sai do olho (%s, esperado %s)" % [eye, expected])
 		var real: Vector3 = glowing.get(side, Vector3.ZERO)
@@ -140,8 +138,25 @@ func _check_place() -> void:
 		var length := eye.distance_to(mouth)
 		check(absf(length - ZombieEyeBeam.LENGTH) <= 0.01, "o feixe tem uns 2 cm (%.3f)" % length)
 		check(mouth.z > eye.z and mouth.y < eye.y, "o feixe vai para a frente e um pouco para baixo")
-	check(sides.size() == 2, "um cone em cada olho")
 	model.free()
+
+## Meio de uma das pontas do feixe de um lado: `along` 0 é o olho, 1 é a boca do cone (guardado no UV2).
+func _beam_end(model: Node3D, side: float, along: float) -> Vector3:
+	var box := AABB()
+	var found := 0
+	for node in _cones(model):
+		var mi := node as MeshInstance3D
+		var arrays := mi.mesh.surface_get_arrays(0)
+		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var marks: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV2]
+		for i in verts.size():
+			var p := mi.global_transform * verts[i]
+			if signf(p.x) != side or absf(marks[i].x - along) > 0.01:
+				continue
+			box = AABB(p, Vector3.ZERO) if found == 0 else box.expand(p)
+			found += 1
+	check(found > 0, "há feixe no lado %d, ponta %d" % [int(side), int(along)])
+	return box.get_center()
 
 func _magro(pos: Vector3) -> Zombie:
 	var z := Zombie.new()
