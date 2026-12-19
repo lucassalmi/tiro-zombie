@@ -61,12 +61,12 @@ Mexa só no que está escrito. Não releia o jogo inteiro.
 - **Tarefa 1:** feita. Base em `C:\Zombie\saidas\otimizacao\medidas.md`. O gargalo é o processador.
 - **Tarefa 2:** feita. Vulkan como padrão; fotos sem borrão em `saidas\otimizacao\vulkan`. Cenas a 46,2 e b 40,6 quadros/s.
 - **Tarefa 3:** feita. `scripts/graphics_settings.gd` (Alta/Média/Baixa) e trava de 60/30. O medidor aceita a qualidade como 3º argumento.
-- **Tarefa 4:** feita. Fotos em `saidas\otimizacao\dedos\antes_depois_*.png`. **Falta o Lucas aprovar antes do merge.**
+- **Tarefa 4:** feita. Fotos em `saidas\otimizacao\dedos\antes_depois_*.png`. **Aprovado pelo Lucas em 19/12.**
 - **Tarefa 5:** feita, commit 8052242. Bateria 88/88.
 - **Tarefa 6:** feita, commit 0537b43. Bateria 89/89. LOD conferido: funciona, não precisa chamar o Opus por isso.
 - **Tarefa 7:** feita, commit 0011266. Bateria 90/90. Fotos em `saidas\otimizacao\efeitos`.
 - **Tarefa 8:** feita. Medida final em `saidas\otimizacao\medidas.md` e registro em `registro-do-plano-10.md`. Meta de 60 não atingida (processador).
-- **Tarefa 9 e revisão final:** feitas, sem defeito grave. **Falta:** o Lucas testar, aprovar as fotos dos dedos e pedir a revisão do Opus. Nada foi juntado à `main`.
+- **Tarefa 9 e revisão final:** feitas, sem defeito grave. **Falta:** o Lucas testar e pedir a revisão do Opus (dedos já aprovados). Nada foi juntado à `main`.
 
 A cada tarefa terminada, marque aqui qual foi e o commit.
 
