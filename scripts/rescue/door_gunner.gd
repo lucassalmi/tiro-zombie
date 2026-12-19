@@ -212,7 +212,8 @@ static func shoot(main: Node, muzzle: Vector3, target: Zombie, ground: Vector3, 
 	if to == Vector3.ZERO:
 		return false
 	var dir := (to - muzzle).normalized()
-	main.fx.muzzle_flash(Transform3D(Basis.IDENTITY, muzzle))
+	var aim := Basis.looking_at(dir) if gun == Transform3D.IDENTITY else gun.basis
+	main.fx.muzzle_flash(Transform3D(aim, muzzle), "rifle")
 	if gun != Transform3D.IDENTITY:
 		main.fx.casings.eject("rifle", gun)
 	if positional:

@@ -377,7 +377,7 @@ func _shoot() -> void:
 	ammo[weapon] -= 1
 	var muzzle := rig.get_muzzle_transform()
 	_fire_pellets(w, muzzle.origin)
-	main.fx.muzzle_flash(muzzle)
+	main.fx.muzzle_flash(muzzle, w["kind"], rig.muzzle)
 	main.sfx.play(w["sound"], w["volume"])
 	main.shake(w["shake"])
 	if not w["pump_after_shot"]: # na de bomba o cartucho só sai na bombada

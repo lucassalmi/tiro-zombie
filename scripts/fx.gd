@@ -5,6 +5,9 @@ extends Node3D
 const MAX_DECALS := 160
 const TRACER_POOL := 24
 const MAX_TRACER_LIGHTS := 6
+const MUZZLE_TIME := 0.04 # s: um ou dois quadros
+const WARM_AT := Vector3(0.0, -8.0, 0.0)
+const WARM_TIME := 0.5
 const POOL_MAX := 32 # de cada tipo de efeito guardado; acima disso o mais antigo é reaproveitado
 
 ## Emitido quando faíscas de impacto nascem (usado pelos testes).
@@ -15,6 +18,8 @@ var _blood_tex: Array[Texture2D] = []
 var _scorch_tex: Texture2D
 var blasts: BlastCloud # as explosões de granada
 var casings: ShellCasings # os estojos vazios das armas
+var smoke: GunSmoke # a fumacinha do cano
+var _muzzle_looks := {} # tipo de arma -> [malha, material]
 var _flash_mat: StandardMaterial3D
 var _blood_mat: StandardMaterial3D
 var _streak_mat: StandardMaterial3D
@@ -60,6 +65,12 @@ func _ready() -> void:
 	casings = ShellCasings.new()
 	casings.name = "Casings"
 	add_child(casings)
+	smoke = GunSmoke.new()
+	smoke.name = "GunSmoke"
+	add_child(smoke)
+	for kind in MuzzleShapes.KINDS:
+		_muzzle_looks[kind] = [MuzzleShapes.build(kind), MuzzleShapes.material(kind)]
+		_take("muzzle_" + kind, _make_muzzle.bind(kind), WARM_AT, WARM_TIME) # ensaio debaixo do chão
 
 ## A bolinha macia da fumaça (a poeira da terra que se abre usa a mesma).
 func soft_texture() -> Texture2D:
@@ -319,9 +330,23 @@ func _make_chips() -> CPUParticles3D:
 	chips.scale_amount_min = 0.6
 	chips.scale_amount_max = 1.4
 	return chips
-func muzzle_flash(t: Transform3D) -> void:
+## `t` é a boca do cano (-Z = para onde ele aponta); `kind` é o da arma ("pistol", "rifle" ou "shotgun").
+## Com `muzzle`, a fumacinha do fim da rajada sai de onde a boca estiver.
+func muzzle_flash(t: Transform3D, kind: String, muzzle: Node3D = null) -> void:
 	_light("light_muzzle", t.origin, Color(1.0, 0.7, 0.35), 3.5, 5.0, 0.05, false)
-	_flash("flash_muzzle", t.origin, 0.32, 0.04)
+	var flash := _take("muzzle_" + kind, _make_muzzle.bind(kind), t.origin, MUZZLE_TIME).node as Node3D
+	var roll := Basis(Vector3.BACK, randf_range(-0.35, 0.35)) # cada tiro sai um pouco diferente
+	flash.transform = Transform3D(t.basis.orthonormalized() * roll * Basis.from_scale(Vector3.ONE * randf_range(0.85, 1.15)), t.origin)
+	smoke.shot(t.origin, muzzle)
+
+func _make_muzzle(kind: String) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = _muzzle_looks[kind][0]
+	mi.material_override = _muzzle_looks[kind][1]
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.set_meta("muzzle", kind)
+	return mi
+
 # ---------- sangue ----------
 
 func blood_hit(pos: Vector3, dir: Vector3, amount := 14) -> void:

@@ -11,7 +11,7 @@ func _frames(n: int) -> void:
 ## 200 tiros: clarão, batida em metal e em pedra, sangue de cada tamanho e terra de zumbi nascendo.
 func _volley() -> void:
 	for i in 200:
-		fx.muzzle_flash(Transform3D(Basis.IDENTITY, Vector3(0, 1.3, 0)))
+		fx.muzzle_flash(Transform3D(Basis.IDENTITY, Vector3(0, 1.3, 0)), MuzzleShapes.KINDS[i % 3])
 		fx.impact_sparks(Vector3(3, 1, 3), Vector3(0, 0, 1), "stone" if i % 2 == 0 else "metal")
 		fx.blood_hit(Vector3(1, 1, 1), Vector3(0, 0, 1), [10, 16, 20, 14, 8][i % 5])
 		if i % 4 == 0:
@@ -66,7 +66,7 @@ func _initialize() -> void:
 	check(mats.size() == 1, "a terra usa um material só (%d)" % mats.size())
 
 	# pausa: os efeitos guardados esperam
-	fx.muzzle_flash(Transform3D.IDENTITY)
+	fx.muzzle_flash(Transform3D.IDENTITY, "rifle")
 	paused = true
 	await _frames(20)
 	check(_kept().any(func(n: Node3D) -> bool: return n is OmniLight3D and n.visible), "com o jogo parado o clarão não apaga")
