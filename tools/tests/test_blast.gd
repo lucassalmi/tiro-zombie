@@ -56,7 +56,7 @@ func _lights_on() -> Array:
 # ---------------- testes ----------------
 
 func _test_one_cloud() -> void:
-	var clouds := fx.find_children("*", "MultiMeshInstance3D", true, false)
+	var clouds := fx.get_node("Blasts").find_children("*", "MultiMeshInstance3D", true, false)
 	check(clouds.size() == 1, "uma nuvem só para todas as explosões (%d)" % clouds.size())
 	cloud = clouds[0]
 	var mm := cloud.multimesh

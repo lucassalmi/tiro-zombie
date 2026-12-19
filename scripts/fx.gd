@@ -14,6 +14,7 @@ var _decals: Array[Node3D] = []
 var _blood_tex: Array[Texture2D] = []
 var _scorch_tex: Texture2D
 var blasts: BlastCloud # as explosões de granada
+var casings: ShellCasings # os estojos vazios das armas
 var _flash_mat: StandardMaterial3D
 var _blood_mat: StandardMaterial3D
 var _streak_mat: StandardMaterial3D
@@ -56,6 +57,9 @@ func _ready() -> void:
 	blasts = BlastCloud.new()
 	blasts.name = "Blasts"
 	add_child(blasts)
+	casings = ShellCasings.new()
+	casings.name = "Casings"
+	add_child(casings)
 
 ## A bolinha macia da fumaça (a poeira da terra que se abre usa a mesma).
 func soft_texture() -> Texture2D:

@@ -43,7 +43,10 @@ Tudo é feito em GDScript e shader, sem download.
 
 ## Estado atual e como continuar
 
-Nada foi feito. Comece na Tarefa 0. A cada tarefa terminada, marque aqui qual foi e o commit.
+Ramo `efeitos`. A cada tarefa terminada, marque aqui qual foi e o commit.
+
+- Tarefa 0: feita (48441a9).
+- Tarefa 1 (cápsulas): feita. Fotos em `saidas\efeitos\capsulas`; falta o Lucas escolher real ou 1,5x (`CASING_SCALE`, hoje 1,0).
 
 ## Regras gerais
 

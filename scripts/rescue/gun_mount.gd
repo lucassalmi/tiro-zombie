@@ -30,6 +30,11 @@ func set_mode(m: String, blend := 0.0, from := Transform3D.IDENTITY, use_from :=
 	_capture = m == "hand_r"
 	mode = m
 
+## A arma no jeito do `gun_pivot` do soldado (-Z = cano, +X = direita): é por aqui que saem as cápsulas.
+func pivot_frame() -> Transform3D:
+	var t := gun.global_transform
+	return Transform3D(t.basis.orthonormalized() * Basis(Vector3.UP, -PI / 2.0), t.origin)
+
 ## A boca do cano no mundo.
 func muzzle() -> Vector3:
 	return gun.global_transform * _muzzle_local

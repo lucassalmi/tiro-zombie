@@ -344,6 +344,8 @@ func _tick_reload(delta: float) -> void:
 	for e in reloader.tick(delta):
 		if e.begins_with("sound:"):
 			main.sfx.play(WEAPONS[weapon]["snd_prefix"] + e.trim_prefix("sound:"), RELOAD_VOLUME)
+			if e == "sound:pump" and WEAPONS[weapon]["pump_after_shot"]: # a bomba que termina a recarga vazia
+				_eject_casing()
 		elif e == "mag_in":
 			_load_mag()
 		elif e == "shell":
@@ -378,6 +380,8 @@ func _shoot() -> void:
 	main.fx.muzzle_flash(muzzle)
 	main.sfx.play(w["sound"], w["volume"])
 	main.shake(w["shake"])
+	if not w["pump_after_shot"]: # na de bomba o cartucho só sai na bombada
+		_eject_casing()
 	rig.recoil = min(rig.recoil + w["recoil"], 1.0)
 	fired.emit()
 	if ammo[weapon] <= 0:
@@ -447,6 +451,10 @@ func _tick_pump(delta: float) -> void:
 	if not _pump_sounded and PUMP_ANIM - _pump_t >= PUMP_SOUND_AT:
 		_pump_sounded = true
 		main.sfx.play("pump", PUMP_VOLUME)
+		_eject_casing()
+
+func _eject_casing() -> void:
+	main.fx.casings.eject(weapon, rig.gun_pivot.global_transform)
 
 func _release_grenade() -> void:
 	grenades -= 1
