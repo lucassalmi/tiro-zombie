@@ -13,7 +13,7 @@ const PATCH_EDGE_JITTER := 0.8 # a borda das manchas de grama varia até isso (m
 const MAX_PATCHES := 40 # tamanho do array de manchas no shader (a tabela tem que caber)
 const MAX_HOLES := 4 # buracos no chão (um por boca de túnel); o shader tem este tamanho
 
-## Asfalto escuro e rachado, faixas de rua apagadas e manchas de grama nas rachaduras.
+## Asfalto escuro e rachado e manchas de grama nas rachaduras.
 const SHADER := """
 shader_type spatial;
 render_mode diffuse_burley;
@@ -29,11 +29,8 @@ uniform vec4 patches[%MAXP%]; // x, z, raio, 0
 uniform int patch_count;
 uniform vec4 holes[%MAXH%]; // buracos da escada dos túneis: x mínimo, z mínimo, x máximo, z máximo
 uniform int hole_count;
-const vec3 PAINT = vec3(0.34, 0.30, 0.13);
 const float CRACK_SCALE = 0.22;   // tamanho das placas (menor = placas maiores)
 const float CRACK_WIDTH = 0.055;
-const float LANE_HALF_WIDTH = 0.11;
-const float LANE_DASH = 3.0;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 vec2 hash2(vec2 p) { return vec2(hash(p), hash(p + 19.19)); }
 float vnoise(vec2 p) {
@@ -89,11 +86,6 @@ void fragment() {
 	float pmask = 1.0 - smoothstep(-0.3, 0.3, dmin);
 	vec3 gcol = mix(GRASS_FLOOR, SOIL, 0.35 * smoothstep(0.55, 0.8, vnoise(p * 2.3 + 3.0))) * (0.7 + 0.6 * grain);
 	col = mix(col, gcol, pmask);
-	// faixas de rua apagadas (somem por baixo da grama)
-	float lane_x = step(abs(p.x), LANE_HALF_WIDTH) * step(fract(p.y / LANE_DASH), 0.55);
-	float lane_z = step(abs(p.y), LANE_HALF_WIDTH) * step(fract(p.x / LANE_DASH), 0.55);
-	float worn = smoothstep(0.35, 0.75, vnoise(p * 3.1));
-	col = mix(col, PAINT * 0.5, max(lane_x, lane_z) * worn * 0.8 * (1.0 - pmask));
 	if (rest_xz && model_up < 0.7) { // a borda quebrada da placa é mais clara; o avesso é terra
 		float broken = vnoise(vec2(p.x + wpos.y, p.y - wpos.y) * 7.0);
 		col = model_up < -0.7 ? mix(SOIL * 0.8, SOIL * 1.6, broken) : mix(SOIL * 2.0, ASPHALT * 1.5, broken);

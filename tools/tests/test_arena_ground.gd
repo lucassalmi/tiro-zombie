@@ -62,6 +62,7 @@ func _initialize() -> void:
 		var want := Vector4(rect.position.x, rect.position.y, rect.end.x, rect.end.y)
 		check(holes.size() > i and (holes[i] - want).length() < 0.001, "o buraco %d é o retângulo da escada (%s)" % [i, str(holes[i] if holes.size() > i else "faltando")])
 	check(ground_mat.shader.code.contains("discard") and ArenaGround.MAX_HOLES >= ArenaLayout.TUNNELS.size(), "o shader fura o chão e cabem todos os buracos")
+	check(not ground_mat.shader.code.contains("lane"), "sem faixa amarela pintada no chão (pedido do usuário)")
 
 	# desempenho: props pequenos, árvores e o lado de fora não projetam sombra (só obstáculos e postes projetam; a cerca do muro tem teste próprio)
 	var heavy := 0
