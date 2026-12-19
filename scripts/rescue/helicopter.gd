@@ -28,7 +28,8 @@ const TAIL_ROTOR_SIZE := 3.3
 const ROTOR_STEP := PI * 0.5 - 0.07 # o quanto o disco gira por quadro: assim o véu da hélice não pisca
 const HULL_LAYER := 1
 
-const LOOP_DB := -6.0
+const LOOP_DB := -6.0 # na cena final
+const GAME_LOOP_DB := 0.0 # na partida a hélice precisa aparecer no meio dos tiros
 const LOOP_UNIT_SIZE := 16.0
 const LOOP_MAX_DISTANCE := 250.0
 
@@ -180,7 +181,7 @@ func _build_sound() -> void:
 	var st := (load(LOOP) as AudioStream).duplicate()
 	st.set("loop", true)
 	loop_3d.stream = st
-	loop_3d.volume_db = LOOP_DB
+	loop_3d.volume_db = GAME_LOOP_DB
 	loop_3d.unit_size = LOOP_UNIT_SIZE
 	loop_3d.max_distance = LOOP_MAX_DISTANCE
 	loop_3d.position = Vector3(0, 3.0, 0)
