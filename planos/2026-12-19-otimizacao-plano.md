@@ -67,6 +67,7 @@ Mexa só no que está escrito. Não releia o jogo inteiro.
 - **Tarefa 7:** feita, commit 0011266. Bateria 90/90. Fotos em `saidas\otimizacao\efeitos`.
 - **Tarefa 8:** feita. Medida final em `saidas\otimizacao\medidas.md` e registro em `registro-do-plano-10.md`. Meta de 60 não atingida (processador).
 - **Tarefa 9 e revisão final:** feitas, sem defeito grave. **Falta:** o Lucas testar e pedir a revisão do Opus (dedos já aprovados). Nada foi juntado à `main`.
+- **19/12:** o Lucas deu o ok; `ajustes-resgate` e `otimizacao` juntados à `main` (5df1eaf), bateria 90/90.
 
 A cada tarefa terminada, marque aqui qual foi e o commit.
 
