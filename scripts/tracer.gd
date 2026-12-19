@@ -13,34 +13,50 @@ const STYLES := {
 }
 const TRAIL_FADE := 0.15
 const CLOSE_STREAK := 0.3 # alvo mais perto que o cano: o traço vira um risco curto até o alvo, nunca para trás
-const HEAD_CORE := Color(5.5, 5.3, 4.6) # creme
-const HEAD_EDGE := Color(3.2, 2.2, 1.0) # pêssego
-const TRAIL_COLOR := Color(1.3, 0.75, 0.38) # laranja apagado
+const HEAD_CORE := Color(6.2, 5.9, 5.0) # branco-quente
+const HEAD_EDGE := Color(3.4, 2.1, 0.8) # pêssego (escolha do Lucas)
+const HALO_COLOR := Color(1.5, 0.55, 0.12) # o brilho laranja macio em volta
+const TRAIL_COLOR := Color(1.3, 0.72, 0.34) # laranja apagado
 const LIGHT_COLOR := Color(1.0, 0.78, 0.55)
 const RIBBON_SEGMENTS := 24 # divisões ao longo da fita (o afinamento das pontas precisa de vértices)
 const TIP_WIDTH := 0.3 # largura relativa da ponta da frente (afina)
 
+## A fita é mais larga que o traço (`widen`) para caber o halo; as larguras de STYLES são as do traço em si.
 const SHADER := """
 shader_type spatial;
 render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled;
-uniform vec3 core_color = vec3(5.5, 5.3, 4.6);
-uniform vec3 edge_color = vec3(3.2, 2.2, 1.0);
+uniform vec3 core_color = vec3(6.2, 5.9, 5.0);
+uniform vec3 edge_color = vec3(3.4, 2.1, 0.8);
+uniform vec3 halo_color = vec3(1.5, 0.55, 0.12);
 uniform float alpha = 1.0;
 uniform float taper = 1.0; // 1 = cabeça (afina nas duas pontas), 0 = rastro
 uniform float tip_width = 0.3;
+uniform float widen = 3.0;
 void vertex() {
+	VERTEX.x *= widen;
 	if (taper > 0.5) {
 		float along_v = 1.0 - UV.y;
 		VERTEX.x *= smoothstep(0.0, 0.7, along_v) * mix(1.0, tip_width, smoothstep(0.8, 1.0, along_v));
 	}
 }
 void fragment() {
-	float across = abs(UV.x - 0.5) * 2.0;
-	float along = 1.0 - UV.y; // 0 na cauda, 1 na cabeça
+	float across = abs(UV.x - 0.5) * 2.0 * widen; // 1 = a beirada do traço
+	float along = clamp(1.0 - UV.y, 0.0, 1.0); // 0 na cauda, 1 na cabeça
 	float edge = exp(-across * across * 5.0);
-	float core = exp(-across * across * 45.0);
-	float shape = mix(1.0, smoothstep(0.0, 1.0, along), taper);
-	ALBEDO = (edge_color * edge + core_color * core) * shape * alpha;
+	float core = exp(-across * across * 90.0);
+	float halo = exp(-across * across * 0.7) * max(1.0 - across / widen, 0.0);
+	float shape;
+	float fade;
+	if (taper > 0.5) {
+		shape = pow(smoothstep(0.0, 1.0, along), 1.5);
+		fade = alpha;
+	} else {
+		shape = mix(0.12, 1.0, along * along); // some em curva na direção do cano
+		fade = alpha * alpha; // e apaga em curva no tempo
+	}
+	float ahead = (along - 0.92) / 0.06;
+	float tip = taper * exp(-ahead * ahead) * exp(-across * across * 2.5);
+	ALBEDO = (edge_color * edge + core_color * core + halo_color * halo * 0.3) * shape * fade + core_color * tip * 0.3 * fade;
 }
 """
 
@@ -72,6 +88,7 @@ func _ready() -> void:
 	_trail_mat.set_shader_parameter("edge_color", Vector3(TRAIL_COLOR.r, TRAIL_COLOR.g, TRAIL_COLOR.b) * 0.6)
 	_trail_mat.set_shader_parameter("taper", 0.0)
 	_head_mat.set_shader_parameter("tip_width", TIP_WIDTH)
+	_trail_mat.set_shader_parameter("halo_color", Vector3(TRAIL_COLOR.r, TRAIL_COLOR.g, TRAIL_COLOR.b) * 0.35)
 	_head_mi = _make_ribbon(_head_mat)
 	_trail_mi = _make_ribbon(_trail_mat)
 	_light = OmniLight3D.new()
@@ -114,6 +131,7 @@ func launch(from: Vector3, to: Vector3, p_style: String, use_light: bool, on_arr
 	_light.light_energy = 2.0 * glow
 	_head_mat.set_shader_parameter("core_color", Vector3(HEAD_CORE.r, HEAD_CORE.g, HEAD_CORE.b) * glow)
 	_head_mat.set_shader_parameter("edge_color", Vector3(HEAD_EDGE.r, HEAD_EDGE.g, HEAD_EDGE.b) * glow)
+	_head_mat.set_shader_parameter("halo_color", Vector3(HALO_COLOR.r, HALO_COLOR.g, HALO_COLOR.b) * glow)
 	_trail_mat.set_shader_parameter("alpha", 0.8)
 	_update_visual()
 
