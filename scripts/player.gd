@@ -73,6 +73,7 @@ var _burned := 0.0 # o que queimou desde o último aviso
 var spread_bonus := 0.0
 var _pump_t := 0.0 # quanto falta da bombeada
 var _pump_sounded := false
+var _spent := {} # arma de bomba -> o cartucho do último tiro ainda está no cano
 
 func _ready() -> void:
 	collision_layer = 2
@@ -344,7 +345,7 @@ func _tick_reload(delta: float) -> void:
 	for e in reloader.tick(delta):
 		if e.begins_with("sound:"):
 			main.sfx.play(WEAPONS[weapon]["snd_prefix"] + e.trim_prefix("sound:"), RELOAD_VOLUME)
-			if e == "sound:pump" and WEAPONS[weapon]["pump_after_shot"]: # a bomba que termina a recarga vazia
+			if e == "sound:pump" and _spent.get(weapon, false): # a bomba que termina a recarga vazia
 				_eject_casing()
 		elif e == "mag_in":
 			_load_mag()
@@ -386,6 +387,8 @@ func _shoot() -> void:
 	fired.emit()
 	if ammo[weapon] <= 0:
 		_start_reload() # recarga vazia já termina com a bomba
+	if w["pump_after_shot"]:
+		_spent[weapon] = true
 	if w["pump_after_shot"] and not reloader.active(): # inclusive no último tiro sem reserva: o cartucho sai na bombada
 		_pump_t = PUMP_ANIM
 		_pump_sounded = false
@@ -455,6 +458,7 @@ func _tick_pump(delta: float) -> void:
 		_eject_casing()
 
 func _eject_casing() -> void:
+	_spent[weapon] = false
 	main.fx.casings.eject(weapon, rig.gun_pivot.global_transform)
 
 func _release_grenade() -> void:

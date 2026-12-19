@@ -43,8 +43,10 @@ void vertex() {
 	float hop = max(2.0 * up / GRAVITY, 0.0);
 	float land = max(fall + hop, 0.001);
 
-	// se bateria no chão, ou pararia, em cima de um buraco: não quica, segue caindo e some lá embaixo
-	bool sunk = over_hole(start.xz + v0.xz * fall) || over_hole(start.xz + v0.xz * (fall + SKID * hop));
+	// bateria em cima de um buraco: não quica, segue caindo e some lá embaixo
+	bool sunk = over_hole(start.xz + v0.xz * fall);
+	// quica no chão e a quicada leva para o buraco: cai quando pararia
+	bool drops = !sunk && over_hole(start.xz + v0.xz * (fall + SKID * hop));
 
 	vec3 p = start;
 	if (t < fall || sunk) {
@@ -55,7 +57,12 @@ void vertex() {
 		p.xz += v0.xz * (fall + SKID * tb);
 		p.y = floor_y + up * tb - 0.5 * GRAVITY * tb * tb;
 	}
-	p.y -= clamp((t - land - u_lie) / u_sink, 0.0, 1.0) * u_radius * 2.5;
+	if (drops) {
+		float td = max(t - land, 0.0);
+		p.y -= 0.5 * GRAVITY * td * td;
+	} else {
+		p.y -= clamp((t - land - u_lie) / u_sink, 0.0, 1.0) * u_radius * 2.5;
+	}
 
 	// sai paralelo ao cano; capota meias-voltas inteiras até pousar, então sempre termina deitado
 	float turn = clamp(t / land, 0.0, 1.0);
@@ -68,7 +75,7 @@ void vertex() {
 	mat3 spin = mat3(vec3(cy, 0.0, -sy), vec3(0.0, 1.0, 0.0), vec3(sy, 0.0, cy))
 		* mat3(vec3(ct, st, 0.0), vec3(-st, ct, 0.0), vec3(0.0, 0.0, 1.0));
 
-	bool alive = t >= 0.0 && t < land + u_lie + u_sink && !(sunk && p.y < -2.0);
+	bool alive = t >= 0.0 && t < land + u_lie + u_sink && !((sunk || drops) && p.y < -2.0);
 	VERTEX = alive ? spin * VERTEX + (p - start) : vec3(0.0);
 	NORMAL = spin * NORMAL;
 }

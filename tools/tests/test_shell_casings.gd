@@ -52,6 +52,7 @@ func _initialize() -> void:
 	await _check_each_weapon()
 	await _check_pump()
 	await _check_last_shell()
+	await _check_reload_during_pump()
 	await _check_reload_pump()
 	await _check_pool()
 	await _check_gunner()
@@ -74,6 +75,7 @@ func _check_holes() -> void:
 				var r := ArenaLayout.tunnel_hole_rect(ArenaLayout.TUNNELS[i])
 				ok = ok and (holes as PackedVector4Array)[i].is_equal_approx(Vector4(r.position.x, r.position.y, r.end.x, r.end.y))
 		check(ok, "o estojo %s conhece os buracos dos túneis" % caliber)
+		check(mat.shader.code.contains("bool drops"), "o %s que rola até o buraco quica no chão antes de cair" % caliber)
 
 ## Sem reserva não há recarga para terminar com a bomba: o cartucho do último tiro sai na bombada do tiro.
 func _check_last_shell() -> void:
@@ -85,6 +87,20 @@ func _check_last_shell() -> void:
 	check(out.size() == 1 and out[0]["caliber"] == "12", "último tiro sem reserva: o cartucho vazio sai (%d)" % out.size())
 	await _wait_pump()
 	check(out.size() == 1, "e sai uma vez só (%d)" % out.size())
+
+## Pegou munição e recarregou no meio da bombada do último tiro: continua sendo um cartucho por tiro.
+func _check_reload_during_pump() -> void:
+	await _take("shotgun")
+	p.ammo["shotgun"] = 1
+	p.reserve["shotgun"] = 0
+	p._shoot()
+	p.reserve["shotgun"] = 8
+	p._start_reload()
+	for i in 600:
+		if not p.is_reloading():
+			break
+		await _frames(1)
+	check(out.size() == 1, "um tiro, um cartucho, mesmo recarregando no meio da bombada (%d)" % out.size())
 
 func _check_table() -> void:
 	for id: String in Weapons.TABLE:
