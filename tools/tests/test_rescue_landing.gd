@@ -149,6 +149,7 @@ func _test_landing() -> void:
 	var soldier_at := heli.door_point() + out * 7.0
 	p.global_position = Vector3(soldier_at.x, 0, soldier_at.z)
 	var behind := _rest(0) * Vector3(-5.0, 0, 2.0)
+	rescue.gunner.set_process(false) # o atirador da porta matava o zumbi lento no meio do caminho
 	var z: Zombie = main._make_zombie(behind)
 	z.global_position = behind
 	var inside := 0
@@ -163,6 +164,7 @@ func _test_landing() -> void:
 		closest = minf(closest, z.global_position.distance_to(p.global_position))
 	check(inside == 0, "o infectado nunca entra na pegada (%d quadros dentro)" % inside)
 	check(closest < 2.2, "e chega até o soldado contornando o helicóptero (%.1f m)" % closest)
+	rescue.gunner.set_process(true)
 
 func _press_toward(dir: Vector3) -> void:
 	for a in ["move_left", "move_right", "move_up", "move_down"]:
