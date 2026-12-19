@@ -165,7 +165,7 @@ func tick_burst(delta: float) -> bool:
 	return true
 
 func fire_at(target: Zombie, damage: float, style := "rifle") -> void:
-	shoot(_main, mount.muzzle(), target, Vector3.ZERO, damage, style, GAME_SOUND_DB, true, mount.pivot_frame())
+	shoot(_main, mount.muzzle(), target, Vector3.ZERO, damage, style, GAME_SOUND_DB, true, mount.pivot_frame(), mount.muzzle_node())
 	shot.emit(target)
 
 ## O vivo (chase ou attack) na tela e dentro do arco (em graus, dos dois lados de `facing`, no chão), o mais perto do soldado.
@@ -205,7 +205,7 @@ static func _dist_to_segment(p: Vector2, a: Vector2, b: Vector2) -> float:
 
 ## **O** tiro do atirador: clarão na boca da arma, rastro do cano até o alvo, som e o dano. Sem alvo, o rastro vai até
 ## `ground` e solta o pó de tiro no chão. Com `gun` (o `pivot_frame` do atirador) sai também o estojo. Devolve `true` quando o tiro matou.
-static func shoot(main: Node, muzzle: Vector3, target: Zombie, ground: Vector3, damage: float, style := "rifle", volume_db := SOUND_DB, positional := true, gun := Transform3D.IDENTITY) -> bool:
+static func shoot(main: Node, muzzle: Vector3, target: Zombie, ground: Vector3, damage: float, style := "rifle", volume_db := SOUND_DB, positional := true, gun := Transform3D.IDENTITY, muzzle_node: Node3D = null) -> bool:
 	var to := ground
 	if target != null:
 		to = target.global_position + Vector3(0, randf_range(1.05, 1.45), 0) + Vector3(randf_range(-0.15, 0.15), 0, randf_range(-0.15, 0.15))
@@ -213,7 +213,7 @@ static func shoot(main: Node, muzzle: Vector3, target: Zombie, ground: Vector3, 
 		return false
 	var dir := (to - muzzle).normalized()
 	var aim := Basis.looking_at(dir) if gun == Transform3D.IDENTITY else gun.basis
-	main.fx.muzzle_flash(Transform3D(aim, muzzle), "rifle")
+	main.fx.muzzle_flash(Transform3D(aim, muzzle), "rifle", muzzle_node)
 	if gun != Transform3D.IDENTITY:
 		main.fx.casings.eject("rifle", gun)
 	if positional:

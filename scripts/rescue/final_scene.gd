@@ -352,7 +352,7 @@ func _shoot(muzzle: Vector3, z: Zombie, ground: Vector3, lethal: bool) -> void:
 	var damage := DoorGunner.DAMAGE
 	if z != null and lethal:
 		damage = z.hp + 1.0
-	if DoorGunner.shoot(main, muzzle, z, ground, damage, "cine", db, false, gunner_gun.pivot_frame()):
+	if DoorGunner.shoot(main, muzzle, z, ground, damage, "cine", db, false, gunner_gun.pivot_frame(), gunner_gun.muzzle_node()):
 		z.set_physics_process(false)
 		z.anim.speed_scale = ZOMBIE_DIE_SPEED
 

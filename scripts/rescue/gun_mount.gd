@@ -11,6 +11,7 @@ static var _scale := 0.0 # 0 = ainda não medido
 static var _muzzle_local := Vector3.ZERO
 
 var gun: Node3D
+var _tip: Marker3D
 var mode := "hidden" # "hidden" | "hands" | "hand_r" | "back"
 var _rel := Transform3D.IDENTITY
 var _capture := false
@@ -34,6 +35,14 @@ func set_mode(m: String, blend := 0.0, from := Transform3D.IDENTITY, use_from :=
 func pivot_frame() -> Transform3D:
 	var t := gun.global_transform
 	return Transform3D(t.basis.orthonormalized() * Basis(Vector3.UP, -PI / 2.0), t.origin)
+
+## Um ponto preso na boca do cano, para o que precisa acompanhar a arma depois (a fumacinha).
+func muzzle_node() -> Node3D:
+	if _tip == null:
+		_tip = Marker3D.new()
+		_tip.position = _muzzle_local
+		gun.add_child(_tip)
+	return _tip
 
 ## A boca do cano no mundo.
 func muzzle() -> Vector3:

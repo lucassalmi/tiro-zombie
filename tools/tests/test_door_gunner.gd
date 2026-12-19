@@ -55,6 +55,7 @@ func _initialize() -> void:
 	_test_pick_target()
 	await _test_damage()
 	_test_scene_shot()
+	await _test_smoke_follows_gun()
 	await _test_modes()
 	await _test_in_game()
 	await _test_seamless()
@@ -169,6 +170,25 @@ func _test_scene_shot() -> void:
 	main.sfx.played.disconnect(cb)
 	check(not DoorGunner.shoot(main, muzzle, z, Vector3.ZERO, 20.0, "cine"), "um tiro que não mata devolve false")
 	check(DoorGunner.shoot(main, muzzle, z, Vector3.ZERO, z.hp + 1.0, "cine") and z.state == "dead", "com z.hp + 1 de dano devolve true e ele cai")
+	_clear_zombies()
+
+## A fumacinha do fim da rajada sai de onde a arma dele está nessa hora, não de onde estava no último tiro.
+func _test_smoke_follows_gun() -> void:
+	_clear_zombies()
+	var z := _zombie_at(heli.global_position + Vector3(14, 0, 0))
+	for i in 40:
+		await process_frame
+	gun.fire_at(z, 1.0)
+	var at_shot := gun.mount.muzzle()
+	_clear_zombies() # sem alvo, a rajada para nesse tiro
+	var home: Vector3 = heli.global_position
+	heli.global_position += Vector3(0, 0, 6) # o helicóptero anda depois do último tiro
+	for i in int((GunSmoke.QUIET_TIME + 0.1) * 60.0):
+		await process_frame
+	var now := gun.mount.muzzle()
+	check(at_shot.distance_to(now) > 3.0, "a arma andou depois do tiro (%.1f m)" % at_shot.distance_to(now))
+	check(main.fx.smoke.last_origin.distance_to(now) < 0.5, "a fumaça sai da arma onde ela está (%.2f m)" % main.fx.smoke.last_origin.distance_to(now))
+	heli.global_position = home
 	_clear_zombies()
 
 ## Soltou-se uma horda de infectados parados na frente da porta.
