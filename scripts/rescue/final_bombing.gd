@@ -17,6 +17,7 @@ const CAM_MOVE := Vector2(2.6, 10.0)
 const JET_HEIGHT := 24.0
 const JET_SPEED := 75.0
 const JET_LIFE_DISTANCE := 130.0
+const JET_DB := -6.0 # o começo do som do caça estourava
 const FALL_TIME := 1.5
 const FALL_AHEAD := 22.0
 const KILL_RADIUS := 10.0
@@ -226,7 +227,7 @@ func _fly_jet(at: float, from: Vector3, dir: Vector3, bombs: int) -> void:
 		var snd := AudioStreamPlayer.new()
 		var which := 1 + randi() % 2
 		snd.stream = load(SND + "jato_%d.ogg" % which)
-		snd.volume_db = -3.0
+		snd.volume_db = JET_DB
 		add_child(snd)
 		var peak := 6.0 if which == 1 else 4.8
 		snd.play(maxf(0.0, peak - 60.0 / JET_SPEED)))

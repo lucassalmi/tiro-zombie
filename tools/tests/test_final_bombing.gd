@@ -109,6 +109,8 @@ func _test_whole() -> void:
 	check(scene._ended, "o bombardeio chegou ao fim")
 	check(not slow_before_final, "a câmera lenta só vem depois da última bomba")
 	check(bombing.jets_made == 6, "seis caças (%d)" % bombing.jets_made)
+	var jets := bombing.get_children().filter(func(c: Node) -> bool: return c is AudioStreamPlayer and (c as AudioStreamPlayer).stream.resource_path.contains("jato_"))
+	check(jets.size() == 6 and jets.all(func(c: AudioStreamPlayer) -> bool: return is_equal_approx(c.volume_db, -6.0)), "os caças soam a -6 dB (%d)" % jets.size())
 	var normal := 0
 	var final_log: Dictionary = {}
 	var min_dist := INF
