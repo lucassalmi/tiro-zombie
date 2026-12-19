@@ -63,6 +63,7 @@ Mexa só no que está escrito. Não releia o jogo inteiro.
 - **Tarefa 3:** feita. `scripts/graphics_settings.gd` (Alta/Média/Baixa) e trava de 60/30. O medidor aceita a qualidade como 3º argumento.
 - **Tarefa 4:** feita. Fotos em `saidas\otimizacao\dedos\antes_depois_*.png`. **Falta o Lucas aprovar antes do merge.**
 - **Tarefa 5:** feita, commit 8052242. Bateria 88/88.
+- **Tarefa 6:** feita, commit 2146a3f. Bateria 89/89. LOD conferido: funciona, não precisa chamar o Opus por isso.
 
 A cada tarefa terminada, marque aqui qual foi e o commit.
 
