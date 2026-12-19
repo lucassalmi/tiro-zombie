@@ -12,6 +12,12 @@ A física sozinha já passa dos 16,7 ms de um quadro de 60 quando roda mais de u
 
 **A horda não muda:** quantidade, velocidade, como empurram e cercam, sorteios e visual. Este plano é feito de **experimentos medidos**. Cada um só fica se ganhar mais que a variação da máquina (~10%), não mudar nada que se veja ou se sinta e passar nos testes. O que mudar a sensação de jogo vai para o Lucas decidir, jogando.
 
+**Pedido do Lucas (19/12):** o Xeon dele (2,3 GHz por núcleo, até ~3,1) **não é a referência**. Um Ryzen 5 ou um i3 atual tem núcleo bem mais rápido e não vai sentir o peso. Então:
+- **não precisa chegar a 60 no PC dele;**
+- fique só com o que é invisível e fácil (Tarefas 1 a 5);
+- **a Tarefa 6 não é feita**, porque ela mexe na sensação do jogo;
+- se um experimento der trabalho demais para pouco ganho, descarte.
+
 ## Estado atual e como continuar
 
 Nada foi feito. Comece na Tarefa 0. Faça este plano **depois** do plano 11 (efeitos), para medir já com os efeitos novos. A cada tarefa, marque aqui o resultado e o commit, ou "descartado" com o número que mostrou isso.
@@ -102,4 +108,4 @@ Frase pronta:
 ## Verificação
 - Bateria de `tools/tests/` passando em cada tarefa.
 - Raio-x da Tarefa 1 e medidas antes e depois de cada experimento, com a mediana de 5 rodadas intercaladas.
-- **Meta:** a cena b passar de 60 quadros com a placa solta (Alta). Se não der sem a Tarefa 6, a decisão fica com o Lucas.
+- **Meta:** ganhar o que der sem mudar nada que se veja ou se sinta. Passar de 60 no Xeon do Lucas **não é obrigatório**.
