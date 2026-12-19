@@ -55,10 +55,24 @@ func _initialize() -> void:
 	await _check_pool()
 	await _check_gunner()
 	await _check_gone()
+	_check_holes()
 	main.queue_free()
 	await process_frame
 	check(ShellCasings.MAX_LIFE >= 9.0, "o estojo que cai do helicóptero tem tempo de pousar, ficar deitado e afundar (%.1f s)" % ShellCasings.MAX_LIFE)
 	finish()
+
+## Os buracos das bocas de túnel: sem chão ali, o estojo cai para dentro em vez de ficar no ar.
+func _check_holes() -> void:
+	for caliber: String in ShellCasings.SLOTS:
+		var mat := (casings.get_node("Casings" + caliber) as MultiMeshInstance3D).material_override as ShaderMaterial
+		var holes: Variant = mat.get_shader_parameter("holes")
+		var n: Variant = mat.get_shader_parameter("hole_count")
+		var ok := holes != null and n != null and int(n) == ArenaLayout.TUNNELS.size()
+		if ok:
+			for i in ArenaLayout.TUNNELS.size():
+				var r := ArenaLayout.tunnel_hole_rect(ArenaLayout.TUNNELS[i])
+				ok = ok and (holes as PackedVector4Array)[i].is_equal_approx(Vector4(r.position.x, r.position.y, r.end.x, r.end.y))
+		check(ok, "o estojo %s conhece os buracos dos túneis" % caliber)
 
 func _check_table() -> void:
 	for id: String in Weapons.TABLE:

@@ -10,12 +10,24 @@ uniform float u_sink = 0.6;
 uniform vec3 u_brass : source_color = vec3(0.86, 0.66, 0.27);
 uniform vec3 u_plastic : source_color = vec3(0.557, 0.102, 0.078); // #8E1A14
 
+uniform vec4 holes[4]; // bocas de túnel (min x, min z, max x, max z): ali não tem chão
+uniform int hole_count = 0;
+
 const float GRAVITY = 9.8;
 const float BOUNCE = 0.3; // quanto da velocidade de queda volta na quicada
 const float SKID = 0.4; // quanto da velocidade de lado sobra depois dela
 
 float rnd(float s) {
 	return fract(sin(s * 12.9898) * 43758.5453);
+}
+
+bool over_hole(vec2 p) {
+	for (int i = 0; i < hole_count; i++) {
+		if (p.x > holes[i].x && p.y > holes[i].y && p.x < holes[i].z && p.y < holes[i].w) {
+			return true;
+		}
+	}
+	return false;
 }
 
 void vertex() {
@@ -31,8 +43,11 @@ void vertex() {
 	float hop = max(2.0 * up / GRAVITY, 0.0);
 	float land = max(fall + hop, 0.001);
 
+	// se bateria no chão, ou pararia, em cima de um buraco: não quica, segue caindo e some lá embaixo
+	bool sunk = over_hole(start.xz + v0.xz * fall) || over_hole(start.xz + v0.xz * (fall + SKID * hop));
+
 	vec3 p = start;
-	if (t < fall) {
+	if (t < fall || sunk) {
 		p += v0 * t;
 		p.y -= 0.5 * GRAVITY * t * t;
 	} else {
@@ -53,7 +68,7 @@ void vertex() {
 	mat3 spin = mat3(vec3(cy, 0.0, -sy), vec3(0.0, 1.0, 0.0), vec3(sy, 0.0, cy))
 		* mat3(vec3(ct, st, 0.0), vec3(-st, ct, 0.0), vec3(0.0, 0.0, 1.0));
 
-	bool alive = t >= 0.0 && t < land + u_lie + u_sink;
+	bool alive = t >= 0.0 && t < land + u_lie + u_sink && !(sunk && p.y < -2.0);
 	VERTEX = alive ? spin * VERTEX + (p - start) : vec3(0.0);
 	NORMAL = spin * NORMAL;
 }

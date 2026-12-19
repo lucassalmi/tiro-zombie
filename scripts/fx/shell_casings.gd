@@ -119,6 +119,12 @@ func _make_kind(caliber: String) -> Kind:
 	k.mat.set_shader_parameter("u_radius", mesh.get_aabb().size.y * 0.5)
 	k.mat.set_shader_parameter("u_lie", LIE_TIME)
 	k.mat.set_shader_parameter("u_sink", SINK_TIME)
+	var holes := PackedVector4Array()
+	for t in ArenaLayout.TUNNELS:
+		var r := ArenaLayout.tunnel_hole_rect(t)
+		holes.append(Vector4(r.position.x, r.position.y, r.end.x, r.end.y))
+	k.mat.set_shader_parameter("holes", holes)
+	k.mat.set_shader_parameter("hole_count", holes.size())
 	k.mm = MultiMesh.new()
 	k.mm.transform_format = MultiMesh.TRANSFORM_3D
 	k.mm.use_custom_data = true
