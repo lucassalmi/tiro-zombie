@@ -56,7 +56,11 @@ Mexa só no que está escrito. Não releia o jogo inteiro.
 
 ## Estado atual e como continuar
 
-Nada foi feito ainda. Comece pela Parte A e depois vá para a Tarefa 0. A cada tarefa terminada, marque aqui qual foi e o commit.
+- **Parte A:** feita no ramo `ajustes-resgate` (31ca1cf, 735579b, e3f2cb8, 5b696ec). Falta o Lucas aprovar no ouvido.
+- **Tarefa 0:** feita (88e0745).
+- **Tarefa 1:** feita. Base em `C:\Zombie\saidas\otimizacao\medidas.md`. O gargalo é o processador.
+
+A cada tarefa terminada, marque aqui qual foi e o commit.
 
 ## Regras gerais
 

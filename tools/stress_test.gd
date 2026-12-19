@@ -1,39 +1,66 @@
 extends SceneTree
-# Teste de estresse: 90 zumbis perseguindo um soldado imortal que anda em círculo, sem atirar.
-# Uso: godot --path . -s res://tools/stress_test.gd -- <arquivo_saida.txt>   (precisa de janela)
+# Medidor de desempenho (plano 10). Placa solta: sem vsync e sem trava de quadros.
+# Uso (com janela): godot --path . [--rendering-driver d3d12|vulkan] -s res://tools/stress_test.gd -- <saida.txt> [a|b]
+#   cena a: fase 7, 90 vivos, soldado andando em círculo, sem atirar.
+#   cena b: fase 6 (noite, postes e lanterna), 90 vivos, a AK atirando sem parar na horda.
 
 const CIRCLE_RADIUS := 8.0
 const CIRCLE_SPEED := 0.35 # radianos por segundo (andar devagar)
+const HORDE := 90
 const TARGET_ALIVE := 85
 const WAIT_ALIVE_MAX := 40.0
-const MEASURE_TIME := 10.0
+const SETTLE_TIME := 3.0 # com a horda pronta, espera os zumbis saírem do chão antes de medir
+const MEASURE_TIME := 15.0
+const WORST_PART := 0.01
+const SEED := 20261219
+const PHASE_OF := {"a": 7, "b": 6}
+## Quadros/s: o pior é o menor. Nos outros números o pior é o maior.
+const NAMES: Array[String] = ["quadros_s", "placa_ms", "desenho_cpu_ms", "process_ms", "physics_ms", "chamadas", "primitivas", "objetos"]
 
 var main: Node
 var out_path := "user://stress.txt"
+var scene_id := "a"
 var _t := 0.0
+var _ready_t := -1.0
 var _angle := 0.0
-var _measuring := false
-var _measure_t := 0.0
-var _fps_min := 9999
-var _fps_sum := 0.0
-var _fps_n := 0
+var _last_usec := 0
+var _frame_ms: Array[float] = []
+var _samples: Dictionary = {}
 var _alive_min := 9999
+var _shots := 0
+var _ammo_before := -1
 
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
 	if args.size() > 0:
 		out_path = args[0]
+	if args.size() > 1:
+		scene_id = args[1]
+	assert(scene_id in PHASE_OF, "cena desconhecida: " + scene_id)
+	seed(SEED)
 	await process_frame
-	main = load("res://scenes/main.tscn").instantiate()
-	root.add_child(main)
-	current_scene = main
+	var m: Node = load("res://scenes/main.tscn").instantiate()
+	root.add_child(m)
+	current_scene = m
 	await process_frame
-	main.auto_aim = Vector3(0, 1.35, -10)
-	main.start_phase(7) # deixa 90 vivos
-	main.pending = 90
+	m._spawn_rng.seed = SEED
+	m.auto_aim = Vector3(0, 1.35, -10)
+	m.start_phase(PHASE_OF[scene_id])
+	m.pending = HORDE
+	if scene_id == "b":
+		m.player.give_primary("ak")
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	Engine.max_fps = 0
+	RenderingServer.viewport_set_measure_render_time(root.get_viewport_rid(), true)
+	for n in NAMES:
+		_samples[n] = [] as Array[float]
+	main = m
 
 func _process(delta: float) -> bool:
-	if main == null or main.player == null:
+	var now := Time.get_ticks_usec()
+	var frame_ms := float(now - _last_usec) / 1000.0
+	_last_usec = now
+	if main == null:
 		return false
 	_t += delta
 	var p: Player = main.player
@@ -41,22 +68,81 @@ func _process(delta: float) -> bool:
 	_angle += CIRCLE_SPEED * delta
 	p.global_position = Vector3(cos(_angle), 0, sin(_angle)) * CIRCLE_RADIUS
 	var alive: int = main.alive_count()
-	if not _measuring:
+	main.pending = maxi(main.pending, HORDE - alive) # a horda não diminui durante a medida
+	if _ready_t < 0.0:
 		if alive >= TARGET_ALIVE or _t > WAIT_ALIVE_MAX:
-			_measuring = true
-			print("medindo com %d zumbis vivos (t=%.1fs)" % [alive, _t])
+			_ready_t = _t
+			print("horda pronta: %d vivos (t=%.1fs)" % [alive, _t])
 		return false
-	_measure_t += delta
-	var fps := Engine.get_frames_per_second()
-	_fps_min = mini(_fps_min, fps)
-	_fps_sum += fps
-	_fps_n += 1
+	if scene_id == "b":
+		_shoot_horde(p)
+	if _t - _ready_t < SETTLE_TIME:
+		return false
+	_sample(frame_ms)
 	_alive_min = mini(_alive_min, alive)
-	if _measure_t >= MEASURE_TIME:
-		var txt := "alive_min=%d\nfps_min=%d\nfps_media=%.1f\n" % [_alive_min, _fps_min, _fps_sum / maxf(_fps_n, 1)]
-		var f := FileAccess.open(out_path, FileAccess.WRITE)
-		f.store_string(txt)
-		f.close()
-		print(txt)
-		quit()
+	if _t - _ready_t >= SETTLE_TIME + MEASURE_TIME:
+		_finish()
 	return false
+
+## A AK sem parar no infectado mais perto, com o pente sempre cheio.
+func _shoot_horde(p: Player) -> void:
+	var best: Node3D = null
+	for z: Node3D in get_nodes_in_group("zombies"):
+		if z.state != "rise" and z.state != "dead" and (best == null or z.global_position.distance_squared_to(p.global_position) < best.global_position.distance_squared_to(p.global_position)):
+			best = z
+	if best != null:
+		main.auto_aim = best.global_position + Vector3(0, 1.35, 0)
+	if _ammo_before >= 0 and p.ammo[p.weapon] < _ammo_before:
+		_shots += _ammo_before - p.ammo[p.weapon]
+	if p.ammo[p.weapon] < 8:
+		p.refill_ammo()
+	_ammo_before = p.ammo[p.weapon]
+	Input.action_press("shoot")
+
+func _sample(frame_ms: float) -> void:
+	var rid := root.get_viewport_rid()
+	var values: Array[float] = [
+		frame_ms,
+		RenderingServer.viewport_get_measured_render_time_gpu(rid),
+		RenderingServer.viewport_get_measured_render_time_cpu(rid),
+		Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0,
+		Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0,
+		Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),
+		Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME),
+		Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME),
+	]
+	_frame_ms.append(frame_ms)
+	for i in NAMES.size():
+		(_samples[NAMES[i]] as Array[float]).append(values[i])
+
+func _mean(v: Array[float]) -> float:
+	var total := 0.0
+	for x in v:
+		total += x
+	return total / maxf(v.size(), 1.0)
+
+## A média do 1% pior (os maiores valores).
+func _worst(v: Array[float]) -> float:
+	var sorted := v.duplicate()
+	sorted.sort()
+	var n := maxi(int(sorted.size() * WORST_PART), 1)
+	return _mean(sorted.slice(sorted.size() - n))
+
+func _finish() -> void:
+	var lines := PackedStringArray()
+	lines.append("cena=%s driver=%s vivos_min=%d tiros=%d quadros=%d" % [scene_id, RenderingServer.get_current_rendering_driver_name(), _alive_min, _shots, _frame_ms.size()])
+	for name in NAMES:
+		var v: Array[float] = _samples[name]
+		var mean := _mean(v)
+		var worst := _worst(v)
+		if name == "quadros_s": # guardado em ms por quadro
+			mean = 1000.0 / maxf(mean, 0.001)
+			worst = 1000.0 / maxf(worst, 0.001)
+		lines.append("%s media=%.2f pior1=%.2f" % [name, mean, worst])
+	var txt := "\n".join(lines) + "\n"
+	var f := FileAccess.open(out_path, FileAccess.WRITE)
+	f.store_string(txt)
+	f.close()
+	print(txt)
+	main = null
+	quit()
