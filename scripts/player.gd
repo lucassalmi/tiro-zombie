@@ -386,7 +386,7 @@ func _shoot() -> void:
 	fired.emit()
 	if ammo[weapon] <= 0:
 		_start_reload() # recarga vazia já termina com a bomba
-	elif w["pump_after_shot"]:
+	if w["pump_after_shot"] and not reloader.active(): # inclusive no último tiro sem reserva: o cartucho sai na bombada
 		_pump_t = PUMP_ANIM
 		_pump_sounded = false
 

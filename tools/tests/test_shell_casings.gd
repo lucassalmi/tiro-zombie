@@ -51,6 +51,7 @@ func _initialize() -> void:
 	check(casings.shown().is_empty(), "depois do ensaio, nada à vista (%s)" % str(casings.shown()))
 	await _check_each_weapon()
 	await _check_pump()
+	await _check_last_shell()
 	await _check_reload_pump()
 	await _check_pool()
 	await _check_gunner()
@@ -73,6 +74,17 @@ func _check_holes() -> void:
 				var r := ArenaLayout.tunnel_hole_rect(ArenaLayout.TUNNELS[i])
 				ok = ok and (holes as PackedVector4Array)[i].is_equal_approx(Vector4(r.position.x, r.position.y, r.end.x, r.end.y))
 		check(ok, "o estojo %s conhece os buracos dos túneis" % caliber)
+
+## Sem reserva não há recarga para terminar com a bomba: o cartucho do último tiro sai na bombada do tiro.
+func _check_last_shell() -> void:
+	await _take("shotgun")
+	p.ammo["shotgun"] = 1
+	p.reserve["shotgun"] = 0
+	p._shoot()
+	await _wait_pump()
+	check(out.size() == 1 and out[0]["caliber"] == "12", "último tiro sem reserva: o cartucho vazio sai (%d)" % out.size())
+	await _wait_pump()
+	check(out.size() == 1, "e sai uma vez só (%d)" % out.size())
 
 func _check_table() -> void:
 	for id: String in Weapons.TABLE:
