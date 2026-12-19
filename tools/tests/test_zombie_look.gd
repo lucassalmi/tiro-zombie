@@ -267,6 +267,7 @@ func _check_over_hitbox(n: String) -> void:
 func _initialize() -> void:
 	await process_frame
 	_check_pick()
+	_check_finger_names()
 	for n in ZombieLook.MODELS:
 		var model := ZombieLook.build(n)
 		get_root().add_child(model)
@@ -280,6 +281,7 @@ func _initialize() -> void:
 		check(stride >= 0.8 and stride <= 1.45, "%s: passada %.2f" % [n, stride])
 		_check_materials(n)
 		_check_library(n)
+		_check_no_fingers(n)
 	_check_shared_materials()
 	for n in _models:
 		_check_motion(n)
