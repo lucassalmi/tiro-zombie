@@ -53,6 +53,7 @@ Ramo `efeitos`. A cada tarefa terminada, marque aqui qual foi e o commit.
 - Tarefa 5 (granada): feita. Fotos e vídeo em `saidas\efeitos\granada`.
 - Tarefa 6 (folhas): feita. Fotos em `saidas\efeitos\folhas`.
 - Tarefa 7 (Abominação): feita. Fotos e vídeo em `saidas\efeitos\abominacao`.
+- Tarefas 8 e 9 e revisão final: feitas. Falta a aprovação do Lucas e a revisão do Opus. Registro em `saidas\efeitos\registro-do-plano-11.md`.
 - Pedidos do Lucas no meio (19/12): traço mais grosso, por calibre, Bullpup Grande a maior; faixa amarela do chão retirada.
 
 ## Regras gerais
