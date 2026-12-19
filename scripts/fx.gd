@@ -6,6 +6,10 @@ const MAX_DECALS := 160
 const TRACER_POOL := 24
 const MAX_TRACER_LIGHTS := 6
 const MUZZLE_TIME := 0.04 # s: um ou dois quadros
+const SPARK_COLOR := Color(4.2, 2.8, 1.1) # acima de 1 para o brilho do jogo pegar
+const HOT_SPOT_GLOW := 3.3 # o ponto quente do impacto
+const HOT_SPOT_METAL := 0.38 # lado, em metros
+const HOT_SPOT_STONE := 0.44
 const WARM_AT := Vector3(0.0, -8.0, 0.0)
 const WARM_TIME := 0.5
 const POOL_MAX := 32 # de cada tipo de efeito guardado; acima disso o mais antigo é reaproveitado
@@ -51,7 +55,7 @@ func _ready() -> void:
 	for i in 4:
 		_blood_tex.append(_make_splat_texture(Color(0.42, 0.0, 0.02), i * 17 + 3, 9))
 	_scorch_tex = _make_splat_texture(Color(0.02, 0.02, 0.02), 99, 5)
-	_flash_mat = _unshaded(Color(1.0, 0.75, 0.3), 3.0)
+	_flash_mat = _unshaded(Color(1.0, 0.75, 0.3), HOT_SPOT_GLOW)
 	_flash_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 	_blood_mat = StandardMaterial3D.new()
 	_blood_mat.albedo_color = Color(0.5, 0.0, 0.02)
@@ -235,7 +239,7 @@ func _ensure_streak_mat() -> void:
 	_streak_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_streak_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	_streak_mat.vertex_color_use_as_albedo = true
-	_streak_mat.albedo_color = Color(3.2, 2.2, 1.0)
+	_streak_mat.albedo_color = SPARK_COLOR
 	_streak_ramp = Gradient.new()
 	_streak_ramp.offsets = PackedFloat32Array([0.0, 0.35, 1.0])
 	_streak_ramp.colors = PackedColorArray([Color(1, 1, 0.9, 1), Color(1, 0.55, 0.15, 0.9), Color(0.6, 0.12, 0.0, 0.0)])
@@ -249,7 +253,7 @@ func impact_sparks(pos: Vector3, normal: Vector3, surface := "metal") -> void:
 	_ensure_streak_mat()
 	_burst("sparks_metal", _make_metal_sparks, pos, 0.7, (normal + Vector3(0, 0.15, 0)).normalized())
 	# ponto quente no impacto (brilho redondo que apaga rápido)
-	_flash("flash_metal", pos + normal * 0.05, 0.34, 0.07)
+	_flash("flash_metal", pos + normal * 0.05, HOT_SPOT_METAL, 0.07)
 	_light("light_metal", pos + normal * 0.2, Color(1.0, 0.6, 0.25), 2.5, 2.0, 0.06, true)
 
 func _make_metal_sparks() -> CPUParticles3D:
@@ -272,7 +276,7 @@ func _impact_stone(pos: Vector3, normal: Vector3) -> void:
 	_burst("dust", _make_dust, pos + normal * 0.05, 1.0, normal) # poeira cinza que incha e some
 	_burst("chips", _make_chips, pos, 0.9, dir) # lascas de pedra marrons
 	# clarão quente e luz curta
-	_flash("flash_stone", pos + normal * 0.05, 0.4, 0.07)
+	_flash("flash_stone", pos + normal * 0.05, HOT_SPOT_STONE, 0.07)
 	_light("light_stone", pos + normal * 0.2, Color(1.0, 0.65, 0.3), 2.2, 2.0, 0.06, true)
 
 func _make_stone_sparks() -> CPUParticles3D:
