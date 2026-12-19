@@ -115,7 +115,7 @@ void vertex() {
 		// torrão de terra: voa em arco, cai, fica um instante e some
 		life = mix(0.9, 1.4, h5);
 		vec3 v0 = radial * mix(2.0, 5.5, h2) + vec3(0.0, mix(4.0, 8.0, h3), 0.0);
-		float fall = (v0.y + sqrt(v0.y * v0.y + 32.0 * 0.2)) / 16.0;
+		float fall = (v0.y + sqrt(v0.y * v0.y + 32.0 * (p.y + 0.14 - ground))) / 16.0; // até o chão, de onde quer que estoure
 		float tc = clamp(t, 0.0, fall);
 		p += vec3(0.0, 0.2, 0.0) + v0 * tc + vec3(0.0, -8.0, 0.0) * tc * tc;
 		p.y = max(p.y, ground + 0.06);

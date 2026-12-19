@@ -69,6 +69,7 @@ func _test_one_cloud() -> void:
 	var code := mat.shader.code
 	for word in ["blend_premul_alpha", "unshaded", "fog_disabled", "depth_draw_never", "u_now"]:
 		check(code.contains(word), "o shader tem %s" % word)
+	check(code.contains("32.0 * (p.y + 0.14 - ground)"), "o torrão cai até o chão, mesmo quando a granada estoura no alto")
 	check(not code.contains("TIME"), "o shader não usa o relógio dele (senão andaria na pausa)")
 
 ## As camadas novas: um anel de poeira por explosão, uns 12 torrões e a fumaça que fica uns 6 s.

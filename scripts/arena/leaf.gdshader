@@ -12,6 +12,19 @@ uniform vec3 dark_olive : source_color = vec3(0.30, 0.33, 0.13);
 
 varying flat float pick;
 
+// TIME volta a zero a cada `rendering/limits/time/time_rollover_secs` (3600 s): com um número inteiro de voltas
+// nesse tempo, cada folha recomeça exatamente de onde estava
+const float ROLLOVER = 3600.0;
+
+float whole_turns(float turns_per_second) {
+	return round(turns_per_second * ROLLOVER) / ROLLOVER;
+}
+
+// o mesmo para uma velocidade em radianos por segundo
+float wave(float radians_per_second) {
+	return TIME * whole_turns(radians_per_second / TAU) * TAU;
+}
+
 mat3 turn(float yaw, float pitch, float roll) {
 	mat3 y = mat3(vec3(cos(yaw), 0.0, -sin(yaw)), vec3(0.0, 1.0, 0.0), vec3(sin(yaw), 0.0, cos(yaw)));
 	mat3 x = mat3(vec3(1.0, 0.0, 0.0), vec3(0.0, cos(pitch), sin(pitch)), vec3(0.0, -sin(pitch), cos(pitch)));
@@ -24,16 +37,16 @@ void vertex() {
 	float phase = seed * TAU;
 	float span = half_size * 2.0 + 4.0;
 	float speed = wind_speed * (0.8 + 0.5 * seed);
-	float f = fract(INSTANCE_CUSTOM.x + TIME * speed / span);
+	float f = fract(INSTANCE_CUSTOM.x + TIME * whole_turns(speed / span));
 	vec3 p = vec3(f * span - span * 0.5, INSTANCE_CUSTOM.z, INSTANCE_CUSTOM.y + (f - 0.5) * side_drift);
 	// voltas no ar (um laço de vez em quando) e o balanço para os lados
-	float a = TIME * (1.6 + seed) + phase;
-	float loop_size = 0.45 * smoothstep(0.2, 0.9, sin(TIME * 0.31 + phase));
+	float a = wave(1.6 + seed) + phase;
+	float loop_size = 0.45 * smoothstep(0.2, 0.9, sin(wave(0.31) + phase));
 	p.x += sin(a) * loop_size;
-	p.y += (1.0 - cos(a)) * loop_size + sin(TIME * 1.1 + phase) * 0.25;
-	p.z += sin(TIME * 0.7 + phase) * 0.9;
+	p.y += (1.0 - cos(a)) * loop_size + sin(wave(1.1) + phase) * 0.25;
+	p.z += sin(wave(0.7) + phase) * 0.9;
 	p.y = max(p.y, 0.15);
-	mat3 r = turn(TIME * (0.8 + seed) + phase, sin(TIME * 1.9 + phase) * 0.9, sin(TIME * 2.7 + phase) * 1.2);
+	mat3 r = turn(wave(0.8 + seed) + phase, sin(wave(1.9) + phase) * 0.9, sin(wave(2.7) + phase) * 1.2);
 	VERTEX = r * VERTEX + p;
 	NORMAL = r * NORMAL;
 	pick = fract(seed * 7.31);
