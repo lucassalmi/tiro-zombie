@@ -59,6 +59,7 @@ Mexa só no que está escrito. Não releia o jogo inteiro.
 - **Parte A:** feita no ramo `ajustes-resgate` (31ca1cf, 735579b, e3f2cb8, 5b696ec). Falta o Lucas aprovar no ouvido.
 - **Tarefa 0:** feita (88e0745).
 - **Tarefa 1:** feita. Base em `C:\Zombie\saidas\otimizacao\medidas.md`. O gargalo é o processador.
+- **Tarefa 2:** feita. Vulkan como padrão; fotos sem borrão em `saidas\otimizacao\vulkan`. Cenas a 46,2 e b 40,6 quadros/s.
 
 A cada tarefa terminada, marque aqui qual foi e o commit.
 

@@ -271,9 +271,14 @@ func _particles(amount: int, lifetime: float, explosiveness: float) -> CPUPartic
 	p.explosiveness = explosiveness
 	p.one_shot = true
 	p.emitting = false
+	p.visible = false # parada, desenha a memória velha da placa (Godot 4.7 no Vulkan): só aparece ao soltar
 	p.direction = Vector3.UP
 	add_child(p)
 	return p
+
+func _release(p: CPUParticles3D) -> void:
+	p.visible = true
+	p.emitting = true
 
 func _curve(points: Array) -> Curve:
 	var c := Curve.new()
@@ -304,7 +309,7 @@ func _throw_chunks() -> void:
 	p.scale_amount_min = 0.5
 	p.scale_amount_max = 1.8
 	p.scale_amount_curve = _curve([Vector2(0, 1), Vector2(0.7, 1), Vector2(1, 0)])
-	p.emitting = true
+	_release(p)
 
 ## Nuvem de pó iluminada pela cena: cresce e some devagar.
 func _dust(amount: int, lifetime: float, explosiveness: float, quad: float) -> CPUParticles3D:
@@ -333,7 +338,7 @@ func _throw_dust() -> void:
 	p.initial_velocity_max = 1.8
 	p.damping_min = 0.6
 	p.damping_max = 1.2
-	p.emitting = true
+	_release(p)
 
 func _crack_dust(paths: Array[PackedVector2Array]) -> CPUParticles3D:
 	var p := _dust(26, 0.9, 0.0, 0.25 * _size)
@@ -348,7 +353,7 @@ func _crack_dust(paths: Array[PackedVector2Array]) -> CPUParticles3D:
 	p.spread = 25.0
 	p.initial_velocity_min = 0.3
 	p.initial_velocity_max = 0.9
-	p.emitting = true
+	_release(p)
 	return p
 
 func _exit_tree() -> void:

@@ -227,6 +227,7 @@ func _land() -> void:
 	trail_drops.emitting = false
 	trail_wisps.emitting = false
 	splash.global_position = _to
+	splash.visible = true
 	splash.restart()
 	splash.emitting = true
 	puddle.visible = true
@@ -411,3 +412,4 @@ func _build_splash() -> void:
 	splash.initial_velocity_min = 2.5
 	splash.initial_velocity_max = 5.5
 	splash.emitting = false
+	splash.visible = false # parado, desenha lixo no Vulkan: aparece quando a bola cai
