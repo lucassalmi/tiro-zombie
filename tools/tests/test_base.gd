@@ -6,6 +6,10 @@ extends SceneTree
 var _failures: Array[String] = []
 var _checks := 0
 
+## Os testes rodam o mais rápido que der (a trava de 60 do jogo é testada à parte).
+func _init() -> void:
+	GraphicsSettings.capped = false
+
 func check(cond: bool, msg: String) -> void:
 	_checks += 1
 	if not cond:

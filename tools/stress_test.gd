@@ -1,6 +1,6 @@
 extends SceneTree
 # Medidor de desempenho (plano 10). Placa solta: sem vsync e sem trava de quadros.
-# Uso (com janela): godot --path . [--rendering-driver d3d12|vulkan] -s res://tools/stress_test.gd -- <saida.txt> [a|b]
+# Uso (com janela): godot --path . [--rendering-driver d3d12|vulkan] -s res://tools/stress_test.gd -- <saida.txt> [a|b] [alta|media|baixa]
 #   cena a: fase 7, 90 vivos, soldado andando em círculo, sem atirar.
 #   cena b: fase 6 (noite, postes e lanterna), 90 vivos, a AK atirando sem parar na horda.
 
@@ -38,6 +38,9 @@ func _initialize() -> void:
 		scene_id = args[1]
 	assert(scene_id in PHASE_OF, "cena desconhecida: " + scene_id)
 	seed(SEED)
+	GraphicsSettings.capped = false
+	if args.size() > 2:
+		GraphicsSettings.current = GraphicsSettings.Quality[args[2].to_upper()]
 	await process_frame
 	var m: Node = load("res://scenes/main.tscn").instantiate()
 	root.add_child(m)
@@ -50,7 +53,6 @@ func _initialize() -> void:
 	if scene_id == "b":
 		m.player.give_primary("ak")
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
-	Engine.max_fps = 0
 	RenderingServer.viewport_set_measure_render_time(root.get_viewport_rid(), true)
 	for n in NAMES:
 		_samples[n] = [] as Array[float]
@@ -130,7 +132,7 @@ func _worst(v: Array[float]) -> float:
 
 func _finish() -> void:
 	var lines := PackedStringArray()
-	lines.append("cena=%s driver=%s vivos_min=%d tiros=%d quadros=%d" % [scene_id, RenderingServer.get_current_rendering_driver_name(), _alive_min, _shots, _frame_ms.size()])
+	lines.append("cena=%s qualidade=%s driver=%s vivos_min=%d tiros=%d quadros=%d" % [scene_id, GraphicsSettings.Quality.find_key(GraphicsSettings.current), RenderingServer.get_current_rendering_driver_name(), _alive_min, _shots, _frame_ms.size()])
 	for name in NAMES:
 		var v: Array[float] = _samples[name]
 		var mean := _mean(v)

@@ -97,7 +97,7 @@ func _ready() -> void:
 	flashlight.spot_range = 16.0
 	flashlight.spot_angle = 26.0
 	flashlight.spot_angle_attenuation = 1.6
-	flashlight.shadow_enabled = true
+	flashlight.shadow_enabled = GraphicsSettings.settings()["flashlight_shadow"]
 	flashlight.shadow_caster_mask = 0xFFFFF & ~PLAYER_RENDER_LAYER # o soldado não faz sombra no próprio facho
 	flashlight.light_cull_mask = 0xFFFFF & ~PLAYER_RENDER_LAYER # nem acende o soldado e a arma (a M4 parecia branca)
 	flashlight.position = Vector3(0.15, 1.5, -0.3)
