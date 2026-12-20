@@ -5,12 +5,12 @@ extends Node3D
 
 ## Estilo copiado do vídeo de cinema: risco reto, fino e comprido, creme com ponta pêssego (sem ondulação, escolha do usuário).
 const STYLES := {
-	# a grossura segue o calibre da bala (em escala de jogo); o comprimento, a velocidade dela
-	"rifle": {"speed": 220.0, "bolt_len": 5.2, "bolt_width": 0.075, "trail_width": 0.022, "glow": 1.0}, # 5,56
-	"rifle_762": {"speed": 220.0, "bolt_len": 5.8, "bolt_width": 0.09, "trail_width": 0.03, "glow": 1.1}, # 7,62 (AK)
-	"rifle_big": {"speed": 220.0, "bolt_len": 7.0, "bolt_width": 0.115, "trail_width": 0.042, "glow": 1.4}, # Bullpup Grande: a mais forte, o maior traço
-	"pistol": {"speed": 200.0, "bolt_len": 3.8, "bolt_width": 0.095, "trail_width": 0.032, "glow": 1.2}, # 9 mm
-	"pellet": {"speed": 180.0, "bolt_len": 1.8, "bolt_width": 0.06, "trail_width": 0.019, "glow": 0.8}, # chumbo da 12
+	# fino de propósito (pedido do Lucas, 20/12); a pistola fica abaixo da escopeta por escolha dele, não pelo calibre
+	"rifle": {"speed": 220.0, "bolt_len": 5.2, "bolt_width": 0.049, "trail_width": 0.014, "glow": 1.0}, # 5,56
+	"rifle_762": {"speed": 220.0, "bolt_len": 5.8, "bolt_width": 0.059, "trail_width": 0.02, "glow": 1.1}, # 7,62 (AK)
+	"rifle_big": {"speed": 220.0, "bolt_len": 7.0, "bolt_width": 0.075, "trail_width": 0.027, "glow": 1.4}, # Bullpup Grande: a mais forte, o maior traço
+	"pistol": {"speed": 200.0, "bolt_len": 3.8, "bolt_width": 0.044, "trail_width": 0.014, "glow": 1.2}, # 9 mm
+	"pellet": {"speed": 180.0, "bolt_len": 1.8, "bolt_width": 0.047, "trail_width": 0.015, "glow": 0.8}, # chumbo da 12
 	# cena final: a câmera fica longe e de lado; o traço é mais grosso e vira de frente para ela
 	"cine": {"speed": 170.0, "bolt_len": 6.4, "bolt_width": 0.22, "trail_width": 0.065, "glow": 1.5},
 }

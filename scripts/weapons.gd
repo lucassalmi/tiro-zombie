@@ -44,7 +44,7 @@ const TABLE: Dictionary = {
 	"bullpup": {
 		"name": "BULLPUP", "price": 3000, "shop_phase": 4, "kind": "rifle", "hold": "rifle", "mag_grip": "mag_rear", "model": "res://assets/models/guns/bullpup.fbx",
 		"mag": 40, "dmg": 30.0, "pellets": 1, "rate": 0.083, "auto": true, "spread": 2.0, "pellet_spread": 0.0,
-		"recoil": 0.3, "shake": 0.12, "knock": 1.6, "tracer": "rifle", "sound": "bullpup", "volume": -3.0,
+		"recoil": 0.3, "shake": 0.12, "knock": 1.6, "tracer": "rifle_762", "sound": "bullpup", "volume": -3.0,
 		"max_reserve": 320, "start_reserve": 320, "drop": 30, "pump_after_shot": false, "snd_prefix": "",
 		"casing": "556", "eject": Vector3(0.03, 0.136, 0.152),
 		"reload": 2.2, "bolt_time": 0.4,

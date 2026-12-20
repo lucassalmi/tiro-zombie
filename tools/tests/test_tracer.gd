@@ -60,18 +60,21 @@ func _initialize() -> void:
 	var ps: Dictionary = Tracer.STYLES["pistol"]
 	check(float(rs["bolt_len"]) / float(rs["bolt_width"]) >= 60.0, "M4: traço bem mais comprido que largo")
 	check(float(ps["bolt_len"]) / float(ps["bolt_width"]) >= 40.0, "pistola: traço bem mais comprido que largo")
-	check(float(rs["bolt_width"]) >= 0.075 and float(rs["bolt_len"]) >= 4.0, "M4: traço encorpado com cauda longa (pedido do usuário)")
-	check(float(ps["bolt_width"]) >= 0.065, "pistola: traço encorpado (pedido do usuário)")
-	# a grossura segue o calibre da bala: 9 mm > 7,62 > 5,56; o AK não usa o traço da M4
+	check(float(rs["bolt_width"]) <= 0.055 and float(rs["bolt_width"]) >= 0.04 and float(rs["bolt_len"]) >= 4.0, "M4: traço fino com cauda longa (pedido do Lucas, 20/12)")
+	check(float(ps["bolt_width"]) >= 0.035 and float(ps["bolt_width"]) < float(Tracer.STYLES["pellet"]["bolt_width"]) and float(ps["trail_width"]) <= float(Tracer.STYLES["pellet"]["trail_width"]), "pistola: mais fina que a escopeta (pedido do Lucas, 20/12)")
+	# a AK é mais grossa que a M4; a pistola fica abaixo da escopeta por escolha do Lucas (não segue o calibre)
 	check(Weapons.TABLE["ak"]["tracer"] == "rifle_762", "AK tem o traço do 7,62")
 	var w762: float = Tracer.STYLES.get("rifle_762", {}).get("bolt_width", 0.0)
-	check(float(ps["bolt_width"]) > w762 and w762 > float(rs["bolt_width"]), "grossura na ordem do calibre")
+	check(w762 > float(rs["bolt_width"]), "AK mais grossa que a M4")
+	check(Weapons.TABLE["bullpup"]["tracer"] == "rifle_762" and Weapons.TABLE["bullpup"]["sound"] == "bullpup", "Bullpup normal: traço da AK, som próprio (pedido do Lucas, 20/12)")
+	check(float(Tracer.STYLES["pellet"]["bolt_width"]) >= 0.045 and float(Tracer.STYLES["pellet"]["bolt_width"]) <= 0.05, "escopeta: ~14 cm na tela (pedido do Lucas, 20/12)")
 	# a Bullpup Grande é a arma mais forte: o traço dela é o maior de todos os da mão do soldado (pedido do usuário)
 	check(Weapons.TABLE["bullpup_big"]["tracer"] == "rifle_big", "Bullpup Grande tem o traço próprio")
 	var big: Dictionary = Tracer.STYLES.get("rifle_big", {})
 	for other_style in ["rifle", "rifle_762", "pistol", "pellet"]:
 		var o: Dictionary = Tracer.STYLES[other_style]
 		check(float(big.get("bolt_width", 0.0)) > float(o["bolt_width"]) and float(big.get("bolt_len", 0.0)) > float(o["bolt_len"]), "maior que o traço " + other_style)
+	check(float(big.get("bolt_width", 0.0)) <= 0.085, "Bullpup Grande: maior, mas não grossa")
 	check(Tracer.HEAD_EDGE.g >= 0.6 * Tracer.HEAD_EDGE.r, "borda pêssego, não vermelho fogo")
 
 	t.queue_free()
