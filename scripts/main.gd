@@ -3,8 +3,11 @@ extends Node3D
 ## Cena principal: monta o mapa, câmera, jogador, HUD e as ondas de infectados.
 ## A horda vem em ondas (scripts/waves.gd): os infectados entram pelas brechas do muro.
 
+@export var highway_mode := false
+
 const CAM_OFFSET := Vector3(0, 14.5, 8.0)
 const BEST_PATH := "user://recorde.txt"
+const HIGHWAY_BEST_PATH := "user://recorde_rodovia.txt"
 ## Chance de cair alguma coisa quando um infectado morre.
 const DROP_CHANCE := 0.26
 ## Itens garantidos no fim de cada onda (caem perto do soldado).
@@ -57,7 +60,7 @@ func _ready() -> void:
 
 ## Só a cena que o jogo abriu mostra a escolha do mapa (testes e ferramentas não), e só uma vez.
 func needs_menu() -> bool:
-	return get_tree().current_scene == self and not map_chosen
+	return not highway_mode and get_tree().current_scene == self and not map_chosen
 
 func _show_menu() -> void:
 	var layer := CanvasLayer.new()
@@ -83,17 +86,19 @@ func _on_map_chosen(id: String) -> void:
 ## Monta o mapa, o soldado, a câmera e o HUD. Separado do _ready por causa da tela de escolha.
 func build_world() -> void:
 	_built = true
-	ArenaLayout.use(chosen_map)
+	if not highway_mode:
+		ArenaLayout.use(chosen_map)
 	world = Node3D.new()
 	world.name = "World"
 	world.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(world)
-	arena = Arena.new()
+	arena = HighwayArena.new() if highway_mode else Arena.new()
 	arena.name = "Arena"
 	world.add_child(arena)
 	arena.build()
 
 	fx = Fx.new()
+	fx.terrain = highway_mode
 	fx.name = "Fx"
 	world.add_child(fx)
 	sfx = Sfx.new()
@@ -107,19 +112,26 @@ func build_world() -> void:
 	player = Player.new()
 	player.name = "Player"
 	player.main = self
-	player.position = ArenaLayout.spawn_point()
+	player.position = HighwayArena.START if highway_mode else ArenaLayout.spawn_point()
 	world.add_child(player)
 	player.hurt.connect(func(_a): hud.flash_hurt())
 	player.hit_enemy.connect(func(): hud.flash_hit())
 	player.died.connect(_on_player_died)
 
-	cam = Camera3D.new()
-	cam.fov = 40.0
-	cam.far = 200.0
-	world.add_child(cam)
-	_cam_pos = player.global_position
-	cam.global_position = _cam_pos + CAM_OFFSET
-	cam.look_at(_cam_pos)
+	if highway_mode:
+		player.shoulder = ShoulderCamera.new()
+		cam = player.shoulder
+		world.add_child(cam)
+		player.rotation.y = player.shoulder.yaw
+		player.shoulder.follow(player, 0.0, 0.0)
+	else:
+		cam = Camera3D.new()
+		cam.fov = 40.0
+		cam.far = 200.0
+		world.add_child(cam)
+		_cam_pos = player.global_position
+		cam.global_position = _cam_pos + CAM_OFFSET
+		cam.look_at(_cam_pos)
 	cam.current = true
 
 	# Ouvinte do som 3D: na cabeça do soldado, mas virado como a câmera (esquerda da tela = esquerda do som)
@@ -136,8 +148,8 @@ func build_world() -> void:
 	hud.player = player
 	layer.add_child(hud)
 
-	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
-	hud.notify(ArenaLayout.map_name(), HudStyle.YELLOW, 3.0)
+	Input.mouse_mode = _play_mouse_mode()
+	hud.notify("RODOVIA 209" if highway_mode else ArenaLayout.map_name(), HudStyle.YELLOW, 3.0)
 	if should_play_intro():
 		start_intro()
 
@@ -145,7 +157,7 @@ func build_world() -> void:
 
 ## Só a cena que o jogo abriu toca a abertura (testes e ferramentas não), e só uma vez.
 func should_play_intro() -> bool:
-	return get_tree().current_scene == self and not intro_done
+	return not highway_mode and get_tree().current_scene == self and not intro_done
 
 func start_intro() -> void:
 	in_intro = true
@@ -182,6 +194,14 @@ func _actions_held() -> bool:
 func infected_count() -> int:
 	return waves.remaining()
 
+func _play_mouse_mode() -> Input.MouseMode:
+	return Input.MOUSE_MODE_CAPTURED if highway_mode else Input.MOUSE_MODE_HIDDEN
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_WINDOW_FOCUS_OUT and highway_mode and _built and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		get_tree().paused = true
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
 func _process(delta: float) -> void:
 	if not _built:
 		return # ainda na tela de escolha do mapa
@@ -192,7 +212,7 @@ func _process(delta: float) -> void:
 	# Esc que pulou a abertura neste mesmo quadro não pausa
 	if Input.is_action_just_pressed("pause") and not player.dead and not in_intro and Engine.get_process_frames() != _intro_end_frame:
 		get_tree().paused = not get_tree().paused
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if get_tree().paused else Input.MOUSE_MODE_HIDDEN
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if get_tree().paused else _play_mouse_mode()
 	if player.dead and Input.is_action_just_pressed("restart"):
 		get_tree().paused = false
 		get_tree().reload_current_scene()
@@ -202,6 +222,14 @@ func _process(delta: float) -> void:
 	if in_intro:
 		return # a abertura cuida da câmera; nada nasce e a mira fica parada
 
+	_trauma = maxf(0.0, _trauma - delta * 1.8)
+	if not highway_mode:
+		_top_down_camera(delta)
+	_update_listener()
+	if not player.dead:
+		_tick_waves(delta)
+
+func _top_down_camera(delta: float) -> void:
 	# mira: projeta o mouse num plano na altura da arma (muda quando o soldado agacha)
 	if auto_aim != null:
 		player.aim_point = auto_aim
@@ -220,15 +248,10 @@ func _process(delta: float) -> void:
 	lead = lead.limit_length(4.0) * 0.3
 	var target := player.global_position + lead
 	_cam_pos = _cam_pos.lerp(target, 1.0 - exp(-delta * 6.0))
-	_trauma = max(0.0, _trauma - delta * 1.8)
 	var s := _trauma * _trauma
 	var off := Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * s * 0.6
 	cam.global_position = _cam_pos + CAM_OFFSET + off
 	cam.look_at(_cam_pos + off * 0.5)
-	_update_listener()
-
-	if not player.dead:
-		_tick_waves(delta)
 
 func _update_listener() -> void:
 	listener.global_position = player.global_position + Vector3(0, 1.6, 0)
@@ -263,12 +286,16 @@ func _tick_waves(delta: float) -> void:
 		"comecar":
 			_start_wave()
 		"nascer":
-			_spawn_zombie(waves.take())
+			var pos := _pick_spawn_point()
+			if pos.is_finite():
+				_spawn_zombie(waves.take(), pos)
 
 func _start_wave() -> void:
 	var n := waves.start_next()
 	hud.on_wave_start(Waves.round_name(n), n)
 	var dica: String = Waves.round_data(n)["dica"]
+	if highway_mode and n <= 2:
+		dica = "FIQUE DE OLHO NOS ACESSOS DA RODOVIA" if n == 1 else "MIRE BAIXO PARA ACERTAR OS CACHORROS"
 	if dica != "":
 		hud.notify(dica, HudStyle.YELLOW, 3.4)
 	sfx.play("zombie_rise", -4.0, 0.02)
@@ -281,6 +308,8 @@ func _on_wave_cleared() -> void:
 ## Um ponto livre perto do soldado para o prêmio da onda: dentro do pátio e fora
 ## dos prédios, senão o item cai onde ninguém alcança.
 func _drop_spot() -> Vector3:
+	if highway_mode:
+		return (arena as HighwayArena).nearby(player, 1.6, 3.8)
 	var limite := ArenaLayout.HALF_SIZE - 1.5
 	for i in 10:
 		var p := player.global_position + Vector3(randf_range(-3.5, 3.5), 0, randf_range(-3.5, 3.5))
@@ -294,6 +323,9 @@ func _drop_spot() -> Vector3:
 
 ## Ponto de nascimento: numa das brechas do muro, de preferência longe do soldado.
 func _pick_spawn_point() -> Vector3:
+	if highway_mode:
+		var opening := waves.number == 1 and waves.total - waves.queue.size() < 3
+		return (arena as HighwayArena).nearby(player, 19.0, 32.0, opening)
 	var gates := arena.gates()
 	if gates.is_empty():
 		return Vector3(randf_range(-10, 10), 0, randf_range(-10, 10))
@@ -314,8 +346,9 @@ func _pick_spawn_point() -> Vector3:
 			_last_gate = idx
 	return best_pos
 
-func _spawn_zombie(kind: Zombie.Kind) -> void:
-	var pos := _pick_spawn_point()
+func _spawn_zombie(kind: Zombie.Kind, pos := _pick_spawn_point()) -> void:
+	if not pos.is_finite():
+		return
 	var z := Zombie.new()
 	z.setup(self, player, float(kills), kind)
 	z.position = pos
@@ -357,7 +390,7 @@ func _drop(kind: String, pos: Vector3) -> void:
 	p.kind = kind
 	p.main = self
 	p.player = player
-	p.position = Vector3(pos.x, 0, pos.z)
+	p.position = pos if highway_mode else Vector3(pos.x, 0, pos.z)
 	world.add_child(p)
 
 # ---------------- granada ----------------
@@ -379,12 +412,14 @@ func explode(pos: Vector3) -> void:
 		var zz := z as Zombie
 		var d := zz.global_position.distance_to(pos)
 		if d < R:
+			if highway_mode and not HighwayArena.clear_path(self, pos, zz.global_position):
+				continue
 			var k := 1.0 - d / R
 			var push := zz.global_position - pos
 			push.y = 0.0
 			push = push.normalized() * (2.0 + 9.0 * k)
 			zz.explode_damage(70.0 + 200.0 * k, push)
-	if d_player < 4.0 and not player.dead:
+	if d_player < 4.0 and not player.dead and (not highway_mode or HighwayArena.clear_path(self, pos, player.global_position)):
 		player.take_damage(45.0 * (1.0 - d_player / 4.0))
 
 # ---------------- fim de jogo ----------------
@@ -392,13 +427,14 @@ func explode(pos: Vector3) -> void:
 func _on_player_died() -> void:
 	if kills > best:
 		best = kills
-		var f := FileAccess.open(BEST_PATH, FileAccess.WRITE)
+		var f := FileAccess.open(HIGHWAY_BEST_PATH if highway_mode else BEST_PATH, FileAccess.WRITE)
 		if f:
 			f.store_string(str(best))
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 func _load_best() -> void:
-	if FileAccess.file_exists(BEST_PATH):
-		var f := FileAccess.open(BEST_PATH, FileAccess.READ)
+	var path := HIGHWAY_BEST_PATH if highway_mode else BEST_PATH
+	if FileAccess.file_exists(path):
+		var f := FileAccess.open(path, FileAccess.READ)
 		if f:
 			best = int(f.get_as_text())

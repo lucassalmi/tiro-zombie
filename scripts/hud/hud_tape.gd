@@ -24,6 +24,10 @@ static func draw(hud: Hud) -> void:
 	var logic: HudLogic = hud.logic
 	var main: Node = hud.main
 	var r := tape_rect(vs)
+	if hud.player.shoulder:
+		r.position.y += 14.0 * s
+		r.size.x = minf(r.size.x, 485.0 * s)
+		r.position.x = (vs.x - r.size.x) * 0.5
 	var c := r.get_center()
 	var now := Time.get_ticks_msec() / 1000.0
 
@@ -119,7 +123,7 @@ static func draw(hud: Hud) -> void:
 	# ---- faixa de mensagens (uma por vez) ----
 	var line: String = logic.strip_text(main.kills, main.best)
 	if line != "":
-		var my := r.end.y + 62.0 * s
+		var my := r.end.y + (42.0 if hud.player.shoulder else 62.0) * s
 		if logic.message_t > 0.0:
 			var ms := roundi(16.0 * s)
 			var col2 := logic.message_color

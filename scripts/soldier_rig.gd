@@ -117,6 +117,7 @@ var state := "aim"
 var crouching := false
 var move_local := Vector2.ZERO  ## direção de movimento no espaço do rig (x=direita, y=frente)
 var move_speed := 0.0
+var aim_pitch := 0.0
 var recoil := 0.0
 var throw_progress := 0.0
 var _left_on_grenade := false
@@ -358,7 +359,7 @@ func update_rig(delta: float) -> void:
 	var chest := chest_local()
 	var base := Vector3(0, chest.y, chest.z * 0.5)
 	var pos := base + _pose_pos + Vector3(0, 0, recoil * 0.35) + SLIDE_CHEST_OFFSET * _slide_w + CROUCH_CHEST_OFFSET * _crouch_w
-	var rot := _pose_rot + Vector3(recoil * 40.0, 0, 0)
+	var rot := _pose_rot + Vector3(recoil * 40.0 + aim_pitch, 0, 0)
 	gun_pivot.transform = Transform3D(Basis.from_euler(Vector3(deg_to_rad(rot.x), deg_to_rad(rot.y), deg_to_rad(rot.z)), EULER_ORDER_YXZ), pos)
 
 	# polos dos cotovelos (pra fora e pra baixo)

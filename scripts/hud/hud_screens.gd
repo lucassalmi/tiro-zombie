@@ -16,6 +16,14 @@ const CONTROLS := [
 	["ESC", "PAUSA"],
 ]
 
+static func _controls(hud: Hud) -> Array:
+	if not hud.player.shoulder:
+		return CONTROLS
+	var keys := CONTROLS.duplicate()
+	keys[1] = ["MOUSE", "GIRAR A CÂMERA E MIRAR"]
+	keys[4] = ["CTRL", "AGACHAR E FIRMAR A MIRA"]
+	return keys
+
 static func death_lines(max_infected: int, kills: int, best: int) -> Array[String]:
 	return ["MÁXIMO DE INFECTADOS  %d" % max_infected, "MORTES  %d" % kills, "RECORDE  %d" % best]
 
@@ -49,12 +57,13 @@ static func _draw_controls(hud: Hud, s: float) -> void:
 	var ks := roundi(15.0 * s)
 	var x0 := 24.0 * s
 	var y := 110.0 * s
-	HudStyle.text(hud, st, Vector2(x0, y), SPORE_LINE, roundi(16.0 * s), yellow)
+	var line := "RODOVIA 209   /   SOBREVIVA ÀS ONDAS" if hud.player.shoulder else SPORE_LINE
+	HudStyle.text(hud, st, Vector2(x0, y), line, roundi(16.0 * s), yellow)
 	y += 30.0 * s
 	var col_w := 0.0
-	for row in CONTROLS:
+	for row in _controls(hud):
 		col_w = maxf(col_w, _w(st, row[0], ks))
-	for row in CONTROLS:
+	for row in _controls(hud):
 		HudStyle.text(hud, st, Vector2(x0, y), row[0], ks, yellow)
 		HudStyle.text(hud, lb, Vector2(x0 + col_w + 16.0 * s, y), row[1], roundi(13.0 * s), cream)
 		y += 24.0 * s
@@ -69,7 +78,7 @@ static func _draw_pause(hud: Hud, vs: Vector2, s: float) -> void:
 	var ks := roundi(15.0 * s)
 	var y := vs.y * 0.3 + 90.0 * s
 	var mid := vs.x * 0.5
-	for row in CONTROLS:
+	for row in _controls(hud):
 		var kw := _w(st, row[0], ks)
 		HudStyle.text(hud, st, Vector2(mid - 14.0 * s - kw, y), row[0], ks, HudStyle.YELLOW)
 		HudStyle.text(hud, lb, Vector2(mid + 14.0 * s, y), row[1], roundi(13.0 * s), Color(HudStyle.CREAM.r, HudStyle.CREAM.g, HudStyle.CREAM.b, 0.9))

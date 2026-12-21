@@ -63,6 +63,9 @@ var _groan_t := 0.0
 const FX_COOLDOWN := 0.05 ## sangue e som de impacto no máximo a cada 0,05 s (por causa da shotgun)
 var _hurt_cd := 0.0
 var _fx_cd := 0.0
+var _road := false
+var _last_progress := Vector3.ZERO
+var _stall := 0.0
 var _agent: NavigationAgent3D
 var _repath_t := 0.0
 var _trail_left := 0.0 # quanto falta arrastar até a próxima mancha de sangue
@@ -90,7 +93,13 @@ func _ready() -> void:
 	_repath_t = randf_range(0.0, REPATH_INTERVAL)
 	collision_layer = 0
 	collision_mask = 1 | 2 | 4
-	motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
+	_road = target != null and target.shoulder != null
+	if _road:
+		_agent.path_height_offset = 0.38
+		_agent.path_desired_distance = 0.8
+		_last_progress = global_position
+	else:
+		motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
 	var shape := CollisionShape3D.new()
 	var cap := CapsuleShape3D.new()
 	var profile: Dictionary = PROFILES[kind]
@@ -98,10 +107,10 @@ func _ready() -> void:
 	if kind == Kind.DOG:
 		cap.height = 1.35
 		shape.rotation.x = PI / 2.0
-		shape.position.y = DOG_BODY_HEIGHT
+		shape.position.y = cap.radius if _road else DOG_BODY_HEIGHT
 	else:
 		cap.height = profile["height"] * 0.91
-		shape.position.y = cap.height * 0.5 + 0.04
+		shape.position.y = cap.height * 0.5 + (0.0 if _road else 0.04)
 	shape.shape = cap
 	add_child(shape)
 	model = ZombieLook.build(profile["model"], profile["height"])
@@ -154,7 +163,7 @@ func _physics_process(delta: float) -> void:
 
 	var to := target.global_position - global_position
 	to.y = 0.0
-	var dist := to.length()
+	var dist := global_position.distance_to(target.global_position) if _road else to.length()
 	var dir := chase_direction(target.global_position)
 
 	if target.dead:
@@ -166,12 +175,12 @@ func _physics_process(delta: float) -> void:
 		_t_attack(delta, dist)
 		velocity = _knock
 		_knock = _knock.move_toward(Vector3.ZERO, delta * 12.0)
-		move_and_slide()
-		global_position.y = 0.0
+		_move_body()
 		_face_target(delta, 8.0)
 		return
 
-	if dist < ATTACK_RANGE and _attack_cd <= 0.0 and _stagger <= 0.0:
+	var can_reach := not _road or dist >= ATTACK_RANGE or HighwayArena.clear_path(self, global_position, target.global_position)
+	if dist < ATTACK_RANGE and can_reach and _attack_cd <= 0.0 and _stagger <= 0.0:
 		state = "attack"
 		_t = 0.0
 		_attack_hit = false
@@ -180,12 +189,13 @@ func _physics_process(delta: float) -> void:
 		return
 
 	var sp := speed * (0.25 if _stagger > 0.0 else 1.0)
-	if dist < ATTACK_RANGE * 0.8:
+	if dist < ATTACK_RANGE * 0.8 and can_reach:
 		sp = 0.0
 	velocity = dir * sp + _knock
 	_knock = _knock.move_toward(Vector3.ZERO, delta * 12.0)
-	move_and_slide()
-	global_position.y = 0.0
+	_move_body()
+	if _road:
+		_check_progress(delta, dist)
 	_face_target(delta, 7.0, look_direction(to, dir, dist, ATTACK_RANGE))
 	if _stagger > 0.0:
 		_play("HitReact", 0.08, 1.6)
@@ -195,6 +205,32 @@ func _physics_process(delta: float) -> void:
 		_play("Run", 0.15, speed / PROFILES[kind]["run"])
 	else:
 		_play("Walk", 0.2, speed / PROFILES[kind]["walk"])
+
+func _move_body() -> void:
+	if _road:
+		HighwayArena.move_on_road(self)
+	else:
+		move_and_slide()
+		global_position.y = 0.0
+
+## Se o soldado atravessou o viaduto, um inimigo que ficou longe ou
+## preso na pista inferior não deve deixar a onda esperando para sempre.
+func _check_progress(delta: float, distance: float) -> void:
+	if distance < 75.0 and _last_progress.distance_to(global_position) > 1.0:
+		_last_progress = global_position
+		_stall = 0.0
+		return
+	_stall += delta
+	if _stall >= 7.0:
+		_stall = 0.0
+		_repath_t = 0.0
+		var cam := target.shoulder
+		if cam.is_position_in_frustum(global_position + Vector3.UP) and HighwayArena.clear_path(self, global_position, target.global_position):
+			return
+		var point: Vector3 = main._pick_spawn_point()
+		if point.is_finite() and not cam.is_position_in_frustum(point + Vector3.UP):
+			global_position = point
+			_last_progress = point
 
 ## Direção em que o zumbi anda. Reta até o soldado (como sempre foi); só contorna quando há obstáculo no meio.
 func chase_direction(goal: Vector3) -> Vector3:
@@ -223,6 +259,8 @@ func _t_attack(_delta: float, dist: float) -> void:
 	if not _attack_hit and _t >= 0.35:
 		_attack_hit = true
 		if dist < ATTACK_RANGE + 0.45 and not target.dead:
+			if _road and not HighwayArena.clear_path(self, global_position, target.global_position):
+				return
 			target.take_damage(ATTACK_DAMAGE)
 			main.shake(0.25)
 	if _t >= 0.85:
@@ -314,13 +352,19 @@ func _crawl(delta: float) -> void:
 			to.y = 0.0
 			if to.length() > 0.05:
 				var step := to.normalized() * CRAWL_SPEED * delta
-				global_position += step
+				if _road:
+					var hit := HighwayArena.ground_below(self, global_position + step)
+					if not hit.is_empty():
+						global_position = hit.position
+				else:
+					global_position += step
 				_face_target(delta, 6.0)
 				_trail_left -= step.length()
 				if _trail_left <= 0.0:
 					_trail_left = CRAWL_TRAIL_STEP
 					main.fx.blood_trail(global_position, to.normalized())
-		global_position.y = 0.0
+		if not _road:
+			global_position.y = 0.0
 	elif _t < CRAWL_TIME + CRAWL_SINK_TIME:
 		model.position.y -= delta * (PROFILES[kind]["height"] / CRAWL_SINK_TIME)
 	else:

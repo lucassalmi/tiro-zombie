@@ -1,7 +1,18 @@
 # Tiro Zombie (protótipo)
 
-Shooter top-down 3D de horda de zumbis, feito no **Godot 4.7**.
-A horda vem **em ondas**, pelas brechas do muro. Você escolhe o mapa no começo.
+Jogo 3D de sobrevivência a ondas de zumbis, feito no **Godot 4.7**.
+
+- **`Jogar Rodovia.bat`** abre direto a Rodovia 209 em terceira pessoa. No editor, abra `scenes/rodovia.tscn` e aperte F6.
+- **`Jogar.bat`** mantém a visão de cima e o menu da base militar e do mercado.
+
+## Rodovia 209
+
+Use o mouse para girar a câmera e mirar no centro da tela. O **W** anda para a frente da câmera. **Esc** pausa e libera o mouse. Aperte de novo para voltar.
+Perto de paredes e grades a câmera se aproxima. Se ficar sem espaço, o soldado fica transparente até a câmera poder recuar.
+
+As rampas nas pontas do viaduto levam às pistas inferiores. O radar gira com a câmera, mostra os itens em verde e indica com uma seta quando o inimigo está em outro nível.
+Dá para mirar para baixo e acertar os cachorros em pé. Agachar continua ajudando na precisão.
+As ondas e as armas são as mesmas dos outros mapas. O recorde da rodovia fica em `user://recorde_rodovia.txt`.
 
 ## Como jogar
 - Precisa do **Godot 4.7** instalado (use a mesma versão em todos os PCs pra não bagunçar os arquivos do projeto):
@@ -24,7 +35,7 @@ A horda vem **em ondas**, pelas brechas do muro. Você escolhe o mapa no começo
 | G ou botão direito | granada (cai onde está a mira) |
 | Esc | pausa — Enter recomeça depois de morrer |
 
-### O cachorro só morre agachado
+### Como acertar o cachorro na visão de cima
 O cachorro zumbi é baixo: em pé o soldado segura a arma a 1,35 m e o tiro passa **por cima** das costas dele.
 Agachado no **Ctrl** a arma desce pra 0,72 m e o tiro pega. Agachado você anda devagar, então saiba a hora.
 
@@ -36,7 +47,7 @@ e no fim de cada onda caem **munição e granada** perto do soldado.
 | Onda | Nome | O que vem |
 |---:|---|---|
 | 1 | OS MAGROS | 12 magros (Zombiegirl e Romero) |
-| 2 | A MATILHA | 14 cachorros — **agache** |
+| 2 | A MATILHA | 14 cachorros — **agache** ou mire para baixo na rodovia |
 | 3 | O GRANDÃO | 1 Parasite no meio de 14 magros |
 | 4 | OS DOIS GRANDES | Parasite + Pumpkinhulk e 10 Romero |
 | 5 | A HORDA | 24 magros e 6 cachorros |

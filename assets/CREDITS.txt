@@ -146,3 +146,7 @@ TEXTURA DO MURO (CC0, ambientCG): "PavingStones084" 1K JPG - https://ambientcg.c
 
 Fonte - NAO e CC0 (excecao aceita pelo Lucas em 15/12/2026):
 - assets/fonts/BlackOpsOne-Regular.ttf : "Black Ops One" - The Black-Ops Project Authors - SIL Open Font License 1.1 (OFL) - https://fonts.google.com/specimen/Black+Ops+One - licenca em assets/fonts/OFL.txt
+
+RODOVIA 209 — assets/models/rodovia/highway.glb
+- Cenário fornecido no arquivo rainy-california-highwayfreeway.zip, modelo original "source/209 -Brown Guy - Highway.glb". O pacote não trouxe um arquivo de licença.
+- Adaptação para o jogo com ajuste de escala e agrupamento das malhas por setor e material. Chuva, iluminação, pintura do asfalto e bloqueios das saídas gerados no Godot.

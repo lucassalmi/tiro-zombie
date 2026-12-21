@@ -80,8 +80,10 @@ func _draw() -> void:
 	HudAim.draw(self)
 	HudCorners.draw(self)
 
-	# minimapa no canto, com as brechas e os infectados
-	HudMinimap.draw(self)
+	if player.shoulder:
+		HighwayRadar.draw(self)
+	else:
+		HudMinimap.draw(self)
 
 	# telas: lista de teclas, pausa e morte
 	HudScreens.draw(self)

@@ -31,6 +31,7 @@ const WEAPON_ORDER: Array[String] = ["pistol", "rifle", "shotgun"]
 var main: Node # main.gd (efeitos, sons, explosões)
 ## Camada de renderização do soldado (os zumbis ficam na camada de valor 2).
 const PLAYER_RENDER_LAYER := 4
+var shoulder: ShoulderCamera
 var rig: SoldierRig
 var flashlight: SpotLight3D
 
@@ -111,6 +112,8 @@ func _physics_process(delta: float) -> void:
 		velocity = velocity.move_toward(Vector3.ZERO, ACCEL * delta)
 		velocity.y = 0.0
 		move_and_slide()
+		if shoulder:
+			shoulder.follow(self, delta, 0.0)
 		rig.state = "dead"
 		rig.move_speed = 0.0
 		rig.update_rig(delta)
@@ -123,6 +126,8 @@ func _physics_process(delta: float) -> void:
 	var locked := controls_locked
 	var input := Vector2.ZERO if locked else Input.get_vector("move_left", "move_right", "move_up", "move_down")
 	var move_dir := Vector3(input.x, 0.0, input.y)
+	if shoulder:
+		move_dir = shoulder.horizontal() * move_dir
 	if move_dir.length() > 1.0:
 		move_dir = move_dir.normalized()
 
@@ -206,15 +211,28 @@ func _physics_process(delta: float) -> void:
 	else:
 		var hv := Vector3(velocity.x, 0, velocity.z).move_toward(target_vel, ACCEL * delta)
 		velocity = Vector3(hv.x, 0.0, hv.z)
-	move_and_slide()
-	global_position.y = 0.0
+	if shoulder:
+		HighwayArena.move_on_road(self)
+		shoulder.follow(self, delta, main._trauma)
+		aim_dir = -shoulder.horizontal().z
+		var sight := aim_point - (global_position + Vector3.UP * gun_height())
+		var elevation := atan2(sight.y, Vector2(sight.x, sight.z).length())
+		rig.aim_pitch = clampf(rad_to_deg(elevation), -45.0, 45.0) if state == "aim" else 0.0
+		flashlight.position.y = gun_height() + 0.15
+		flashlight.rotation.x = elevation - 0.06
+	else:
+		move_and_slide()
+		global_position.y = 0.0
 
 	# ----- rotação -----
 	var face := aim_dir
 	if state == "sprint" or state == "slide":
 		face = _slide_dir if state == "slide" else (move_dir.normalized() if move_dir.length() > 0.1 else aim_dir)
 	var want_yaw := atan2(-face.x, -face.z)
-	rotation.y = lerp_angle(rotation.y, want_yaw, 1.0 - exp(-delta * (10.0 if state == "sprint" else 22.0)))
+	if shoulder and state == "aim":
+		rotation.y = want_yaw
+	else:
+		rotation.y = lerp_angle(rotation.y, want_yaw, 1.0 - exp(-delta * (10.0 if state == "sprint" else 22.0)))
 
 	# ----- tiro -----
 	_fire_cd -= delta
@@ -295,11 +313,15 @@ func _shoot() -> void:
 	ammo[weapon] -= 1
 	var muzzle := rig.get_muzzle_transform()
 	var origin := global_position + Vector3(0, gun_height(), 0)
-	var to_aim := Vector3(aim_point.x, origin.y, aim_point.z) - origin
+	var to_aim := aim_point - origin
+	if not shoulder:
+		to_aim.y = 0.0
 	var base_dir := to_aim.normalized() if to_aim.length() > 0.5 else -global_transform.basis.z
 	var moving := Vector2(velocity.x, velocity.z).length() > 1.0
 	var steady := 0.55 if crouching else 1.0 # agachado a mira fica mais firme
 	var spread_deg: float = (w["spread"] * (1.6 if moving else 1.0) + spread_bonus) * steady
+	if shoulder:
+		spread_deg *= 0.35
 	var pellets: int = w.get("pellets", 1)
 	var pellet_spread: float = w.get("pellet_spread", 0.0) * steady
 	for i in pellets:
@@ -353,11 +375,18 @@ func _release_grenade() -> void:
 	grenades -= 1
 	var start := global_position + global_transform.basis * Vector3(-0.25, 1.9, -0.3)
 	var target := aim_point
-	target.y = 0.0
+	target.y = global_position.y if shoulder else 0.0
 	var flat := target - global_position
 	flat.y = 0.0
 	if flat.length() > 18.0:
 		target = global_position + flat.normalized() * 18.0
+	if shoulder:
+		var hit := HighwayArena.ground_below(self, target, 3.0, 12.0)
+		if not hit.is_empty():
+			target.y = hit.position.y
+		var cast := PhysicsRayQueryParameters3D.create(global_position + Vector3.UP * gun_height(), start, 1)
+		if not get_world_3d().direct_space_state.intersect_ray(cast).is_empty():
+			start = global_position + Vector3.UP * gun_height()
 	var t: float = clamp(flat.length() / 13.0, 0.45, 1.1)
 	var g := 9.8
 	var v := (target - start) / t

@@ -1,5 +1,7 @@
 class_name Fx
 extends Node3D
+
+var terrain := false
 ## Efeitos visuais: traçante, clarão do cano, sangue, poças, explosão.
 
 const MAX_DECALS := 160
@@ -352,6 +354,12 @@ func blood_hit(pos: Vector3, dir: Vector3, amount := 14) -> void:
 	if randf() < 0.55:
 		blood_decal(pos + dir * randf_range(0.6, 1.6) + Vector3(randf_range(-0.3, 0.3), 0, randf_range(-0.3, 0.3)), randf_range(0.6, 1.2))
 
+func _decal_position(pos: Vector3) -> Vector3:
+	if not terrain:
+		return Vector3(pos.x, 0.0, pos.z)
+	var ray := PhysicsRayQueryParameters3D.create(pos + Vector3.UP * 0.35, pos + Vector3.DOWN * 4.0, 1)
+	return get_world_3d().direct_space_state.intersect_ray(ray).get("position", pos)
+
 func blood_decal(pos: Vector3, size := 1.0, alpha := 1.0, trail := false) -> void:
 	var d := Decal.new()
 	d.texture_albedo = _blood_tex[randi() % _blood_tex.size()]
@@ -361,7 +369,7 @@ func blood_decal(pos: Vector3, size := 1.0, alpha := 1.0, trail := false) -> voi
 	d.lower_fade = 0.1
 	d.modulate = Color(1, 1, 1, alpha)
 	add_child(d)
-	d.global_position = Vector3(pos.x, 0.0, pos.z)
+	d.global_position = _decal_position(pos)
 	d.rotation.y = randf() * TAU
 	if trail:
 		_push_into(_trail_decals, d, MAX_TRAIL_DECALS)
@@ -399,7 +407,7 @@ func scorch(pos: Vector3) -> void:
 	d.cull_mask = 1
 	d.modulate = Color(1, 1, 1, 0.85)
 	add_child(d)
-	d.global_position = Vector3(pos.x, 0.0, pos.z)
+	d.global_position = _decal_position(pos)
 	d.rotation.y = randf() * TAU
 	_push_decal(d)
 
