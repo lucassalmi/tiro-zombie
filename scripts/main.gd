@@ -75,7 +75,7 @@ func _ready() -> void:
 	ZombieLook.prewarm()
 	AbominacaoLook.prewarm()
 	ReiLook.prewarm()
-	Helicopter.prewarm()
+	Helicopter.prewarm(world)
 
 	fx = Fx.new()
 	fx.name = "Fx"

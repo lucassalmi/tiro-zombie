@@ -1,5 +1,6 @@
 extends "res://tools/tests/test_base.gd"
 ## Testa as luzes: as 5 do meio não mudam, cada poste tem luz própria e só uma falha.
+## Rodar com: --fixed-fps 60 (a troca de hora é conferida contando quadros).
 
 func _lights(arena: Arena, prefix: String) -> Array[OmniLight3D]:
 	var out: Array[OmniLight3D] = []

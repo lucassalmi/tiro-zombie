@@ -94,18 +94,18 @@ var _spin := 0.0
 ## Os recursos pesados ficam guardados aqui: sem uma referência o Godot os descarta e o `load` seguinte lê o arquivo de novo.
 static var _kept: Array[Resource] = []
 
-static func prewarm() -> void:
+## `parent` é um nó que já esteja na árvore e livre: a raiz não serve, porque na abertura do jogo ela está ocupada.
+static func prewarm(parent: Node) -> void:
 	_kept.clear()
 	_kept.append(load(SCENE))
 	_kept.append(load(LOOP))
 	_kept.append(load(FinalBombing.JET_SCENE)) # o caça leva ~0,7 s para carregar: não pode ser no corte da cena final
 	for n in ["subida_soldado", "subida_atirador", "descida_atirador", "volta_atirador", "piloto"]:
 		_kept.append(load(RescuePuppet.ANIMS + n + ".res"))
-	var tree := Engine.get_main_loop() as SceneTree
 	var h := Helicopter.new()
-	tree.root.add_child(h)
+	parent.add_child(h)
 	h.build()
-	tree.root.remove_child(h)
+	parent.remove_child(h)
 	h.free()
 
 ## Monta tudo. Chame depois de pôr o helicóptero na árvore (o piloto precisa dela para montar o esqueleto).
