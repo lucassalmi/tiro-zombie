@@ -27,53 +27,59 @@ const MIXAMO_LIB := "m"
 const MIXAMO_CLIP := "mixamo_com" # nome que o Mixamo dá à animação dentro de cada arquivo
 const LOOPED_ANIMS := ["Idle", "Idle_Gun", "Idle_Gun_Pointing", "Run", "Run_Back", "Run_Left", "Run_Right", "Run_Shoot", "Walk", "Roll"]
 static var _mixamo_library: AnimationLibrary
+## Armas de verdade (modelos do usuário). Convenção interna: depois de "fix" o cano aponta para +X.
+## fix_rot (graus) / fix_pos (unidades do modelo): giro e deslocamento que levam o cano para +X e a
+## empunhadura para a origem. muzzle_y: altura do cano no modelo já ajustado (antes de escalar).
+## hide: nós soltos do modelo (pentes e munição no chão do Sketchfab) que não entram no jogo.
+## support: onde a mão esquerda segura, como fração da distância da empunhadura até a boca.
 const GUNS := {
-	# fix_rot (graus) / fix_pos: ajuste do modelo se ele não vier com o cano em +X; muzzle_y: altura do cano no modelo (antes de escalar).
-	"pistol": {"path": "res://assets/models/guns/pistol.fbx", "length": 0.30, "fix_rot": Vector3.ZERO, "fix_pos": Vector3.ZERO, "muzzle_y": 0.58},
-	"rifle": {"path": "res://assets/models/guns/rifle.fbx", "length": 1.0, "fix_rot": Vector3.ZERO, "fix_pos": Vector3.ZERO, "muzzle_y": 0.64},
-	"shotgun": {"path": "res://assets/models/guns/shotgun.glb", "length": 1.05, "fix_rot": Vector3.ZERO, "fix_pos": Vector3.ZERO, "muzzle_y": 0.215},
+	"uzi": {"path": "res://assets/models/guns/uzi.glb", "length": 0.47, "fix_rot": Vector3(0, 90, 0), "fix_pos": Vector3(2.7, 0, 0), "muzzle_y": 2.36,
+		"hide": ["minebea_pm_9_001", "minebea_pm_9_002", "minebea_pm_9_003"], "support": 0.62},
+	"rifle": {"path": "res://assets/models/guns/m4a1.glb", "length": 0.84, "fix_rot": Vector3(0, 90, 0), "fix_pos": Vector3(0.35, 0, 0), "muzzle_y": 0.64,
+		"hide": ["ammo", "mag_20rnd"], "support": 0.48},
+	"shotgun": {"path": "res://assets/models/guns/r870/shotgun_r870.obj", "length": 1.06, "fix_rot": Vector3(0, -90, 0), "fix_pos": Vector3(1.7, 0, 0), "muzzle_y": 0.64,
+		"support": 0.45, "textures": {"albedo": "R870_BaseColor", "normal": "R870_Normal_opengl", "roughness": "R870_Roughness", "metallic": "R870_Metallic"}},
+	"sniper": {"path": "res://assets/models/guns/sniper.glb", "length": 1.18, "fix_rot": Vector3(0, -90, 0), "fix_pos": Vector3(2.1, 0, 0), "muzzle_y": 1.146,
+		"hide": ["Object_5"], "support": 0.42},
 }
+## Qual conjunto de poses cada arma usa: "long" (duas mãos, coronha no ombro) ou "compact" (metralhadora de mão).
+const POSE_OF := {"uzi": "compact", "rifle": "long", "shotgun": "long", "sniper": "long"}
 
 ## Poses da arma relativas ao peito (pos em metros, rot em graus: x=pitch(+ cano pra cima), y=yaw(+ esquerda), z=roll)
 const POSES := {
-	"rifle": {
+	"long": {
 		"aim": {"pos": Vector3(0.16, 0.06, -0.32), "rot": Vector3(0, 0, 0)},
 		"sprint": {"pos": Vector3(0.12, -0.02, -0.26), "rot": Vector3(62, 28, -25)},
 		"slide": {"pos": Vector3(0.14, 0.04, -0.34), "rot": Vector3(22, 10, -15)},
 		"reload": {"pos": Vector3(0.10, -0.05, -0.30), "rot": Vector3(-25, 15, -35)},
 		"throw": {"pos": Vector3(0.12, -0.12, -0.20), "rot": Vector3(-35, 25, -20)},
 	},
-	"pistol": {
-		"aim": {"pos": Vector3(0.04, 0.16, -0.52), "rot": Vector3(0, 0, 0)},
-		"sprint": {"pos": Vector3(0.10, 0.06, -0.24), "rot": Vector3(78, 10, -10)},
-		"slide": {"pos": Vector3(0.06, 0.12, -0.42), "rot": Vector3(18, 0, 0)},
-		"reload": {"pos": Vector3(0.06, -0.02, -0.34), "rot": Vector3(-20, 20, -40)},
-		"throw": {"pos": Vector3(0.10, -0.10, -0.22), "rot": Vector3(-45, 20, -10)},
-	},
-	"shotgun": {
-		"aim": {"pos": Vector3(0.16, 0.04, -0.30), "rot": Vector3(0, 0, 0)},
-		"sprint": {"pos": Vector3(0.12, -0.03, -0.24), "rot": Vector3(60, 28, -25)},
-		"slide": {"pos": Vector3(0.14, 0.02, -0.32), "rot": Vector3(22, 10, -15)},
-		"reload": {"pos": Vector3(0.10, -0.07, -0.28), "rot": Vector3(-30, 18, -32)},
-		"throw": {"pos": Vector3(0.12, -0.14, -0.18), "rot": Vector3(-35, 25, -20)},
+	"compact": {
+		"aim": {"pos": Vector3(0.10, 0.10, -0.42), "rot": Vector3(0, 0, 0)},
+		"sprint": {"pos": Vector3(0.10, 0.04, -0.24), "rot": Vector3(72, 14, -14)},
+		"slide": {"pos": Vector3(0.08, 0.08, -0.38), "rot": Vector3(18, 0, 0)},
+		"reload": {"pos": Vector3(0.06, -0.02, -0.34), "rot": Vector3(-22, 20, -38)},
+		"throw": {"pos": Vector3(0.10, -0.10, -0.22), "rot": Vector3(-42, 22, -12)},
 	},
 }
 
-## Pose de agachar (mesmo esquema da pose de deslizar): joelhos dobrados e corpo baixo.
+## Pose de agachar (mesmo esquema da pose de deslizar): um joelho quase no chão, tronco
+## inclinado para a frente e cabeça erguida olhando na direção da mira.
 const CROUCH_POSES := {
 	"mixamo": [
-		["hips", Vector3(8, 0, 0)],
-		["spine0", Vector3(6, 0, 0)],
-		["chest", Vector3(-4, 0, 0)],
-		["head", Vector3(-6, 0, 0)],
-		["upper_leg_r", Vector3(64, 0, 0)],
-		["lower_leg_r", Vector3(-104, 0, 0)],
-		["upper_leg_l", Vector3(62, 0, -8)],
-		["lower_leg_l", Vector3(-102, 0, 0)],
+		["hips", Vector3(14, 0, 0)],
+		["spine0", Vector3(4, 0, 0)],
+		["spine1", Vector3(-3, 0, 0)],
+		["chest", Vector3(-8, 0, 0)],
+		["head", Vector3(-9, 0, 0)],
+		["upper_leg_r", Vector3(78, 0, 4)],
+		["lower_leg_r", Vector3(-118, 0, 0)],
+		["upper_leg_l", Vector3(70, 0, -12)],
+		["lower_leg_l", Vector3(-112, 0, 0)],
 	],
 }
-const CROUCH_DROP := 0.46 # quanto o quadril desce agachado (metros)
-const CROUCH_CHEST_OFFSET := Vector3(0, -0.46, 0.04) # a arma desce junto com o peito
+const CROUCH_DROP := 0.56 # quanto o quadril desce agachado (metros)
+const CROUCH_CHEST_OFFSET := Vector3(0, -0.52, 0.05) # a arma desce junto com o peito
 
 ## Pose de deslizar (graus em eixos do personagem). X positivo = gira pra trás (cabeça pra trás / perna pra frente usa negativo).
 ## Chaves de osso do perfil (ver PROFILES). Cada soldado pode ter a sua lista (os ângulos dependem do corpo).
@@ -115,6 +121,10 @@ var grenade_hand: Node3D
 var weapon := "rifle"
 var state := "aim"
 var crouching := false
+## No ar (pulo): as pernas dobram um pouco.
+var airborne := false
+## Granada escolhida: fica na mão esquerda, pronta, mesmo antes de arremessar.
+var grenade_ready := false
 var move_local := Vector2.ZERO  ## direção de movimento no espaço do rig (x=direita, y=frente)
 var move_speed := 0.0
 var aim_pitch := 0.0
@@ -127,6 +137,7 @@ var _pose_pos := Vector3.ZERO
 var _pose_rot := Vector3.ZERO
 var _slide_w := 0.0
 var _crouch_w := 0.0
+var _crouch_body_w := 0.0
 var _ik_w := 1.0
 var _chest := -1
 var _reload_t := 0.0
@@ -154,7 +165,7 @@ func _ready() -> void:
 	gun_pivot.name = "GunPivot"
 	add_child(gun_pivot)
 	for k in GUNS:
-		var g: Node3D = load(GUNS[k]["path"]).instantiate()
+		var g: Node3D = _load_gun(GUNS[k])
 		var fix := Transform3D(Basis.from_euler(GUNS[k]["fix_rot"] * (PI / 180.0)), GUNS[k]["fix_pos"])
 		g.transform = fix
 		var box := fix * _local_aabb(g)
@@ -223,9 +234,45 @@ func _ready() -> void:
 	ik.set_pole_node(1, ik.get_path_to(l_pole))
 
 	set_weapon(weapon)
-	var p: Dictionary = POSES[weapon]["aim"]
+	var p: Dictionary = poses_of(weapon)["aim"]
 	_pose_pos = p["pos"]
 	_pose_rot = p["rot"]
+
+## Carrega o modelo de uma arma. Aceita cena (.glb/.fbx) e malha solta (.obj),
+## e tira os pedaços soltos que vieram no arquivo (pentes e munição no chão).
+static func _load_gun(info: Dictionary) -> Node3D:
+	var res := load(info["path"])
+	var g: Node3D
+	if res is Mesh:
+		g = MeshInstance3D.new()
+		(g as MeshInstance3D).mesh = res
+	else:
+		g = (res as PackedScene).instantiate() as Node3D
+		for loose_name in info.get("hide", []):
+			for loose in g.find_children(loose_name, "Node3D", true, false):
+				loose.get_parent().remove_child(loose)
+				loose.queue_free()
+	var mat := _gun_material(info)
+	if mat != null:
+		for mi in ([g] if g is MeshInstance3D else g.find_children("*", "MeshInstance3D", true, false)):
+			(mi as MeshInstance3D).material_override = mat
+	return g
+
+## Material das armas que vieram só com as texturas soltas (o .obj não traz material).
+static func _gun_material(info: Dictionary) -> StandardMaterial3D:
+	var textures: Dictionary = info.get("textures", {})
+	if textures.is_empty():
+		return null
+	var dir: String = String(info["path"]).get_base_dir()
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = load(dir.path_join(textures["albedo"] + ".png"))
+	m.normal_enabled = true
+	m.normal_texture = load(dir.path_join(textures["normal"] + ".png"))
+	m.roughness_texture = load(dir.path_join(textures["roughness"] + ".png"))
+	m.metallic = 1.0
+	m.metallic_texture = load(dir.path_join(textures["metallic"] + ".png"))
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	return m
 
 ## Clareia o material do modelo (multiplica a cor da textura e dá um brilho próprio pequeno).
 func _tint(c: Color) -> void:
@@ -273,6 +320,10 @@ static func _get_mixamo_library() -> AnimationLibrary:
 		_mixamo_library.add_animation(game_name, a)
 	return _mixamo_library
 
+## Conjunto de poses da arma (ver POSE_OF e POSES).
+static func poses_of(w: String) -> Dictionary:
+	return POSES[POSE_OF.get(w, "long")]
+
 func set_weapon(w: String) -> void:
 	weapon = w
 	for k in gun_models:
@@ -280,10 +331,8 @@ func set_weapon(w: String) -> void:
 	var info: Dictionary = gun_models[w]
 	muzzle.position = Vector3(0, info["muzzle_y"], -info["front"])
 	r_target.position = Vector3(0.0, -0.035, 0.07)
-	if w == "rifle":
-		l_target.position = Vector3(-0.02, -0.05, -info["front"] * 0.48)
-	else:
-		l_target.position = Vector3(-0.05, -0.06, 0.05)
+	# mão esquerda apoiando o cano/guarda-mão, na fração "support" do comprimento à frente
+	l_target.position = Vector3(-0.02, -0.05, -info["front"] * float(GUNS[w].get("support", 0.48)))
 
 func play(n: String, blend := 0.15, speed := 1.0) -> void:
 	var full := _an(n)
@@ -332,17 +381,22 @@ func update_rig(delta: float) -> void:
 	overlay.weight = _slide_w
 	overlay.active = _slide_w > 0.001
 
-	# --- agachar (peso da pose) ---
+	# --- agachar (peso da pose). No ar as pernas dobram meio caminho, mas o quadril não desce. ---
 	var cw := 1.0 if (crouching and state != "slide" and state != "sprint" and state != "dead") else 0.0
-	_crouch_w = move_toward(_crouch_w, cw, delta * 7.0) * (1.0 - _slide_w)
+	_crouch_body_w = move_toward(_crouch_body_w, cw, delta * 7.0) * (1.0 - _slide_w)
+	if airborne and state != "dead":
+		cw = maxf(cw, 0.5)
+	_crouch_w = move_toward(_crouch_w, cw, delta * (12.0 if airborne else 7.0)) * (1.0 - _slide_w)
 	crouch_overlay.weight = _crouch_w
+	crouch_overlay.drop_factor = _crouch_body_w / maxf(_crouch_w, 0.001)
 	crouch_overlay.active = _crouch_w > 0.001
 
 	# --- pose da arma ---
 	var key := state
 	if key == "dead":
 		key = "aim"
-	var target: Dictionary = POSES[weapon].get(key, POSES[weapon]["aim"])
+	var set_poses := poses_of(weapon)
+	var target: Dictionary = set_poses.get(key, set_poses["aim"])
 	var tp: Vector3 = target["pos"]
 	var tr: Vector3 = target["rot"]
 	if state == "reload":
@@ -358,14 +412,14 @@ func update_rig(delta: float) -> void:
 
 	var chest := chest_local()
 	var base := Vector3(0, chest.y, chest.z * 0.5)
-	var pos := base + _pose_pos + Vector3(0, 0, recoil * 0.35) + SLIDE_CHEST_OFFSET * _slide_w + CROUCH_CHEST_OFFSET * _crouch_w
+	var pos := base + _pose_pos + Vector3(0, 0, recoil * 0.35) + SLIDE_CHEST_OFFSET * _slide_w + CROUCH_CHEST_OFFSET * _crouch_body_w
 	var rot := _pose_rot + Vector3(recoil * 40.0 + aim_pitch, 0, 0)
 	gun_pivot.transform = Transform3D(Basis.from_euler(Vector3(deg_to_rad(rot.x), deg_to_rad(rot.y), deg_to_rad(rot.z)), EULER_ORDER_YXZ), pos)
 
 	# polos dos cotovelos (pra fora e pra baixo)
 	r_pole.position = Vector3(0.7, chest.y - 0.5, 0.25)
 	l_pole.position = Vector3(-0.7, chest.y - 0.5, 0.25)
-	if weapon == "pistol" and state == "aim":
+	if POSE_OF.get(weapon, "long") == "compact" and state == "aim":
 		r_pole.position = Vector3(0.6, chest.y - 0.6, 0.0)
 		l_pole.position = Vector3(-0.6, chest.y - 0.6, 0.0)
 
@@ -378,7 +432,12 @@ func update_rig(delta: float) -> void:
 
 	# --- arremesso de granada: mão esquerda vai de trás da cabeça para frente ---
 	var throwing := state == "throw"
-	if throwing:
+	var holding := throwing or (grenade_ready and state != "dead")
+	if not throwing and holding:
+		# granada escolhida, ainda na mão, junto ao peito
+		grenade_hand.position = Vector3(-0.3, chest.y + 0.02, -0.18)
+		grenade_hand.visible = true
+	elif throwing:
 		var t: float = clamp(throw_progress / 0.45, 0.0, 1.0)
 		var e := t * t * (3.0 - 2.0 * t)
 		var back := Vector3(-0.32, chest.y + 0.38, 0.28)
@@ -387,14 +446,18 @@ func update_rig(delta: float) -> void:
 		grenade_hand.visible = throw_progress < 0.44
 	else:
 		grenade_hand.visible = false
-	if throwing != _left_on_grenade:
-		_left_on_grenade = throwing
-		ik.set_target_node(1, ik.get_path_to(grenade_hand if throwing else l_target))
+	var on_grenade := holding and grenade_hand.visible
+	if on_grenade != _left_on_grenade:
+		_left_on_grenade = on_grenade
+		ik.set_target_node(1, ik.get_path_to(grenade_hand if on_grenade else l_target))
 
 static func _local_aabb(root: Node3D) -> AABB:
 	var box := AABB()
 	var first := true
-	for mi in root.find_children("*", "MeshInstance3D", true, false):
+	var meshes := root.find_children("*", "MeshInstance3D", true, false)
+	if root is MeshInstance3D:
+		meshes.append(root) # modelo que é a própria malha (um .obj, por exemplo)
+	for mi in meshes:
 		var t := Transform3D.IDENTITY
 		var n: Node = mi
 		while n != null and n != root:

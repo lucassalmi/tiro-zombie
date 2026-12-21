@@ -55,6 +55,8 @@ const LEAF_WIND := Vector3(1.6, 0.0, 0.5) # sem componente vertical: as folhas f
 
 var post_lights: Array[OmniLight3D] = []
 var flicker_light: OmniLight3D
+## Piscada dos postes quando um chefão chega perto (ver scripts/boss_lights.gd).
+var boss_lights: BossLights
 var _flicker_next := 0.0
 var _flicker_end := 0.0
 var _flicker_low := 1.0
@@ -110,9 +112,12 @@ func build() -> void:
 		add_child(l)
 	_build_post_lights()
 	_build_particles()
+	add_child(boss_lights)
 	_flicker_next = randf_range(FLICKER_GAP_MIN, FLICKER_GAP_MAX)
 
 func _build_post_lights() -> void:
+	boss_lights = BossLights.new()
+	boss_lights.name = "LuzesDoChefao"
 	var postes := ArenaLayout.posts()
 	for i in postes.size():
 		var row: Dictionary = postes[i]
@@ -129,7 +134,9 @@ func _build_post_lights() -> void:
 		add_child(l)
 		post_lights.append(l)
 		if row.get("pisca", false):
-			flicker_light = l
+			flicker_light = l # este poste já é ruim de fábrica: pisca sempre
+		else:
+			boss_lights.watch(l)
 
 func _process(delta: float) -> void:
 	if flicker_light == null:

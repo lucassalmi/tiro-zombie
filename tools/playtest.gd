@@ -60,6 +60,25 @@ func _initialize() -> void:
 	await process_frame
 	main.waves.break_left = 0.5 # não espera a pausa da primeira onda
 
+## Granada: agora ela é escolhida como arma (G), o botão esquerdo arremessa e depois volta para a M4.
+func _throw_script() -> void:
+	if t < 7.1:
+		release("shoot")
+		if not held.has("grenade"):
+			press("grenade")
+	elif t < 7.25:
+		release("grenade")
+	elif t < 7.45:
+		if not held.has("shoot"):
+			press("shoot")
+	elif t < 7.6:
+		release("shoot")
+	elif t < 7.75:
+		if not held.has("weapon_2"):
+			press("weapon_2")
+	else:
+		release("weapon_2")
+
 func _process(delta: float) -> bool:
 	if main == null or main.player == null:
 		return false
@@ -82,7 +101,10 @@ func _process(delta: float) -> bool:
 		release_all()
 	else:
 		# combate: mira no zumbi mais perto e atira; anda pra trás se ele chegar perto
-		if z:
+		var throw_window := t > 7.0 and t < 8.0
+		if throw_window:
+			_throw_script()
+		elif z:
 			var height := Zombie.DOG_BODY_HEIGHT if z.kind == Zombie.Kind.DOG else Player.GUN_HEIGHT
 			if z.kind == Zombie.Kind.DOG and not held.has("crouch"):
 				press("crouch") # cachorro só morre com o soldado agachado
@@ -99,15 +121,11 @@ func _process(delta: float) -> bool:
 				press("shoot")
 		elif held.has("shoot"):
 			release("shoot")
-		if t > 7.0 and t < 7.1 and z and not held.has("grenade"):
-			press("grenade")
-		elif held.has("grenade") and t > 7.2:
-			release("grenade")
 		if t > 12.0 and t < 12.1 and not held.has("weapon_1"):
 			press("weapon_1")
 		elif held.has("weapon_1") and t > 12.2:
 			release("weapon_1")
-	for k in [[1.0, "start"], [2.6, "sprint"], [3.55, "slide"], [5.5, "combat"], [8.85, "grenade"], [9.0, "explosion"], [14.0, "pistol"], [22.0, "horde"]]:
+	for k in [[1.0, "start"], [2.6, "sprint"], [3.55, "slide"], [5.5, "combat"], [8.85, "grenade"], [9.0, "explosion"], [14.0, "uzi"], [22.0, "horde"]]:
 		if t >= k[0] and not shots.has(k[1]):
 			shots[k[1]] = true
 			snap(k[1])

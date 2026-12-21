@@ -38,6 +38,11 @@ const CRAWL_SINK_TIME := 1.5 # depois de parar, afunda no chão e some
 const CRAWL_BLOOD_HEIGHT := 0.9 # altura do jato de sangue na cintura
 const CRAWL_TRAIL_STEP := 0.35 # uma mancha de sangue a cada tantos metros arrastados
 const CRAWL_CHANCE_SHOT := 0.22 # chance de virar rastejante ao morrer de tiro (granada é sempre)
+## Tiro acima desta fração da altura é na cabeça. A cápsula de colisão vai só até 0,91 da altura,
+## então a faixa da cabeça é de 0,82 a 0,91 — dá para acertar mirando alto.
+const HEAD_ZONE := 0.82
+## Com que força a cabeça arrancada sai voando.
+const HEAD_POP := 5.0
 const ATTACK_RANGE := 1.35
 const ATTACK_DAMAGE := 12.0
 const REPATH_INTERVAL := 0.3 # de quanto em quanto tempo refaz o caminho (cada zumbi começa com um atraso diferente)
@@ -67,6 +72,7 @@ var _road := false
 var _last_progress := Vector3.ZERO
 var _stall := 0.0
 var _agent: NavigationAgent3D
+var beheaded := false ## levou calibre 12 na cabeça: ela foi arrancada
 var _repath_t := 0.0
 var _trail_left := 0.0 # quanto falta arrastar até a próxima mancha de sangue
 
@@ -286,8 +292,12 @@ func _face_target(delta: float, rate: float, look_dir := Vector3.ZERO) -> void:
 	var yaw := atan2(-to.x, -to.z)
 	rotation.y = lerp_angle(rotation.y, yaw, 1.0 - exp(-delta * rate))
 
-func take_damage(amount: float, dir: Vector3, at: Vector3) -> void:
+## Leva um tiro. "gauge12" = cartucho de calibre 12: acertando a cabeça, arranca ela fora.
+func take_damage(amount: float, dir: Vector3, at: Vector3, gauge12 := false) -> void:
 	if state == "dead" or state == "crawl":
+		return
+	if gauge12 and is_head_hit(at):
+		_behead(dir, at)
 		return
 	hp -= amount
 	# a shotgun manda 9 bolinhas no mesmo quadro: sangue e som uma vez só por disparo
@@ -303,6 +313,39 @@ func take_damage(amount: float, dir: Vector3, at: Vector3) -> void:
 	elif _hurt_cd <= 0.0 and randf() < 0.3:
 		_hurt_cd = 0.5
 		main.sfx.play_at("zombie_hurt", global_position, -8.0)
+
+## Verdadeiro se o ponto atingido está na altura da cabeça deste infectado.
+func is_head_hit(at: Vector3) -> bool:
+	return at.y - global_position.y >= PROFILES[kind]["height"] * HEAD_ZONE
+
+## Arranca a cabeça: ela vira um pedaço solto, o pescoço jorra e o corpo cai na hora.
+func _behead(dir: Vector3, at: Vector3) -> void:
+	var skel := model.find_children("*", "Skeleton3D", true, false)
+	var head := -1
+	if not skel.is_empty():
+		head = (skel[0] as Skeleton3D).find_bone(ZombieLook.HEAD_BONE)
+	var piece: ArrayMesh = null
+	if head >= 0:
+		piece = ZombieLook.head_mesh(PROFILES[kind]["model"], model)
+	if piece == null:
+		# modelo sem osso de cabeça (o cachorro): o tiro vale como tiro normal
+		hp -= 100.0
+		main.fx.blood_hit(at, dir, 16)
+		if hp <= 0.0:
+			_die(dir, false)
+		return
+	beheaded = true
+	var bone: Skeleton3D = skel[0]
+	var at_head: Transform3D = bone.global_transform * bone.get_bone_global_pose(head)
+	var push := (dir + Vector3.UP * 1.1).normalized() * HEAD_POP + Vector3(randf_range(-1, 1), 0, randf_range(-1, 1))
+	HeadChunk.spawn(main.world, piece, at_head, push)
+	var cut := BoneShrink.new()
+	cut.bones = PackedStringArray([ZombieLook.HEAD_BONE])
+	bone.add_child(cut)
+	main.fx.blood_gush(at_head.origin - Vector3.UP * 0.12, dir)
+	main.shake(0.22)
+	hp = 0.0
+	_die(dir, false)
 
 func explode_damage(amount: float, push: Vector3) -> void:
 	if state == "dead" or state == "crawl":
@@ -324,7 +367,7 @@ func _die(dir: Vector3, by_grenade: bool) -> void:
 	remove_from_group("zombies")
 	main.fx.blood_decal(global_position + dir * 0.6, randf_range(1.4, 2.2))
 	main.sfx.play_at("zombie_death", global_position, -4.0)
-	if _becomes_crawler(by_grenade):
+	if not beheaded and _becomes_crawler(by_grenade):
 		# perdeu as pernas: a metade de cima rasteja uns segundos, deixando rastro, e some
 		state = "crawl"
 		add_to_group("crawlers")

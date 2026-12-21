@@ -41,22 +41,23 @@ static func _draw_weapon(hud: Hud, vs: Vector2, s: float) -> void:
 	var right := vs.x * (1.0 - 0.035)
 	var base := vs.y * 0.94
 
-	# granadas: bolinha com alavanca, da direita para a esquerda
+	# granadas: bolinha com alavanca, da direita para a esquerda (branca = granada na mão)
 	var step := 18.0 * s
+	var gcol := Color.WHITE if player.grenade_slot else HudStyle.YELLOW
 	for i in player.grenades:
 		var cx := right - 6.0 * s - i * step
 		var cy := base - 6.0 * s
-		hud.draw_circle(Vector2(cx, cy), 6.0 * s, HudStyle.YELLOW)
-		hud.draw_rect(Rect2(cx - 1.5 * s, cy - 11.0 * s, 3.0 * s, 6.0 * s), HudStyle.YELLOW)
+		hud.draw_circle(Vector2(cx, cy), 6.0 * s, gcol)
+		hud.draw_rect(Rect2(cx - 1.5 * s, cy - 11.0 * s, 3.0 * s, 6.0 * s), gcol)
 
 	# nome da arma (pisca e cresce na troca) e reserva
 	var k := logic.weapon_flash_t / HudLogic.WEAPON_FLASH_TIME
 	var mult := 1.0 + 0.4 * k
 	var name_size := roundi(20.0 * s * mult)
 	var name_col := HudStyle.YELLOW.lerp(Color.WHITE, k)
-	var wname: String = Player.WEAPONS[player.weapon]["name"]
-	var res: int = player.reserve[player.weapon]
-	var res_txt := "∞" if res < 0 else str(res)
+	var wname: String = player.slot_label()
+	var res: int = player.slot_reserve()
+	var res_txt := "" if res == -2 else ("∞" if res < 0 else str(res))
 	var res_size := roundi(15.0 * s)
 	var w_res := st.get_string_size(res_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, res_size).x
 	var w_name := st.get_string_size(wname, HORIZONTAL_ALIGNMENT_LEFT, -1, name_size).x

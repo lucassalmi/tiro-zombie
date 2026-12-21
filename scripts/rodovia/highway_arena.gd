@@ -171,6 +171,17 @@ static func move_on_road(body: CharacterBody3D) -> void:
 		else:
 			body.global_position.y = floor_hit.position.y
 
+## Movimento no ar (pulo): sem grudar no chão, mas sem sair da pista.
+## Quem chama cuida da gravidade em `velocity.y` e de ver `is_on_floor()` depois.
+static func move_in_air(body: CharacterBody3D) -> void:
+	var old := body.global_position
+	body.floor_snap_length = 0.0
+	body.move_and_slide()
+	if not HighwayEnds.in_bounds(body.global_position):
+		body.global_position = old
+		body.velocity.x = 0.0
+		body.velocity.z = 0.0
+
 ## Confere o espaço acima, à frente e embaixo antes de subir uma guia baixa.
 ## Não exige pulo nem permite atravessar a mureta ou subir em outro personagem.
 static func _try_curb(body: CharacterBody3D, old: Vector3, motion: Vector3) -> bool:

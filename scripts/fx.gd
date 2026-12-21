@@ -29,6 +29,10 @@ var _dust_mat: StandardMaterial3D
 var _dust_ramp: Gradient
 var _dust_grow: Curve
 var _chip_mat: StandardMaterial3D
+var _mist_mat: StandardMaterial3D
+var _mist_ramp: Gradient
+var _mist_grow: Curve
+var _drop: SphereMesh
 var _soft_tex: Texture2D
 var _tracers: Array[Tracer] = []
 var _tracer_next := 0
@@ -43,9 +47,12 @@ func _ready() -> void:
 	_scorch_tex = _make_splat_texture(Color(0.02, 0.02, 0.02), 99, 5)
 	_flash_mat = _unshaded(Color(1.0, 0.75, 0.3), 3.0)
 	_flash_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	# sangue: líquido escuro e brilhante (nada de cubinhos: as gotas são esticadas na direção do voo)
 	_blood_mat = StandardMaterial3D.new()
-	_blood_mat.albedo_color = Color(0.5, 0.0, 0.02)
-	_blood_mat.roughness = 0.4
+	_blood_mat.albedo_color = Color(0.36, 0.005, 0.02)
+	_blood_mat.roughness = 0.12
+	_blood_mat.metallic = 0.25
+	_blood_mat.metallic_specular = 0.85
 	_fire_mat = _unshaded(Color(1.0, 0.55, 0.15), 2.2)
 	_fire_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_smoke_mat = StandardMaterial3D.new()
@@ -329,30 +336,117 @@ func muzzle_flash(t: Transform3D) -> void:
 
 # ---------- sangue ----------
 
+## Malha de uma gota: esfera esticada no eixo Y. Com particle_flag_align_y o Y
+## acompanha a direção do voo, então a gota vira um risco de líquido, não um cubo.
+func _drop_mesh() -> SphereMesh:
+	if _drop == null:
+		_drop = SphereMesh.new()
+		_drop.radius = 0.018
+		_drop.height = 0.10
+		_drop.radial_segments = 6
+		_drop.rings = 3
+	return _drop
+
+## Respingo de sangue: gotas esticadas + um sopro de névoa vermelha + pingos no chão.
 func blood_hit(pos: Vector3, dir: Vector3, amount := 14) -> void:
 	var p := CPUParticles3D.new()
-	var bm := BoxMesh.new()
-	bm.size = Vector3(0.06, 0.06, 0.06)
-	p.mesh = bm
+	p.mesh = _drop_mesh()
 	p.material_override = _blood_mat
 	p.one_shot = true
 	p.explosiveness = 0.95
 	p.amount = amount
-	p.lifetime = 0.6
+	p.lifetime = 0.75
+	p.lifetime_randomness = 0.35
 	p.direction = (dir + Vector3(0, 0.6, 0)).normalized()
-	p.spread = 35.0
+	p.spread = 38.0
 	p.initial_velocity_min = 2.0
-	p.initial_velocity_max = 5.5
-	p.gravity = Vector3(0, -14, 0)
-	p.scale_amount_min = 0.6
-	p.scale_amount_max = 1.4
+	p.initial_velocity_max = 6.5
+	p.gravity = Vector3(0, -15, 0)
+	p.damping_min = 0.6
+	p.damping_max = 2.2
+	p.scale_amount_min = 0.45
+	p.scale_amount_max = 1.2
+	p.particle_flag_align_y = true # a gota aponta para onde voa
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	p.position = pos # a posição vai ANTES de entrar na cena: senão as partículas nascem no centro do mapa
 	add_child(p)
 	p.emitting = true
-	_auto_free(p, 1.0)
+	_auto_free(p, 1.2)
+	_blood_mist(pos, dir, maxi(amount / 4, 2))
 	if randf() < 0.55:
 		blood_decal(pos + dir * randf_range(0.6, 1.6) + Vector3(randf_range(-0.3, 0.3), 0, randf_range(-0.3, 0.3)), randf_range(0.6, 1.2))
+
+## Névoa vermelha do impacto: manchas redondas e macias que abrem e somem (o que tira o "quadrado" do respingo).
+func _blood_mist(pos: Vector3, dir: Vector3, amount: int) -> void:
+	if _mist_mat == null:
+		_mist_mat = StandardMaterial3D.new()
+		_mist_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_mist_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_mist_mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+		_mist_mat.vertex_color_use_as_albedo = true
+		_mist_mat.albedo_texture = _soft_tex
+		_mist_mat.albedo_color = Color(0.32, 0.01, 0.02)
+		_mist_ramp = Gradient.new()
+		_mist_ramp.offsets = PackedFloat32Array([0.0, 0.25, 1.0])
+		_mist_ramp.colors = PackedColorArray([Color(1, 1, 1, 0.85), Color(1, 1, 1, 0.55), Color(1, 1, 1, 0.0)])
+		_mist_grow = Curve.new()
+		_mist_grow.add_point(Vector2(0, 0.45))
+		_mist_grow.add_point(Vector2(1, 1.5))
+	var m := CPUParticles3D.new()
+	var qm := QuadMesh.new()
+	qm.size = Vector2(0.4, 0.4)
+	m.mesh = qm
+	m.material_override = _mist_mat
+	m.color_ramp = _mist_ramp
+	m.scale_amount_curve = _mist_grow
+	m.one_shot = true
+	m.explosiveness = 1.0
+	m.amount = amount
+	m.lifetime = 0.42
+	m.lifetime_randomness = 0.3
+	m.direction = (dir + Vector3(0, 0.35, 0)).normalized()
+	m.spread = 55.0
+	m.initial_velocity_min = 0.6
+	m.initial_velocity_max = 2.4
+	m.damping_min = 2.0
+	m.damping_max = 4.0
+	m.gravity = Vector3(0, -1.5, 0)
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	m.position = pos
+	add_child(m)
+	m.emitting = true
+	_auto_free(m, 0.8)
+
+## Jato de sangue de um corte grande (pescoço de quem perdeu a cabeça): sobe forte e cai.
+func blood_gush(pos: Vector3, dir: Vector3) -> void:
+	var p := CPUParticles3D.new()
+	p.mesh = _drop_mesh()
+	p.material_override = _blood_mat
+	p.amount = 90
+	p.lifetime = 0.9
+	p.lifetime_randomness = 0.4
+	p.explosiveness = 0.0 # jorra enquanto o corpo cai, em vez de um estouro só
+	p.direction = (Vector3.UP * 1.6 + dir).normalized()
+	p.spread = 24.0
+	p.initial_velocity_min = 3.0
+	p.initial_velocity_max = 7.0
+	p.gravity = Vector3(0, -15, 0)
+	p.damping_min = 0.4
+	p.damping_max = 1.6
+	p.scale_amount_min = 0.5
+	p.scale_amount_max = 1.35
+	p.particle_flag_align_y = true
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	p.position = pos
+	add_child(p)
+	p.emitting = true
+	var stop := get_tree().create_timer(1.1, false)
+	stop.timeout.connect(func() -> void:
+		if is_instance_valid(p):
+			p.emitting = false)
+	_auto_free(p, 2.4)
+	_blood_mist(pos, dir, 10)
+	blood_decal(pos + dir * 0.5, randf_range(1.2, 1.8), 0.95)
 
 func _decal_position(pos: Vector3) -> Vector3:
 	if not terrain:
@@ -381,10 +475,9 @@ func blood_trail(pos: Vector3, dir: Vector3) -> void:
 	blood_decal(pos + Vector3(randf_range(-0.12, 0.12), 0, randf_range(-0.12, 0.12)), randf_range(0.42, 0.72), randf_range(0.45, 0.8), true)
 	if randf() < 0.35:
 		var p := CPUParticles3D.new()
-		var bm := BoxMesh.new()
-		bm.size = Vector3(0.05, 0.05, 0.05)
-		p.mesh = bm
+		p.mesh = _drop_mesh()
 		p.material_override = _blood_mat
+		p.particle_flag_align_y = true
 		p.one_shot = true
 		p.explosiveness = 0.9
 		p.amount = 4

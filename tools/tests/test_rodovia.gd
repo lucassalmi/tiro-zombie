@@ -26,12 +26,26 @@ func _initialize() -> void:
 		OS.delay_msec(1)
 		await physics_frame
 	check(game.arena.navigation.is_ready(), "rotas disponíveis")
+	_check_night()
 	await _check_camera()
 	await _check_movement()
 	await _check_combat()
 	game.queue_free()
 	await process_frame
 	finish()
+
+func _check_night() -> void:
+	var lighting := game.arena.find_children("*", "WorldEnvironment", true, false)
+	check(lighting.size() == 1, "a rodovia monta um único ambiente")
+	if lighting.is_empty():
+		return
+	var env := (lighting[0] as WorldEnvironment).environment
+	check(env.sky != null and env.sky.sky_material is ShaderMaterial and env.fog_enabled, "céu de tempestade e névoa")
+	var lens := game.arena.find_child("Lente", true, false) as ColorRect
+	check(lens != null and lens.get_canvas() != game.hud.get_canvas(), "efeito ótico separado do HUD")
+	check(lens != null and lens.mouse_filter == Control.MOUSE_FILTER_IGNORE, "efeito não consome o mouse")
+	check((player.flashlight.light_cull_mask & Player.PLAYER_RENDER_LAYER) == 0, "facho ignora o rifle")
+	check((player.flashlight.light_cull_mask & ZombieLook.RENDER_LAYER) != 0, "facho ilumina os infectados")
 
 func _place(at: Vector3, yaw := 0.0, pitch := -5.0) -> void:
 	player.global_position = at

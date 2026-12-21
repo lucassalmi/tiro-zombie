@@ -1,7 +1,7 @@
 class_name Player
 extends CharacterBody3D
-## Jogador: movimento, correr (arma pra cima, sem atirar), deslizar, agachar,
-## pistola / M4 / shotgun, recarregar e granada.
+## Jogador: movimento, correr (arma pra cima, sem atirar), deslizar, agachar, pular,
+## uzi / M4 / shotgun calibre 12 / sniper, mira no botão direito, recarregar e granada.
 
 signal died
 signal hurt(amount: float)
@@ -17,16 +17,32 @@ const ACCEL := 45.0
 const GUN_HEIGHT := 1.35
 ## Altura da arma agachado. Abaixo das costas do cachorro (0,92 m): só agachado o tiro pega nele.
 const CROUCH_GUN_HEIGHT := 0.72
+## Pulo (espaço): impulso para cima, gravidade e quanto fôlego custa.
+const JUMP_SPEED := 5.2
+const GRAVITY := 17.0
+## Altura em que o soldado já conta como no chão (o corpo para um fio acima dele).
+const LAND_HEIGHT := 0.05
+const JUMP_STAMINA := 14.0
+## Cápsula de colisão em pé e agachado (o soldado agachado passa por baixo de obstáculo baixo).
+const STAND_HEIGHT := 1.8
+const CROUCH_HEIGHT := 1.15
+## Mirando (botão direito): anda mais devagar e a dispersão cai para esta fração.
+const AIM_SPEED_FACTOR := 0.55
+const AIM_SPREAD_FACTOR := 0.4
 
-## "pellets" = bolinhas por disparo (só a shotgun); "falloff" = metros a partir dos quais o dano cai.
+## "pellets" = bolinhas por disparo (só a shotgun); "falloff" = metros a partir dos quais o dano cai;
+## "gauge12" = cartucho calibre 12: na cabeça, arranca ela fora.
 const WEAPONS := {
-	"pistol": {"name": "PISTOLA", "mag": 12, "dmg": 34.0, "rate": 0.15, "auto": false, "spread": 1.2, "reload": 1.1, "recoil": 0.55, "sound": "pistol"},
+	"uzi": {"name": "UZI", "mag": 25, "dmg": 19.0, "rate": 0.065, "auto": true, "spread": 3.4, "reload": 1.5, "recoil": 0.26, "sound": "pistol"},
 	"rifle": {"name": "M4", "mag": 30, "dmg": 26.0, "rate": 0.09, "auto": true, "spread": 2.6, "reload": 1.9, "recoil": 0.32, "sound": "rifle"},
-	"shotgun": {"name": "SHOTGUN", "mag": 7, "dmg": 23.0, "rate": 0.78, "auto": false, "spread": 1.6, "reload": 2.4, "recoil": 1.0, "sound": "shotgun",
-		"pellets": 9, "pellet_spread": 7.5, "falloff": 7.0, "falloff_end": 24.0, "falloff_min": 0.3},
+	"shotgun": {"name": "CALIBRE 12", "mag": 7, "dmg": 23.0, "rate": 0.78, "auto": false, "spread": 1.6, "reload": 2.4, "recoil": 1.0, "sound": "shotgun",
+		"pellets": 9, "pellet_spread": 7.5, "falloff": 7.0, "falloff_end": 24.0, "falloff_min": 0.3, "gauge12": true},
+	"sniper": {"name": "SNIPER", "mag": 5, "dmg": 165.0, "rate": 1.15, "auto": false, "spread": 0.5, "reload": 2.9, "recoil": 1.25, "sound": "rifle", "zoom": 22.0},
 }
-## Ordem das armas na roda do mouse e no Q.
-const WEAPON_ORDER: Array[String] = ["pistol", "rifle", "shotgun"]
+## Nome do espaço da granada na roda de armas (G ou tecla 5): ela é escolhida como se fosse arma.
+const GRENADE_SLOT := "granada"
+## Ordem dos espaços na roda do mouse e no Q (a granada entra no fim).
+const WEAPON_ORDER: Array[String] = ["uzi", "rifle", "shotgun", "sniper", GRENADE_SLOT]
 
 var main: Node # main.gd (efeitos, sons, explosões)
 ## Camada de renderização do soldado (os zumbis ficam na camada de valor 2).
@@ -39,14 +55,20 @@ var max_health := 100.0
 var health := 100.0
 var stamina := 100.0
 var weapon := "rifle"
-var ammo := {"pistol": 12, "rifle": 30, "shotgun": 7}
-var reserve := {"pistol": -1, "rifle": 180, "shotgun": 28} # -1 = infinita
-var max_reserve := {"pistol": -1, "rifle": 300, "shotgun": 64}
+var ammo := {"uzi": 25, "rifle": 30, "shotgun": 7, "sniper": 5}
+var reserve := {"uzi": -1, "rifle": 180, "shotgun": 28, "sniper": 25} # -1 = infinita
+var max_reserve := {"uzi": -1, "rifle": 300, "shotgun": 64, "sniper": 50}
 var grenades := 3
 var aim_point := Vector3.ZERO
 var dead := false
 ## Agachado (Ctrl): anda devagar, mira mais firme e o tiro sai baixo (pega no cachorro).
 var crouching := false
+## Mirando (botão direito): anda devagar, a mira fecha e a sniper usa a luneta.
+var aiming := false
+## Granada escolhida no lugar da arma (tecla 5 ou G): o botão esquerdo arremessa.
+var grenade_slot := false
+## No ar depois de um pulo (espaço).
+var airborne := false
 ## Travado pela abertura: sem andar, atirar, recarregar, trocar arma, granada nem deslizar.
 var controls_locked := false
 
@@ -60,17 +82,20 @@ var _threw := false
 var _sprint_lock := false
 var _since_hurt := 99.0
 var spread_bonus := 0.0
+var _last_gun := "rifle" ## arma que volta quando a granada acaba ou o G é apertado de novo
+var _shape: CollisionShape3D
+var _capsule: CapsuleShape3D
 
 func _ready() -> void:
 	collision_layer = 2
 	collision_mask = 1 | 4
-	var shape := CollisionShape3D.new()
-	var cap := CapsuleShape3D.new()
-	cap.radius = 0.35
-	cap.height = 1.8
-	shape.shape = cap
-	shape.position.y = 0.9
-	add_child(shape)
+	_shape = CollisionShape3D.new()
+	_capsule = CapsuleShape3D.new()
+	_capsule.radius = 0.35
+	_capsule.height = STAND_HEIGHT
+	_shape.shape = _capsule
+	_shape.position.y = STAND_HEIGHT * 0.5
+	add_child(_shape)
 	rig = SoldierRig.new()
 	rig.weapon = weapon
 	add_child(rig)
@@ -93,11 +118,45 @@ func _ready() -> void:
 	fill.light_energy = 1.0
 	fill.omni_range = 6.0
 	fill.position = Vector3(0, 3.0, 0)
+	if shoulder:
+		# A lanterna ilumina o alvo sem estourar o brilho do cano junto à câmera.
+		flashlight.light_cull_mask &= ~PLAYER_RENDER_LAYER
+		flashlight.spot_range = 23.0
+		flashlight.light_energy = 9.0
+		fill.light_color = Color("#c7d8ff")
+		fill.light_energy = 1.9
+		fill.position = Vector3(-0.85, 2.9, 0.6)
 	add_child(fill)
 
 ## Altura de onde o tiro sai. Agachado o tiro passa por baixo do peito e pega no cachorro.
 func gun_height() -> float:
 	return CROUCH_GUN_HEIGHT if crouching else GUN_HEIGHT
+
+## Altura da arma no mundo (conta o pulo).
+func gun_world_y() -> float:
+	return global_position.y + gun_height()
+
+## Nome do que está na mão agora (arma ou granada), para o HUD.
+func slot_label() -> String:
+	return "GRANADA" if grenade_slot else String(WEAPONS[weapon]["name"])
+
+## Quanto resta no espaço escolhido: granadas na mão ou balas no pente.
+func slot_ammo() -> int:
+	return grenades if grenade_slot else int(ammo[weapon])
+
+## Capacidade do espaço escolhido (serve para o anel da mira).
+func slot_mag() -> int:
+	return Pickup.MAX_GRENADES if grenade_slot else int(WEAPONS[weapon]["mag"])
+
+## Reserva do espaço escolhido; -1 = infinita, -2 = não se aplica (granada).
+func slot_reserve() -> int:
+	return -2 if grenade_slot else int(reserve[weapon])
+
+## Quanto a luneta aproxima (0 = arma sem luneta). Só vale mirando.
+func zoom_factor() -> float:
+	if not aiming or grenade_slot:
+		return 0.0
+	return float(WEAPONS[weapon].get("zoom", 0.0))
 
 func is_reloading() -> bool:
 	return _reload_t > 0.0
@@ -139,11 +198,17 @@ func _physics_process(delta: float) -> void:
 	if locked:
 		pass
 	elif Input.is_action_just_pressed("weapon_1"):
-		_switch("pistol")
+		_switch("uzi")
 	elif Input.is_action_just_pressed("weapon_2"):
 		_switch("rifle")
 	elif Input.is_action_just_pressed("weapon_3"):
 		_switch("shotgun")
+	elif Input.is_action_just_pressed("weapon_4"):
+		_switch("sniper")
+	elif Input.is_action_just_pressed("weapon_5"):
+		_switch(GRENADE_SLOT)
+	elif Input.is_action_just_pressed("grenade"):
+		_switch(_last_gun if grenade_slot else GRENADE_SLOT)
 	if not locked and Input.is_action_just_pressed("reload"):
 		_start_reload()
 	if _reload_t > 0.0:
@@ -153,10 +218,19 @@ func _physics_process(delta: float) -> void:
 
 	# ----- estado -----
 	var wants_sprint := not locked and Input.is_action_pressed("sprint") and move_dir.length() > 0.3 and not _sprint_lock
-	# agachar só vale de pé mirando: correndo e deslizando o soldado levanta sozinho
-	crouching = not locked and Input.is_action_pressed("crouch") and not wants_sprint and state != "slide"
+	# agachar só vale de pé mirando: correndo e deslizando o soldado levanta sozinho.
+	# Debaixo de um obstáculo baixo o soldado continua agachado mesmo soltando o Ctrl.
+	var wants_crouch: bool = not locked and Input.is_action_pressed("crouch") and not wants_sprint and state != "slide" and not airborne
+	crouching = wants_crouch or (crouching and not _has_headroom())
 	if crouching:
 		wants_sprint = false
+	aiming = not locked and Input.is_action_pressed("aim") and state != "sprint" and state != "slide"
+	_update_capsule(delta)
+	if not locked and Input.is_action_just_pressed("jump") and not airborne and not crouching and state != "slide" and stamina >= JUMP_STAMINA:
+		airborne = true
+		velocity.y = JUMP_SPEED
+		stamina -= JUMP_STAMINA
+		main.sfx.play("whoosh", -20.0)
 	if state == "slide":
 		_slide_t -= delta
 		if _slide_t <= 0.0:
@@ -170,14 +244,14 @@ func _physics_process(delta: float) -> void:
 			state = "aim"
 	else:
 		state = "sprint" if wants_sprint else "aim"
-		if not locked and Input.is_action_just_pressed("slide") and move_dir.length() > 0.3 and stamina >= 12.0 and (state == "sprint" or velocity.length() > 3.5):
+		if not locked and not airborne and Input.is_action_just_pressed("slide") and move_dir.length() > 0.3 and stamina >= 12.0 and (state == "sprint" or velocity.length() > 3.5):
 			state = "slide"
 			_slide_t = SLIDE_TIME
 			_slide_dir = move_dir.normalized()
 			stamina -= 12.0
 			velocity = _slide_dir * SLIDE_SPEED
 			main.sfx.play("whoosh", -14.0)
-		elif not locked and Input.is_action_just_pressed("grenade") and grenades > 0:
+		elif not locked and grenade_slot and grenades > 0 and Input.is_action_just_pressed("shoot"):
 			state = "throw"
 			_throw_t = 0.0
 			_threw = false
@@ -205,14 +279,24 @@ func _physics_process(delta: float) -> void:
 			target_vel = move_dir * WALK_SPEED * 0.6
 		_:
 			var sp_walk := CROUCH_SPEED if crouching else WALK_SPEED
-			target_vel = move_dir * sp_walk * (0.75 if is_reloading() else 1.0)
+			target_vel = move_dir * sp_walk * (0.75 if is_reloading() else 1.0) * (AIM_SPEED_FACTOR if aiming else 1.0)
+	if airborne:
+		target_vel *= 0.85 # no ar o soldado quase não muda de direção
+	var vy := velocity.y
 	if state == "slide":
 		velocity = Vector3(target_vel.x, 0.0, target_vel.z)
 	else:
 		var hv := Vector3(velocity.x, 0, velocity.z).move_toward(target_vel, ACCEL * delta)
 		velocity = Vector3(hv.x, 0.0, hv.z)
+	if airborne:
+		velocity.y = vy - GRAVITY * delta
 	if shoulder:
-		HighwayArena.move_on_road(self)
+		if airborne:
+			HighwayArena.move_in_air(self)
+			if is_on_floor():
+				airborne = false
+		else:
+			HighwayArena.move_on_road(self)
 		shoulder.follow(self, delta, main._trauma)
 		aim_dir = -shoulder.horizontal().z
 		var sight := aim_point - (global_position + Vector3.UP * gun_height())
@@ -222,7 +306,15 @@ func _physics_process(delta: float) -> void:
 		flashlight.rotation.x = elevation - 0.06
 	else:
 		move_and_slide()
-		global_position.y = 0.0
+		if airborne:
+			global_position.y = maxf(0.0, global_position.y)
+			# pousa ao tocar o chão (ou o teto baixo do mapa visto de cima)
+			if velocity.y <= 0.0 and (is_on_floor() or global_position.y <= LAND_HEIGHT):
+				airborne = false
+				velocity.y = 0.0
+				global_position.y = 0.0
+		else:
+			global_position.y = 0.0
 
 	# ----- rotação -----
 	var face := aim_dir
@@ -238,7 +330,7 @@ func _physics_process(delta: float) -> void:
 	_fire_cd -= delta
 	spread_bonus = move_toward(spread_bonus, 0.0, delta * 8.0)
 	var w: Dictionary = WEAPONS[weapon]
-	var trigger: bool = not locked and (Input.is_action_pressed("shoot") if w["auto"] else Input.is_action_just_pressed("shoot"))
+	var trigger: bool = not locked and not grenade_slot and (Input.is_action_pressed("shoot") if w["auto"] else Input.is_action_just_pressed("shoot"))
 	if trigger and state == "aim":
 		if is_reloading():
 			pass
@@ -257,19 +349,52 @@ func _physics_process(delta: float) -> void:
 		rig.state = "reload"
 	else:
 		rig.state = state
-	rig.crouching = crouching and state == "aim"
+	rig.crouching = crouching and (state == "aim" or state == "throw")
+	rig.airborne = airborne
+	rig.grenade_ready = grenade_slot and grenades > 0
 	rig.throw_progress = clamp(_throw_t / 0.5, 0.0, 1.0)
 	rig.update_rig(delta)
 	flashlight.visible = state == "aim" or state == "throw"
 
+## Cápsula menor agachado, para passar por baixo de obstáculo baixo.
+func _update_capsule(delta: float) -> void:
+	var want: float = CROUCH_HEIGHT if crouching else STAND_HEIGHT
+	_capsule.height = move_toward(_capsule.height, want, delta * 4.0)
+	_shape.position.y = _capsule.height * 0.5
+
+## Verdadeiro se há espaço para levantar (nada encostando na cabeça).
+func _has_headroom() -> bool:
+	var tall := CapsuleShape3D.new()
+	tall.radius = _capsule.radius
+	tall.height = STAND_HEIGHT - 0.1 # um dedo mais curta: senão a própria cápsula encosta no chão
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = tall
+	query.collision_mask = 1
+	query.transform = Transform3D(Basis.IDENTITY, global_position + Vector3.UP * (STAND_HEIGHT * 0.5 + 0.06))
+	query.exclude = [get_rid()]
+	return get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty()
+
 func _unhandled_input(event: InputEvent) -> void:
 	if not dead and not controls_locked and event.is_action_pressed("weapon_next"):
-		var i := WEAPON_ORDER.find(weapon)
+		var cur := GRENADE_SLOT if grenade_slot else weapon
+		var i := WEAPON_ORDER.find(cur)
 		_switch(WEAPON_ORDER[(i + 1) % WEAPON_ORDER.size()])
 
+## Escolhe uma arma ou a granada (GRENADE_SLOT): o botão esquerdo atira ou arremessa.
 func _switch(w: String) -> void:
-	if w == weapon or state == "throw":
+	if state == "throw":
 		return
+	if w == GRENADE_SLOT:
+		if grenade_slot:
+			return
+		_last_gun = weapon
+		grenade_slot = true
+		_fire_cd = 0.25
+		main.sfx.play("click", -12.0)
+		return
+	if w == weapon and not grenade_slot:
+		return
+	grenade_slot = false
 	weapon = w
 	_reload_t = 0.0
 	_fire_cd = 0.25
@@ -319,6 +444,8 @@ func _shoot() -> void:
 	var base_dir := to_aim.normalized() if to_aim.length() > 0.5 else -global_transform.basis.z
 	var moving := Vector2(velocity.x, velocity.z).length() > 1.0
 	var steady := 0.55 if crouching else 1.0 # agachado a mira fica mais firme
+	if aiming:
+		steady *= AIM_SPREAD_FACTOR # mirando no botão direito a arma fecha o grupo
 	var spread_deg: float = (w["spread"] * (1.6 if moving else 1.0) + spread_bonus) * steady
 	if shoulder:
 		spread_deg *= 0.35
@@ -333,10 +460,10 @@ func _shoot() -> void:
 		_fire_ray(w, origin, dir, muzzle, i % 3 == 0)
 	spread_bonus = min(spread_bonus + (2.4 if pellets > 1 else 0.8), 6.0)
 	main.fx.muzzle_flash(muzzle)
-	main.sfx.play(w["sound"], -3.0 if weapon == "rifle" else 0.0)
+	main.sfx.play(w["sound"], -5.0 if w["auto"] else 0.0) # automáticas atiram muito: um pouco mais baixo
 	if pellets > 1:
 		_pump_later()
-	main.shake(0.12 if weapon == "rifle" else (0.3 if pellets > 1 else 0.16))
+	main.shake(clampf(float(w["recoil"]) * 0.3, 0.1, 0.34))
 	rig.recoil = min(rig.recoil + w["recoil"], 1.0)
 	fired.emit()
 	if ammo[weapon] <= 0:
@@ -362,7 +489,7 @@ func _fire_ray(w: Dictionary, origin: Vector3, dir: Vector3, muzzle: Transform3D
 		end = hit["position"]
 		var col: Object = hit["collider"]
 		if col and col.has_method("take_damage"):
-			col.take_damage(pellet_damage(w, origin.distance_to(end)), Vector3(dir.x, 0, dir.z).normalized(), end)
+			col.take_damage(pellet_damage(w, origin.distance_to(end)), Vector3(dir.x, 0, dir.z).normalized(), end, w.get("gauge12", false))
 			hit_enemy.emit()
 		else:
 			wall_normal = hit["normal"]
@@ -393,6 +520,8 @@ func _release_grenade() -> void:
 	v.y = ((target.y + 0.15) - start.y + 0.5 * g * t * t) / t
 	main.spawn_grenade(start, v)
 	main.sfx.play("whoosh", -18.0)
+	if grenades <= 0 and grenade_slot:
+		grenade_slot = false # acabou a granada: volta para a arma que estava na mão
 
 func take_damage(amount: float) -> void:
 	if dead:

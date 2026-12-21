@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://cxney3o38euh0"
-path="res://.godot/imported/shotgun.glb-b39b6e293bb06bb4294dcc9c2ed9176e.scn"
+uid="uid://dperfjap6shnn"
+path="res://.godot/imported/uzi.glb-6be9ed4bf4d62a5da540d055e018b813.scn"
 
 [deps]
 
-source_file="res://assets/models/guns/shotgun.glb"
-dest_files=["res://.godot/imported/shotgun.glb-b39b6e293bb06bb4294dcc9c2ed9176e.scn"]
+source_file="res://assets/models/guns/uzi.glb"
+dest_files=["res://.godot/imported/uzi.glb-6be9ed4bf4d62a5da540d055e018b813.scn"]
 
 [params]
 
@@ -41,5 +41,5 @@ materials/extract_format=0
 materials/extract_path=""
 _subresources={}
 gltf/naming_version=2
-gltf/embedded_image_handling=1
+gltf/embedded_image_handling=3
 gltf/texture_map_mode=1

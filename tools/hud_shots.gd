@@ -93,8 +93,24 @@ func _initialize() -> void:
 	player.stamina = 40.0
 	await _shot("vida_baixa", 10)
 	player.health = 100.0
-	player._switch("pistol")
+	player._switch("uzi")
 	await _shot("troca_arma", 6)
+
+	# ---- luneta da sniper e granada escolhida ----
+	player._switch("sniper")
+	Input.action_press("aim")
+	await _shot("luneta", 12)
+	player.ammo["sniper"] = 1
+	await _shot("luneta_acabando", 6)
+	Input.action_release("aim")
+	player.ammo["sniper"] = 5
+	await _shot("sniper_sem_luneta", 6)
+	player._switch(Player.GRENADE_SLOT)
+	await _shot("granada_escolhida", 6)
+	player.grenades = 0
+	await _shot("granada_zerada", 6)
+	player.grenades = 3
+	player._switch("rifle")
 
 	# ---- telas ----
 	player.health = 100.0

@@ -7,6 +7,9 @@ const MARGIN := 0.06
 const SENSITIVITY := 0.0023
 const ARM := Vector3(0.67, 0.23, 2.95)
 const SHOULDER := Vector3(0.40, 0.12, 0.0)
+const BASE_FOV := 59.0
+const SPRINT_FOV := 65.0
+const AIM_FOV := 42.0 ## mirando no botão direito (arma sem luneta)
 const MAX_PITCH := deg_to_rad(52.0)
 const MIN_PITCH := deg_to_rad(-66.0)
 
@@ -19,7 +22,7 @@ var _parts: Array[Node] = []
 var _probe := PhysicsShapeQueryParameters3D.new()
 
 func _init() -> void:
-	fov = 59.0
+	fov = BASE_FOV
 	near = 0.045
 	far = 350.0
 	var sphere := SphereShape3D.new()
@@ -31,9 +34,11 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		turn(event.screen_relative)
 
+## Gira a câmera. Com a luneta aberta (fov menor) o mouse fica mais lento na mesma proporção.
 func turn(pixels: Vector2) -> void:
-	yaw = wrapf(yaw - pixels.x * SENSITIVITY, -PI, PI)
-	pitch = clampf(pitch - pixels.y * SENSITIVITY, MIN_PITCH, MAX_PITCH)
+	var speed := SENSITIVITY * clampf(fov / BASE_FOV, 0.3, 1.1)
+	yaw = wrapf(yaw - pixels.x * speed, -PI, PI)
+	pitch = clampf(pitch - pixels.y * speed, MIN_PITCH, MAX_PITCH)
 
 func horizontal() -> Basis:
 	return Basis(Vector3.UP, yaw)
@@ -62,7 +67,11 @@ func follow(soldier: Player, delta: float, trauma: float) -> void:
 	global_transform = Transform3D(basis_view, pivot + offset)
 	_fade_soldier(soldier, offset, basis_view)
 	soldier.aim_point = sight_point(space, soldier)
-	fov = lerpf(fov, 65.0 if soldier.state == "sprint" else 59.0, 1.0 - exp(-delta * 7.0))
+	var want_fov := SPRINT_FOV if soldier.state == "sprint" else BASE_FOV
+	if soldier.aiming:
+		var zoom := soldier.zoom_factor()
+		want_fov = zoom if zoom > 0.0 else AIM_FOV
+	fov = lerpf(fov, want_fov, 1.0 - exp(-delta * (9.0 if soldier.aiming else 7.0)))
 
 func _fade_soldier(soldier: Player, offset: Vector3, view: Basis) -> void:
 	var depth := offset.dot(view.z)

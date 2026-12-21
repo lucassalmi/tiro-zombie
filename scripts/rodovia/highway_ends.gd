@@ -25,7 +25,10 @@ func build(faces: PackedVector3Array, asphalt: Material) -> void:
 	_beacon.emission = Color("#ff2a09")
 	_beacon.emission_energy_multiplier = 4.0
 	var ground := StandardMaterial3D.new()
-	ground.albedo_color = Color("#282f31")
+	# O plano de fundo some no horizonte, sem devolver a luz dos postes.
+	ground.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	ground.disable_fog = true
+	ground.albedo_color = Color("#060811")
 	_box(self, Vector3(0, -10, 0), Vector3(800, 0.2, 800), ground)
 	for end in [[Vector3(0, 0, NORTH), 0.0, 30], [Vector3(0, 0, SOUTH), PI, 30],
 			[Vector3(WEST, -8, 0), PI / 2, 96], [Vector3(EAST, -8, 0), -PI / 2, 96]]:

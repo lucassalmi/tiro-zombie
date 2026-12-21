@@ -32,7 +32,7 @@ func _initialize() -> void:
 		for f in dir.get_files():
 			if f.ends_with(".gltf") or f.ends_with(".glb"):
 				check(credits.contains(f), "%s aparece em CREDITS.txt" % f)
-	for f in ["base_militar.glb", "estacionamento.glb", "shotgun.glb"]:
+	for f in ["base_militar.glb", "estacionamento.glb", "m4a1.glb", "uzi.glb", "sniper.glb", "shotgun_r870.obj"]:
 		check(credits.contains(f), "%s aparece em CREDITS.txt" % f)
 
 	# a decoração não cria colisão (só as peças com "colisao" criam, e essas ficam fora do Decor)

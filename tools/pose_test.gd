@@ -36,7 +36,8 @@ func _initialize() -> void:
 
 	var cases := [
 		["rifle", "aim", 0.0], ["rifle", "aim", 4.0], ["rifle", "sprint", 7.0], ["rifle", "slide", 0.0],
-		["pistol", "aim", 0.0], ["pistol", "sprint", 7.0], ["pistol", "slide", 0.0], ["rifle", "reload", 0.0],
+		["uzi", "aim", 0.0], ["uzi", "sprint", 7.0], ["uzi", "slide", 0.0], ["rifle", "reload", 0.0],
+		["shotgun", "aim", 0.0], ["sniper", "aim", 0.0], ["sniper", "sprint", 7.0], ["shotgun", "reload", 0.0],
 	]
 	var x := 0.0
 	for c in cases:

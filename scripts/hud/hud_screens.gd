@@ -7,21 +7,30 @@ const CONTROLS := [
 	["WASD", "MOVER"],
 	["MOUSE", "MIRAR"],
 	["BOTÃO ESQ", "ATIRAR"],
+	["BOTÃO DIR", "MIRAR FIRME (LUNETA NA SNIPER)"],
 	["SHIFT", "CORRER (ARMA PRA CIMA, NÃO ATIRA)"],
 	["CTRL", "AGACHAR (SÓ ASSIM PEGA NOS CACHORROS)"],
-	["C / ESPAÇO", "DESLIZAR (CORRENDO)"],
+	["ESPAÇO", "PULAR"],
+	["C", "DESLIZAR (CORRENDO)"],
 	["R", "RECARREGAR"],
-	["1 / 2 / 3", "PISTOLA / M4 / SHOTGUN"],
-	["G / BOTÃO DIR", "GRANADA"],
+	["1 2 3 4", "UZI / M4 / CALIBRE 12 / SNIPER"],
+	["5 OU G", "GRANADA (BOTÃO ESQ ARREMESSA)"],
 	["ESC", "PAUSA"],
 ]
+
+## Troca a descrição de uma tecla (pela tecla, não pela posição na lista).
+static func _retitle(rows: Array, key: String, text: String) -> void:
+	for i in rows.size():
+		if rows[i][0] == key:
+			rows[i] = [key, text]
+			return
 
 static func _controls(hud: Hud) -> Array:
 	if not hud.player.shoulder:
 		return CONTROLS
 	var keys := CONTROLS.duplicate()
-	keys[1] = ["MOUSE", "GIRAR A CÂMERA E MIRAR"]
-	keys[4] = ["CTRL", "AGACHAR E FIRMAR A MIRA"]
+	_retitle(keys, "MOUSE", "GIRAR A CÂMERA E MIRAR")
+	_retitle(keys, "CTRL", "AGACHAR E FIRMAR A MIRA")
 	return keys
 
 static func death_lines(max_infected: int, kills: int, best: int) -> Array[String]:

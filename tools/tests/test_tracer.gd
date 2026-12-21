@@ -27,8 +27,8 @@ func _initialize() -> void:
 	check(_calls == 1, "callback continua com 1 chamada")
 
 	_calls = 0
-	t.launch(Vector3(0, 1.35, 0), Vector3(0, 1.35, -20), "pistol", true, _on_arrive)
-	check(absf(t.travel_time() - 0.1) < 0.005, "pistola, 20 m: voo de ~0,1 s (%.3f)" % t.travel_time())
+	t.launch(Vector3(0, 1.35, 0), Vector3(0, 1.35, -20), "uzi", true, _on_arrive)
+	check(absf(t.travel_time() - 0.1) < 0.005, "uzi, 20 m: voo de ~0,1 s (%.3f)" % t.travel_time())
 	t.advance(1.0)
 
 	t.launch(Vector3(0, 1.35, 0), Vector3(0, 1.35, -0.5), "rifle", true)
@@ -43,11 +43,11 @@ func _initialize() -> void:
 	check(_calls == 1, "from == to: callback já no primeiro avanço")
 	t.advance(1.0)
 
-	t.launch(Vector3.ZERO, Vector3(0, 0, -10), "pistol", true)
+	t.launch(Vector3.ZERO, Vector3(0, 0, -10), "uzi", true)
 	var other := Tracer.new()
 	get_root().add_child(other)
 	other.launch(Vector3.ZERO, Vector3(0, 0, -10), "rifle", true)
-	check(t.style == "pistol", "traço da pistola mantém o estilo mesmo com outro de rifle lançado depois")
+	check(t.style == "uzi", "traço da uzi mantém o estilo mesmo com outro de rifle lançado depois")
 	check(other.style == "rifle", "o outro traço é de rifle")
 
 	t.launch(Vector3.ZERO, Vector3(0, 0, -10), "rifle", false)
@@ -57,9 +57,9 @@ func _initialize() -> void:
 
 	# estilo do vídeo: risco reto, fino, comprido, creme-pêssego
 	var rs: Dictionary = Tracer.STYLES["rifle"]
-	var ps: Dictionary = Tracer.STYLES["pistol"]
+	var ps: Dictionary = Tracer.STYLES["uzi"]
 	check(float(rs["bolt_len"]) / float(rs["bolt_width"]) >= 60.0, "M4: traço bem mais comprido que largo")
-	check(float(ps["bolt_len"]) / float(ps["bolt_width"]) >= 40.0, "pistola: traço bem mais comprido que largo")
+	check(float(ps["bolt_len"]) / float(ps["bolt_width"]) >= 40.0, "uzi: traço bem mais comprido que largo")
 	check(float(rs["bolt_width"]) >= 0.05 and float(rs["bolt_len"]) >= 4.0, "M4: ponta engrossada com cauda mais longa (pedido do usuário)")
 	check(Tracer.HEAD_EDGE.g >= 0.6 * Tracer.HEAD_EDGE.r, "borda pêssego, não vermelho fogo")
 

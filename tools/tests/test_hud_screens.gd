@@ -3,7 +3,7 @@ extends "res://tools/tests/test_base.gd"
 
 func _initialize() -> void:
 	check(HudScreens.SPORE_LINE == "A HORDA VEM EM ONDAS PELAS BRECHAS DO MURO", "frase da história")
-	check(HudScreens.CONTROLS.size() == 10, "10 linhas na lista de teclas")
+	check(HudScreens.CONTROLS.size() == 12, "12 linhas na lista de teclas")
 	var all := [HudScreens.SPORE_LINE]
 	for row in HudScreens.CONTROLS:
 		all.append(row[0])

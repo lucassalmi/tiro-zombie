@@ -8,6 +8,8 @@ extends SkeletonModifier3D
 
 var weight := 0.0
 var drop := 0.0 ## quanto o corpo desce (metros)
+## Fração do "drop" que vale agora (0 = dobra as pernas sem baixar o quadril, como no pulo).
+var drop_factor := 1.0
 var drop_bone := "Body"
 var rig: Node3D
 ## Lista ordenada (pais antes dos filhos): [nome_do_osso, Vector3(graus em X, Y, Z)]
@@ -47,8 +49,8 @@ func _process_modification_with_delta(_delta: float) -> void:
 
 	var to_skel: Basis = (s.global_transform.basis.orthonormalized().inverse() * rig.global_transform.basis.orthonormalized())
 	var db := s.find_bone(drop_bone)
-	if drop > 0.0 and db >= 0:
-		var down_skel: Vector3 = to_skel * Vector3(0, -drop * weight, 0)
+	if drop * drop_factor > 0.0 and db >= 0:
+		var down_skel: Vector3 = to_skel * Vector3(0, -drop * weight * drop_factor, 0)
 		var parent := s.get_bone_parent(db)
 		var pg: Transform3D = s.get_bone_global_pose(parent) if parent >= 0 else Transform3D()
 		var local_off: Vector3 = pg.basis.inverse() * (down_skel / s.global_transform.basis.get_scale().x)

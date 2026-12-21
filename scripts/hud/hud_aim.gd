@@ -15,7 +15,38 @@ static func draw(hud: Hud) -> void:
 	var vs := hud.get_viewport_rect().size
 	var s := HudStyle.scale_for(vs)
 	_draw_stamina(hud, player, s)
+	if _scope_open(player):
+		_draw_scope(hud, vs, s)
+		return
 	_draw_reticle(hud, player, s)
+
+## Luneta aberta: mirando com arma que tem zoom (a sniper), de pé ou agachado.
+static func _scope_open(player: Player) -> bool:
+	return player.aiming and player.zoom_factor() > 0.0 and not player.dead
+
+## Visão pela luneta: a tela escurece em volta de um círculo, com retículo e marcas de elevação.
+static func _draw_scope(hud: Hud, vs: Vector2, s: float) -> void:
+	var c := vs * 0.5
+	var r: float = minf(vs.x, vs.y) * 0.37
+	# anel preto gigante: deixa livre só o círculo do meio
+	var ring := vs.length()
+	hud.draw_arc(c, r + ring * 0.5, 0.0, TAU, 96, Color(0, 0, 0, 0.97), ring, false)
+	hud.draw_arc(c, r, 0.0, TAU, 96, Color(0.05, 0.05, 0.05, 0.9), 3.0 * s, true)
+	var line := Color(0.02, 0.02, 0.02, 0.95)
+	var thin := 1.6 * s
+	hud.draw_line(c - Vector2(r, 0), c + Vector2(r, 0), line, thin)
+	hud.draw_line(c - Vector2(0, r), c + Vector2(0, r), line, thin)
+	# marcas de elevação embaixo e de vento nos lados
+	for i in range(1, 5):
+		var d := r * 0.17 * i
+		var t := 7.0 * s if i % 2 == 0 else 4.0 * s
+		hud.draw_line(c + Vector2(-t, d), c + Vector2(t, d), line, thin)
+		hud.draw_line(c + Vector2(d, -t), c + Vector2(d, t), line, thin)
+		hud.draw_line(c + Vector2(-d, -t), c + Vector2(-d, t), line, thin)
+	hud.draw_circle(c, 2.0 * s, Color(0.6, 0.05, 0.05, 0.95))
+	var player: Player = hud.player
+	var size := roundi(13.0 * s)
+	HudStyle.text(hud, HudStyle.stencil(), c + Vector2(r * 0.52, r * 0.78), "%d" % player.slot_ammo(), size, HudStyle.CREAM)
 
 static func _draw_stamina(hud: Hud, player: Player, s: float) -> void:
 	var a: float = hud.logic.stamina_alpha
@@ -43,9 +74,9 @@ static func _draw_reticle(hud: Hud, player: Player, s: float) -> void:
 	var lb := HudStyle.label()
 	var r := RING_R * s
 	var w := 3.0 * s
-	var mag: int = Player.WEAPONS[player.weapon]["mag"]
-	var ammo: int = player.ammo[player.weapon]
-	var state := HudLogic.ammo_state(ammo, player.is_reloading())
+	var mag: int = player.slot_mag()
+	var ammo: int = player.slot_ammo()
+	var state := HudLogic.ammo_state(ammo, player.is_reloading() and not player.grenade_slot)
 	var cream := Color(HudStyle.CREAM.r, HudStyle.CREAM.g, HudStyle.CREAM.b, fade)
 	var red := Color(HudStyle.RED.r, HudStyle.RED.g, HudStyle.RED.b, fade)
 	var yellow := Color(HudStyle.YELLOW.r, HudStyle.YELLOW.g, HudStyle.YELLOW.b, fade)
@@ -72,13 +103,16 @@ static func _draw_reticle(hud: Hud, player: Player, s: float) -> void:
 	# avisos embaixo
 	var ls := roundi(12.0 * s)
 	if state == "empty":
-		HudStyle.text(hud, lb, m + Vector2(-60.0 * s, 40.0 * s), "SEM MUNIÇÃO", ls, red, HORIZONTAL_ALIGNMENT_CENTER, 120.0 * s)
+		var falta := "SEM GRANADA" if player.grenade_slot else "SEM MUNIÇÃO"
+		HudStyle.text(hud, lb, m + Vector2(-60.0 * s, 40.0 * s), falta, ls, red, HORIZONTAL_ALIGNMENT_CENTER, 120.0 * s)
 	elif state == "reload":
 		HudStyle.text(hud, lb, m + Vector2(-60.0 * s, 40.0 * s), "RECARREGANDO", ls, yellow, HORIZONTAL_ALIGNMENT_CENTER, 120.0 * s)
 
-	# 4 tracinhos dentro do anel: abrem com a dispersão e com o movimento
+	# 4 tracinhos dentro do anel: abrem com a dispersão e com o movimento (mirando, fecham)
 	var moving := Vector2(player.velocity.x, player.velocity.z).length() > 1.0
 	var gap := clampf(5.0 + player.spread_bonus * 1.0 + (3.0 if moving else 0.0), 5.0, 13.0) * s
+	if player.aiming:
+		gap *= 0.6
 	for d in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
 		hud.draw_line(m + d * gap, m + d * (gap + 5.0 * s), Color(1, 1, 1, 0.9 * fade), 2.0 * s)
 	hud.draw_circle(m, 1.6 * s, Color(1, 1, 1, 0.9 * fade))

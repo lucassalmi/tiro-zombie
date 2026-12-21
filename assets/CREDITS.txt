@@ -1,9 +1,25 @@
 Modelos 3D - todos CC0 (dominio publico), autor: Quaternius (quaternius.com)
 Baixados via poly.pizza:
-- guns/pistol.fbx : "Pistol_1" do Ultimate Gun Pack (Quaternius, CC0) https://quaternius.itch.io/50-lowpoly-guns
-- guns/rifle.fbx  : "AssaultRifle2_1" do Ultimate Gun Pack (Quaternius, CC0) (usado como M4)
-- guns/shotgun.glb : "Shotgun" do Ultimate Guns Pack (Quaternius, CC0) https://poly.pizza/m/ZmPTnh7njL
 - grenade.glb : "Grenade"                https://poly.pizza/m/xnuUzBTsUg
+(As armas low-poly do Quaternius — pistol.fbx, rifle.fbx e shotgun.glb — saíram do jogo em 20/12/2026,
+trocadas pelas armas de verdade da lista abaixo.)
+
+ARMAS — assets/models/guns/ (modelos fornecidos pelo Lucas em 20/12/2026)
+Três deles são do mesmo autor, licenciados sob Creative Commons Atribuição 4.0
+(https://creativecommons.org/licenses/by/4.0/). A atribuição é obrigatória:
+- guns/m4a1.glb (M4): "Colt M4A1 Carbine" de 8sianDude (https://sketchfab.com/haoliu95), CC-BY-4.0
+  https://sketchfab.com/3d-models/colt-m4a1-carbine-fa4a73faf4234e5db4066335074a7655
+- guns/sniper.glb (SNIPER): "FN SPR A3G" de 8sianDude (https://sketchfab.com/haoliu95), CC-BY-4.0
+  https://sketchfab.com/3d-models/fn-spr-a3g-9931c4b26dab4a878cdff7989731d25b
+- guns/uzi.glb (UZI): "Minebea PM-9 (M9) Machine Pistol" de 8sianDude (https://sketchfab.com/haoliu95), CC-BY-4.0
+  https://sketchfab.com/3d-models/minebea-pm-9-m9-machine-pistol-9f37aafc02f44e07967703c30e0ec22b
+- guns/r870/shotgun_r870.obj + texturas (CALIBRE 12): "Remington 870 Police Magnum 12 gauge shotgun",
+  fornecido no arquivo remington-870-police-magnum-12-gauge-shotgun.zip ("source/R870.zip").
+  O pacote NÃO trouxe arquivo de licença nem nome de autor: confirmar os dois na página de onde
+  o arquivo foi baixado antes de publicar o jogo.
+Adaptação para o jogo: as três armas do Sketchfab vieram com pentes e munição soltos no chão, que o
+jogo esconde (ver SoldierRig.GUNS "hide"). O Remington veio em .obj com três materiais; o jogo usa só
+o corpo da arma (os cartuchos soltos foram removidos) e as texturas foram reduzidas para 1024 px.
 
 Animacoes extras feitas por codigo (scripts/soldier_rig.gd e scripts/pose_overlay.gd):
 arma pra cima ao correr, deslizar, segurar arma com as duas maos (IK), recarregar e arremessar granada.
@@ -148,5 +164,8 @@ Fonte - NAO e CC0 (excecao aceita pelo Lucas em 15/12/2026):
 - assets/fonts/BlackOpsOne-Regular.ttf : "Black Ops One" - The Black-Ops Project Authors - SIL Open Font License 1.1 (OFL) - https://fonts.google.com/specimen/Black+Ops+One - licenca em assets/fonts/OFL.txt
 
 RODOVIA 209 — assets/models/rodovia/highway.glb
-- Cenário fornecido no arquivo rainy-california-highwayfreeway.zip, modelo original "source/209 -Brown Guy - Highway.glb". O pacote não trouxe um arquivo de licença.
-- Adaptação para o jogo com ajuste de escala e agrupamento das malhas por setor e material. Chuva, iluminação, pintura do asfalto e bloqueios das saídas gerados no Godot.
+- "Rainy California Highway/Freeway" de YourLocalJavaCarDealer (@raiseriggytherunkey), licenciado sob Creative Commons Atribuição 4.0.
+- Modelo original em https://sketchfab.com/3d-models/rainy-california-highwayfreeway-c24d7d9e1dab4325a332a8877eed6416
+- Licença em https://creativecommons.org/licenses/by/4.0/
+- Arquivo fornecido em rainy-california-highwayfreeway.zip, "source/209 -Brown Guy - Highway.glb".
+- Adaptação para o jogo com ajuste de escala e agrupamento das malhas por setor e material. Chuva, iluminação noturna, nuvens, reflexos, pintura do asfalto e bloqueios das saídas gerados no Godot.

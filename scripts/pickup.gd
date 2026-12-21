@@ -5,7 +5,8 @@ extends Node3D
 ## Um tipo por linha: cor da luz, o que dá e a frase que aparece ao pegar.
 const KINDS := {
 	"municao_rifle": {"cor": Color(1.0, 0.85, 0.3), "rotulo": "MUNIÇÃO M4", "arma": "rifle", "qtd": 60},
-	"municao_shotgun": {"cor": Color(1.0, 0.45, 0.2), "rotulo": "CARTUCHOS", "arma": "shotgun", "qtd": 12},
+	"municao_shotgun": {"cor": Color(1.0, 0.45, 0.2), "rotulo": "CARTUCHOS 12", "arma": "shotgun", "qtd": 12},
+	"municao_sniper": {"cor": Color(0.55, 0.8, 1.0), "rotulo": "BALAS DE SNIPER", "arma": "sniper", "qtd": 10},
 	"caixa_municao": {"cor": Color(0.6, 0.9, 1.0), "rotulo": "CAIXA DE MUNIÇÃO", "arma": "", "qtd": 0},
 	"granada": {"cor": Color(0.4, 1.0, 0.4), "rotulo": "GRANADA", "arma": "", "qtd": 1},
 	"vida": {"cor": Color(1.0, 0.3, 0.35), "rotulo": "KIT MÉDICO", "arma": "", "qtd": 35},
@@ -32,6 +33,8 @@ func _ready() -> void:
 			_build_box(Color(0.22, 0.26, 0.15), Color(0.95, 0.8, 0.2), Vector3(0.75, 0.42, 0.44))
 		"municao_shotgun":
 			_build_box(Color(0.45, 0.14, 0.10), Color(0.75, 0.68, 0.3), Vector3(0.42, 0.26, 0.26))
+		"municao_sniper":
+			_build_box(Color(0.16, 0.22, 0.34), Color(0.55, 0.8, 1.0), Vector3(0.46, 0.22, 0.22))
 		_:
 			_build_box(Color(0.28, 0.33, 0.18), Color(0.9, 0.7, 0.15), Vector3(0.5, 0.3, 0.3))
 	var l := OmniLight3D.new()
@@ -99,7 +102,8 @@ func _take() -> void:
 		"caixa_municao":
 			var r := player.add_ammo("rifle", 120)
 			var s := player.add_ammo("shotgun", 24)
-			if r == 0 and s == 0:
+			var n := player.add_ammo("sniper", 10)
+			if r == 0 and s == 0 and n == 0:
 				return
 			texto = "CAIXA DE MUNIÇÃO"
 		_:

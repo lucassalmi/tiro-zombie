@@ -113,13 +113,14 @@ func build_world() -> void:
 	player.name = "Player"
 	player.main = self
 	player.position = HighwayArena.START if highway_mode else ArenaLayout.spawn_point()
+	if highway_mode:
+		player.shoulder = ShoulderCamera.new()
 	world.add_child(player)
 	player.hurt.connect(func(_a): hud.flash_hurt())
 	player.hit_enemy.connect(func(): hud.flash_hit())
 	player.died.connect(_on_player_died)
 
 	if highway_mode:
-		player.shoulder = ShoulderCamera.new()
 		cam = player.shoulder
 		world.add_child(cam)
 		player.rotation.y = player.shoulder.yaw
@@ -238,7 +239,7 @@ func _top_down_camera(delta: float) -> void:
 		var o := cam.project_ray_origin(mouse)
 		var n := cam.project_ray_normal(mouse)
 		if absf(n.y) > 0.001:
-			var tt := (player.gun_height() - o.y) / n.y
+			var tt := (player.gun_world_y() - o.y) / n.y
 			if tt > 0.0:
 				player.aim_point = o + n * tt
 
@@ -376,13 +377,15 @@ func _maybe_drop(pos: Vector3) -> void:
 	if player.needs_ammo("shotgun", 0.75):
 		opcoes.append("municao_shotgun")
 		opcoes.append("municao_shotgun")
+	if player.needs_ammo("sniper", 0.75):
+		opcoes.append("municao_sniper")
 	if player.health < player.max_health * 0.6:
 		opcoes.append("vida")
 		opcoes.append("vida")
 	if player.grenades < 5:
 		opcoes.append("granada")
 	if opcoes.is_empty():
-		opcoes = ["municao_rifle", "municao_shotgun"]
+		opcoes = ["municao_rifle", "municao_shotgun", "municao_sniper"]
 	_drop(opcoes[randi() % opcoes.size()], pos)
 
 func _drop(kind: String, pos: Vector3) -> void:

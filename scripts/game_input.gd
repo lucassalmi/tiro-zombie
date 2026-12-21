@@ -1,6 +1,11 @@
 class_name GameInput
 ## Cria os comandos do jogo (teclado/mouse) em tempo de execução.
 
+## Teclas de cada espaço de arma, na ordem de Player.WEAPON_ORDER (a última é a granada).
+const WEAPON_KEYS := [
+	[KEY_1, KEY_KP_1], [KEY_2, KEY_KP_2], [KEY_3, KEY_KP_3], [KEY_4, KEY_KP_4], [KEY_5, KEY_KP_5],
+]
+
 static func setup() -> void:
 	if InputMap.has_action("shoot"):
 		return
@@ -9,21 +14,20 @@ static func setup() -> void:
 	_keys("move_left", [KEY_A, KEY_LEFT])
 	_keys("move_right", [KEY_D, KEY_RIGHT])
 	_keys("sprint", [KEY_SHIFT])
-	_keys("slide", [KEY_C, KEY_SPACE])
+	_keys("slide", [KEY_C])
+	_keys("jump", [KEY_SPACE])
 	_keys("crouch", [KEY_CTRL])
 	_keys("reload", [KEY_R])
-	_keys("weapon_1", [KEY_1, KEY_KP_1])
-	_keys("weapon_2", [KEY_2, KEY_KP_2])
-	_keys("weapon_3", [KEY_3, KEY_KP_3])
-	# também pela letra impressa na tecla (layouts de teclado diferentes) e não só pela posição física
-	_labels("weapon_1", [KEY_1, KEY_KP_1])
-	_labels("weapon_2", [KEY_2, KEY_KP_2])
-	_labels("weapon_3", [KEY_3, KEY_KP_3])
+	for i in WEAPON_KEYS.size():
+		var action := "weapon_%d" % (i + 1)
+		_keys(action, WEAPON_KEYS[i])
+		# também pela letra impressa na tecla (layouts de teclado diferentes) e não só pela posição física
+		_labels(action, WEAPON_KEYS[i])
 	_keys("grenade", [KEY_G])
 	_keys("pause", [KEY_ESCAPE, KEY_P])
 	_keys("restart", [KEY_ENTER, KEY_KP_ENTER])
 	_mouse("shoot", [MOUSE_BUTTON_LEFT])
-	_mouse("grenade", [MOUSE_BUTTON_RIGHT])
+	_mouse("aim", [MOUSE_BUTTON_RIGHT])
 	_mouse("weapon_next", [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN])
 	_keys("weapon_next", [KEY_Q])
 

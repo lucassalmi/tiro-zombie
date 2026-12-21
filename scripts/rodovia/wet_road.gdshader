@@ -32,8 +32,12 @@ void fragment() {
 	vec2 p = world.xz;
 	vec3 base = texture(asphalt, UV).rgb;
 	float grain = noise(p * 16.2);
+	// A película d'água quebra o reflexo da lua em manchas pequenas.
+	vec2 wave = vec2(noise(p * 2.2), noise(p.yx * 3.8)) - 0.5;
+	vec2 normal_xz = wave * 0.081 + vec2(grain - 0.5) * 0.052;
+	NORMAL = normalize(NORMAL + mat3(VIEW_MATRIX) * vec3(normal_xz.x, 0.0, normal_xz.y));
 	float wet = smoothstep(0.44, 0.73, noise(p * 0.41) * 0.59 + noise(p * 1.7) * 0.28 + grain * 0.13);
-	vec3 pavement = mix(base, vec3(0.11,0.12,0.14), 0.18) * (0.45 - wet * 0.2);
+	vec3 pavement = mix(base, vec3(0.11,0.12,0.14), 0.18) * (0.51 - wet * 0.16);
 	// Faixas interrompidas antes dos cruzamentos e da passagem de pedestres.
 	float upper = step(-1.0, world.y) * step(abs(p.x), 9.32);
 	float lower = step(world.y, -7.9) * step(abs(p.y), 46.3);
@@ -48,8 +52,8 @@ void fragment() {
 	pavement = mix(pavement, vec3(0.62,0.63,0.56), on_road * dash * worn * 0.8);
 	pavement = mix(pavement, vec3(0.96,0.51,0.075), upper * on_road * center * worn);
 	ALBEDO = pavement;
-	ROUGHNESS = mix(0.57, 0.14, wet);
-	SPECULAR = 0.56;
+	ROUGHNESS = mix(0.46, 0.30, wet);
+	SPECULAR = 0.47;
 
 	// Refletir também os postes que ficaram fora da imagem.
 	vec3 eye = normalize(CAMERA_POSITION_WORLD - world);
@@ -64,8 +68,8 @@ void fragment() {
 		float radius = 0.3 + dist * 0.024;
 		float streak = (radius * radius) / (lateral * lateral + radius * radius);
 		streak *= smoothstep(0.0, 2.0, longitudinal) * (1.0 - smoothstep(0.0, 28.0, dist));
-		vec3 tint = i == 7 ? vec3(0.12,0.76,0.84) : (i == 6 ? vec3(1.0,0.07,0.018) : vec3(1.0,0.47,0.13));
+		vec3 tint = i == 7 ? vec3(0.12,0.76,0.84) : (i == 6 ? vec3(1.0,0.07,0.018) : vec3(0.61,0.67,1.0));
 		reflected += tint * streak;
 	}
-	EMISSION = reflected * max(0.0, 0.63 + ripple) * (0.04 + 0.55 * wet) * step(-1.0, world.y);
+	EMISSION = reflected * max(0.0, 0.63 + ripple) * (0.03 + 0.44 * wet) * step(-1.0, world.y);
 }

@@ -6,7 +6,9 @@ extends Node3D
 ## Estilo copiado do vídeo de cinema: risco reto, fino e comprido, creme com ponta pêssego (sem ondulação, escolha do usuário).
 const STYLES := {
 	"rifle": {"speed": 220.0, "bolt_len": 4.8, "bolt_width": 0.058, "trail_width": 0.015, "glow": 1.0},
-	"pistol": {"speed": 200.0, "bolt_len": 3.0, "bolt_width": 0.05, "trail_width": 0.022, "glow": 1.2},
+	"uzi": {"speed": 200.0, "bolt_len": 3.0, "bolt_width": 0.05, "trail_width": 0.022, "glow": 1.2},
+	"shotgun": {"speed": 170.0, "bolt_len": 2.2, "bolt_width": 0.044, "trail_width": 0.018, "glow": 0.9},
+	"sniper": {"speed": 320.0, "bolt_len": 7.5, "bolt_width": 0.07, "trail_width": 0.02, "glow": 1.5},
 }
 const TRAIL_FADE := 0.15
 const CLOSE_STREAK := 0.3 # alvo mais perto que o cano: o traço vira um risco curto até o alvo, nunca para trás

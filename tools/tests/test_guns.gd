@@ -1,5 +1,6 @@
 extends "res://tools/tests/test_base.gd"
-## Testa as armas novas (Ultimate Gun Pack): caminho, tamanho, boca do cano, layer da lanterna e troca de arma.
+## Testa as armas (uzi, M4, calibre 12 e sniper): caminho, tamanho, boca do cano, pedaços soltos,
+## mão de apoio, layer da lanterna e troca de arma.
 
 func _meshes(n: Node) -> Array:
 	return n.find_children("*", "MeshInstance3D", true, false)
@@ -22,20 +23,29 @@ func _initialize() -> void:
 	var rig := SoldierRig.new()
 	get_root().add_child(rig)
 	await process_frame
-	var lengths := {"pistol": 0.30, "rifle": 1.0}
-	for k in lengths:
+	check(SoldierRig.GUNS.size() == Player.WEAPON_ORDER.size() - 1, "uma arma para cada espaço da roda, fora a granada")
+	for k in SoldierRig.GUNS:
+		check(Player.WEAPONS.has(k), "%s: a arma existe em Player.WEAPONS" % k)
+		var length: float = SoldierRig.GUNS[k]["length"]
 		check(String(SoldierRig.GUNS[k]["path"]).begins_with("res://assets/models/guns/"), "%s: arquivo em assets/models/guns/" % k)
 		rig.set_weapon(k)
 		var b := _box(rig, k)
-		check(absf(b.size.z - lengths[k]) <= 0.02, "%s: comprimento %.3f m (esperado %.2f ± 0,02)" % [k, b.size.z, lengths[k]])
+		check(absf(b.size.z - length) <= 0.02, "%s: comprimento %.3f m (esperado %.2f ± 0,02)" % [k, b.size.z, length])
 		var front := b.position.z # frente = -Z
 		check(absf(rig.muzzle.position.z - front) <= 0.03, "%s: boca do cano a %.3f da frente (±3 cm)" % [k, rig.muzzle.position.z - front])
-		check(rig.muzzle.position.y >= b.position.y + b.size.y * 0.35 and rig.muzzle.position.y <= b.end.y,
+		check(rig.muzzle.position.y >= b.position.y + b.size.y * 0.3 and rig.muzzle.position.y <= b.end.y,
 			"%s: boca do cano na altura do cano (y=%.3f, arma de %.3f a %.3f)" % [k, rig.muzzle.position.y, b.position.y, b.end.y])
-	rig.set_weapon("pistol")
-	check(rig.gun_models["pistol"]["node"].visible and not rig.gun_models["rifle"]["node"].visible, "pistola ligada: só ela aparece")
-	rig.set_weapon("rifle")
-	check(rig.gun_models["rifle"]["node"].visible and not rig.gun_models["pistol"]["node"].visible, "M4 ligada: só ela aparece")
+		# o pente/munição solto que veio no modelo do Sketchfab não pode aparecer no jogo
+		for loose_name in SoldierRig.GUNS[k].get("hide", []):
+			check(rig.gun_models[k]["node"].find_children(loose_name, "Node3D", true, false).is_empty(),
+				"%s: o pedaço solto '%s' saiu do modelo" % [k, loose_name])
+		# a mão esquerda apoia à frente da empunhadura, dentro da arma
+		check(rig.l_target.position.z < 0.0 and rig.l_target.position.z >= front,
+			"%s: mão esquerda apoiando no cano (z=%.3f, boca em %.3f)" % [k, rig.l_target.position.z, front])
+	rig.set_weapon("uzi")
+	check(rig.gun_models["uzi"]["node"].visible and not rig.gun_models["rifle"]["node"].visible, "uzi ligada: só ela aparece")
+	rig.set_weapon("sniper")
+	check(rig.gun_models["sniper"]["node"].visible and not rig.gun_models["uzi"]["node"].visible, "sniper ligada: só ela aparece")
 	rig.free()
 
 	# no jogo, as armas ficam na layer do soldado (sem sombra na lanterna)

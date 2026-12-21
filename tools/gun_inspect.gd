@@ -1,5 +1,5 @@
 extends SceneTree
-# Mostra tamanho e eixos de uma arma (AABB em metros). Uso: -s res://tools/gun_inspect.gd -- res://assets/models/guns/rifle.fbx
+# Mostra tamanho e eixos de uma arma (AABB em metros). Uso: -s res://tools/gun_inspect.gd -- res://assets/models/guns/m4a1.glb
 func _initialize() -> void:
 	var g := (load(OS.get_cmdline_user_args()[0]) as PackedScene).instantiate() as Node3D
 	root.add_child(g)
