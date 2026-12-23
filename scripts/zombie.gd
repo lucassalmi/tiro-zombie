@@ -4,11 +4,12 @@ extends CharacterBody3D
 
 signal killed(z: Zombie)
 
+const BODY_RADIUS := 0.38
 const MAX_CRAWLERS := 6 # no máximo tantas metades rastejando ao mesmo tempo
 const CRAWL_TIME := 3.0 # quanto tempo a metade rasteja
 const CRAWL_SPEED := 0.6 # m/s
 const CRAWL_TUNNEL_MARGIN := 0.2 # a metade rastejando não passa para cima da boca de um túnel: para a esta folga da beira
-const CRAWL_PIECE_MARGIN := 0.2 # o quadril para a esta folga da beira de uma peça
+const CRAWL_HEAD_REACH := 0.7 # numa peça ela para com a cabeça do lado de fora (as mãos ainda agarram a beira)
 const CRAWL_BODY_REACH := 1.3 # o corpo deitado vai até tanto à frente do quadril (cabeça ~0,6 m, mãos até ~1,3 m)
 const CRAWL_SINK_TIME := 1.5 # depois de parar, afunda no chão e some
 const CRAWL_BLOOD_HEIGHT := 0.9 # altura do jato de sangue na cintura
@@ -82,7 +83,7 @@ func _ready() -> void:
 	motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
 	var shape := CollisionShape3D.new()
 	var cap := CapsuleShape3D.new()
-	cap.radius = 0.38
+	cap.radius = BODY_RADIUS
 	cap.height = 1.75
 	shape.shape = cap
 	shape.position.y = 0.92
@@ -185,8 +186,7 @@ func _physics_process(delta: float) -> void:
 		if not runner and _t < LUNGE_TIME and not _attack_hit and dist > ATTACK_RANGE * 0.5: # os corredores, que são muitos, não avançam
 			velocity += to.normalized() * LUNGE_SPEED
 		_knock = _knock.move_toward(Vector3.ZERO, delta * 12.0)
-		move_and_slide()
-		global_position.y = 0.0
+		_move()
 		_face_target(delta, 8.0)
 		return
 
@@ -204,8 +204,7 @@ func _physics_process(delta: float) -> void:
 		sp = 0.0
 	velocity = dir * sp + _knock + wind_v
 	_knock = _knock.move_toward(Vector3.ZERO, delta * 12.0)
-	move_and_slide()
-	global_position.y = 0.0
+	_move()
 	_face_target(delta, 7.0, look_direction(to, dir, dist, ATTACK_RANGE))
 	if _stagger > 0.0:
 		play_anim("HitReact", 0.08)
@@ -310,6 +309,17 @@ func _die(dir: Vector3, by_grenade: bool) -> void:
 		ZombieEyeBeam.set_on(model, false)
 	killed.emit(self)
 
+## A horda espremida numa quina empurra um corpo através do muro, e lá fora ele fica preso para sempre: quem está
+## dentro da arena não passa da face do muro.
+func _move() -> void:
+	var limit := ArenaLayout.HALF_SIZE - BODY_RADIUS
+	var inside := maxf(absf(global_position.x), absf(global_position.z)) < ArenaLayout.HALF_SIZE
+	move_and_slide()
+	global_position.y = 0.0
+	if inside:
+		global_position.x = clampf(global_position.x, -limit, limit)
+		global_position.z = clampf(global_position.z, -limit, limit)
+
 ## O corpo deitado (quadril, cabeça, mãos) vai até CRAWL_BODY_REACH à frente do quadril, na direção do soldado: algum desses pontos
 ## em cima de uma boca de túnel enfiaria o tronco na mureta e os braços por cima do poço.
 func _body_over_tunnel(hip: Vector3, margin: float) -> bool:
@@ -331,6 +341,10 @@ func _drop_shadow() -> void:
 	for mi: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
+## Do quadril à cabeça, na direção em que rasteja: quem começa rente a uma peça e vai para o lado aberto segue andando.
+func _head_in_piece(hip: Vector3, front: Vector3) -> bool:
+	return ArenaLayout.is_blocked(hip + front * CRAWL_HEAD_REACH, 0.0) or ArenaLayout.is_blocked(hip + front * CRAWL_HEAD_REACH * 0.5, 0.0)
+
 ## Metade rastejando: anda reto para o soldado, sem navegação nem colisão; depois afunda e some.
 func _crawl(delta: float) -> void:
 	if _t < CRAWL_TIME:
@@ -340,8 +354,8 @@ func _crawl(delta: float) -> void:
 			if to.length() > 0.05:
 				var step := to.normalized() * CRAWL_SPEED * delta
 				var next := global_position + step
-				# na beira de uma boca ou de uma peça ela para (nas bocas o corpo todo; nas peças, o quadril)
-				if not _body_over_tunnel(next, CRAWL_TUNNEL_MARGIN) and not ArenaLayout.is_blocked(next, CRAWL_PIECE_MARGIN):
+				# na beira de uma boca ou de uma peça ela para (nas bocas o corpo todo; nas peças, até a cabeça)
+				if not _body_over_tunnel(next, CRAWL_TUNNEL_MARGIN) and not _head_in_piece(next, to.normalized()):
 					global_position += step
 				_face_target(delta, 6.0)
 		global_position.y = 0.0

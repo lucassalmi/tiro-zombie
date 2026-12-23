@@ -27,7 +27,9 @@ func _initialize() -> void:
 	_test_mesh_inside()
 	await _test_soldier_stays_out()
 	await _test_outside_wall()
+	await _test_zombie_inside_wall()
 	await _test_crawl_stays_out()
+	await _test_crawl_beside_piece()
 	await _test_heli_pods()
 	finish()
 
@@ -157,7 +159,7 @@ func _test_crawl_stays_out() -> void:
 			_place(soldier)
 			await physics_frame
 			guard += 1
-		z.global_position = center - normal * (thick / 2.0 + 0.5)
+		z.global_position = center - normal * (thick / 2.0 + 1.0)
 		z.explode_damage(z.hp + 1.0, -normal * 2.0)
 		var inside := 0
 		var frames := 0
@@ -166,10 +168,46 @@ func _test_crawl_stays_out() -> void:
 			await physics_frame
 			frames += 1
 			if is_instance_valid(z):
-				inside += int(ArenaLayout.in_footprint(o, z.global_position, 0.0))
-		check(frames > 60 and inside == 0, "%s: a metade rastejando não entra na peça (%d de %d quadros dentro)" % [o["id"], inside, frames])
+				var head := z.global_position + (soldier - z.global_position).normalized() * 0.6
+				inside += int(ArenaLayout.in_footprint(o, z.global_position, 0.0) or ArenaLayout.in_footprint(o, head, 0.0))
+		check(frames > 60 and inside == 0, "%s: nem o quadril nem a cabeça da metade rastejando entram na peça (%d de %d quadros dentro)" % [o["id"], inside, frames])
 		if is_instance_valid(z):
 			z.free()
+
+## Empurrado pela horda contra a quina, o infectado ia parar do lado de fora do muro e ficava lá para sempre.
+func _test_zombie_inside_wall() -> void:
+	var lim := ArenaLayout.HALF_SIZE - Zombie.BODY_RADIUS + 0.01
+	for at: Vector3 in [Vector3(27.95, 0, 27.95), Vector3(-27.95, 0, 4), Vector3(10, 0, -27.95)]:
+		_place(Vector3.ZERO)
+		var z: Zombie = main._make_zombie(Vector3(at.x * 0.9, 0, at.z * 0.9))
+		z.state = "walk"
+		z.global_position = at
+		var worst := 0.0
+		for f in 20:
+			z._knock = at.normalized() * 12.0
+			await physics_frame
+			worst = maxf(worst, maxf(absf(z.global_position.x), absf(z.global_position.z)) if f > 0 else 0.0)
+		check(worst <= lim, "infectado empurrado contra o muro em %s não passa da face (%.2f)" % [str(at), worst])
+		z.free()
+
+## Morto rente a uma peça, com o soldado do lado aberto, ele rasteja: não fica congelado.
+func _test_crawl_beside_piece() -> void:
+	for o in ArenaLayout.OBSTACLES:
+		var part: Dictionary = ArenaLayout.boxes(o)[0]
+		var size: Vector3 = part["size"]
+		var normal: Vector3 = Basis(Vector3.UP, deg_to_rad(part["rot_y"])) * (Vector3.RIGHT if size.x < size.z else Vector3.BACK)
+		var start: Vector3 = (part["pos"] as Vector3) + normal * (minf(size.x, size.z) / 2.0 + 0.1)
+		var soldier := start + normal * 2.5
+		_place(soldier)
+		var z: Zombie = main._make_zombie(start)
+		z.state = "crawl"
+		z._t = 0.0
+		z.global_position = start
+		for f in 90:
+			_place(soldier)
+			await physics_frame
+		check(z.global_position.distance_to(start) > 0.5, "%s: rente à peça, a metade rasteja para o lado aberto (%.2f m)" % [o["id"], z.global_position.distance_to(start)])
+		z.free()
 
 ## Os casulos das metralhadoras passam 74 cm da cabine: o soldado para neles, e a porta continua ao alcance.
 func _test_heli_pods() -> void:
