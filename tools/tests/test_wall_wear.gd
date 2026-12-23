@@ -19,8 +19,7 @@ func _initialize() -> void:
 
 	var fx := Fx.new()
 	root.add_child(fx)
-	for i in 90:
-		await process_frame
+	await create_timer(2.0).timeout # as partículas do aquecimento somem pelo relógio, não por quadros
 	fx.impact_sparks(Vector3(3, 1, 3), Vector3(0, 0, 1), "stone")
 	var emitters := fx.get_children().filter(func(c: Node) -> bool: return c is CPUParticles3D and (c as Node3D).visible)
 	check(emitters.size() == 3, "os mesmos três emissores (%d)" % emitters.size())

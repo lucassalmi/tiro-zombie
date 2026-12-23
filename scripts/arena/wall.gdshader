@@ -54,7 +54,7 @@ void fragment() {
 	vec2 q = vec2(along, top ? v : h);
 
 	// as 8 leituras
-	vec4 wide = texture(wear_tex, q / 17.0 + vec2(0.21, 0.67)); // 1: tom, reboco, troca, fuligem
+	vec4 wide = texture(wear_tex, q / 17.0 + vec2(0.21, 0.67 + along * 0.0218)); // 1: tom, reboco, troca, fuligem (em diagonal: a volta de 17 m não se repete)
 	vec2 uv_a = vec2(along, v) / tile_meters + vec2(0.0, 0.12);
 	vec2 uv_b = vec2(along, v) / (tile_meters * 1.37) + vec2(0.43, 0.57);
 	float swap = smoothstep(0.38, 0.62, wide.b); // dois tamanhos de concreto trocados: a sujeira não se repete
