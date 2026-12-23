@@ -57,7 +57,7 @@ void vertex() {
 void fragment() {
 	vec2 q = vec2(UV.x * 2.0 - 1.0, UV.y); // y: 0 na ponta, 1 no cabo
 	float blade = clamp(q.y / 0.86, 0.0, 1.0);
-	float wide = pow(sin(blade * PI), 0.75) * mix(0.75, 1.0, blade); // oval de ponta fina
+	float wide = pow(max(sin(blade * PI), 0.0), 0.75) * mix(0.75, 1.0, blade); // oval de ponta fina
 	bool stem = q.y > 0.82 && abs(q.x) < 0.07;
 	if ((abs(q.x) > wide || q.y > 0.86) && !stem) {
 		discard;
