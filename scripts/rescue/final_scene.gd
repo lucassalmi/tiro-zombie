@@ -14,8 +14,23 @@ const LIFT0 := GSUB + 9.0 # o helicóptero sobe 3 m...
 const LIFT1 := GSUB + 12.0 # ...e daqui vai embora
 const BOMB0 := 25.0 # corta para o bombardeio
 const BOMB_LEAD := 1.4 # o bombardeio já começou faz tanto tempo quando a câmera corta para ele
-## Rajadas do atirador sentado: [primeiro tiro (s na subida_atirador), guinada para o nariz, cano para baixo, tiros]
-const SEATED_BURSTS := [[6.05, 25.0, 11.0, 4], [7.1, 10.0, 14.0, 5], [8.25, 35.0, 9.0, 3]]
+## O atirador sentado: rajadas curtas, só em quem vai chegar nele. Espaçadas enquanto a horda está longe e uma atrás da outra
+## quando ela chega (antes disso, muitas rajadas deixavam pouca gente correndo para baixo dele)
+const SEATED_FROM := GSUB + DoorGunner.SEAT_AIM_T # o primeiro tiro
+const SEATED_CLOSE := GSUB + 8.15 # daqui as rajadas vêm uma atrás da outra
+const SEATED_FAR_GAP := 1.1 # s entre o começo de uma e o da outra, antes disso
+const SEATED_UNTIL := LIFT0 + 1.7 # nenhuma rajada começa depois disto
+const SEATED_BURST_SHOTS := 3
+const SEATED_BURST_PAUSE := 0.22
+const SEATED_AIM_LEAD := 0.25 # escolhe o alvo antes da rajada, para o corpo virar
+const THREAT_UNTIL := LIFT0 + 1.8 # daqui em diante os pés dele passam de 2,3 m do chão: ninguém mais alcança
+const THREAT_REACH := 1.5 # m no chão, de debaixo dos pés: chegar aqui já é encostar
+const AIM_SLACK_DEG := 8.0 # na escolha: o quanto o cano pode sobrar fora da linha
+const AIM_FIRE_DEG := 11.5 # só dispara com o cano a menos disto da linha da bala
+const LEAN_DEG := 8.0 # o quanto o corpo se inclina no assento para o cano acompanhar o alvo
+const CHEST := 1.25 # altura média onde a bala pega
+const AIM_HOLD_FROM := 7.3 # s na subida_atirador: dali a animação anda bem devagar, mirando, até a última rajada
+const AIM_HOLD_SPAN := 0.3
 const SHOT_GAP := 0.09 # a cadência da M4
 const HORDE_A := 40
 ## Quando começa cada tomada: chegar e subir, o atirador subir, a horda chegando, ele atirar sentado, a decolagem, o voo e o
@@ -37,8 +52,9 @@ const RUSH_AT := LIFT0 - 0.4
 const ZOMBIE_REACH := 0.9 # chegou ao ponto da cena
 const ZOMBIE_DIE_SPEED := 1.7 # a queda da morte é lenta: de tiro, ele cai logo
 const SHOT_MAX_DISTANCE := 38.0
-const SHOT_SEATED_ARC := 16.0
 const SHOT_MARGIN := Vector4(0.05, 0.95, 0.14, 0.86) # o que conta como "na tela, entre as faixas": u mín/máx, v mín/máx
+
+signal gunner_fired(target: Zombie) # um tiro do atirador da cena
 
 var main: Node
 var rescue: Rescue
@@ -60,6 +76,7 @@ var _climbing := false
 var _ended := false
 var _aim_target: Zombie
 var _gunner_giro := Helicopter.STAND_GIRO
+var _gunner_lean := 0.0 # graus, sentado: positivo = cano para cima
 var _track: Array[Transform3D] = []
 var _heli_snd: AudioStreamPlayer
 var _shot := -1
@@ -261,20 +278,34 @@ func _plan() -> void:
 		b += GUNNER_BURST_SHOTS * SHOT_GAP + GUNNER_BURST_PAUSE
 	later(TURN_BACK, func() -> void: _aim_target = null)
 	later(VOLTA, func() -> void:
+		_gunner_giro = Helicopter.CLIMB_GIRO
 		gunner.transform = RescuePuppet.root_xf(Helicopter.CLIMB_ROOT, Helicopter.CLIMB_GIRO)
 		gunner.anim.play("r/volta_atirador", 0.0))
 	later(VOLTA + 1.88, func() -> void: gunner_gun.set_mode("hand_r"))
 	later(VOLTA + 2.27, func() -> void: gunner_gun.set_mode("back", 0.45))
 	later(GSUB, func() -> void: gunner.anim.play("r/subida_atirador", 0.0))
 	later(GSUB + 5.3, func() -> void: gunner_gun.set_mode("hands"))
-	for burst: Array in SEATED_BURSTS:
-		var target_ref := [null]
-		for i in int(burst[3]):
-			later(GSUB + burst[0] + i * SHOT_GAP, _fire_seated.bind(burst, i, target_ref))
+	_plan_seated()
 	later(CLIMB, _start_climb)
 	later(RUSH_AT, _rush_under)
 	later(LIFT0, _start_takeoff)
 	later(BOMB0, _start_bombing)
+
+## Sentado na porta: rajadas em quem chega primeiro, com a M4 na mira até a última.
+func _plan_seated() -> void:
+	var b := SEATED_FROM
+	var end := b
+	while b <= SEATED_UNTIL:
+		later(b - SEATED_AIM_LEAD, func() -> void: _aim_target = _pick_threat())
+		for i in SEATED_BURST_SHOTS:
+			later(b + i * SHOT_GAP, _fire_seated.bind(i == SEATED_BURST_SHOTS - 1))
+		end = b + (SEATED_BURST_SHOTS - 1) * SHOT_GAP
+		var close := SEATED_BURST_SHOTS * SHOT_GAP + SEATED_BURST_PAUSE
+		b = b + close if b >= SEATED_CLOSE - 0.001 else minf(b + SEATED_FAR_GAP, SEATED_CLOSE)
+	later(GSUB + AIM_HOLD_FROM, func() -> void: gunner.anim.speed_scale = AIM_HOLD_SPAN / (end - GSUB - AIM_HOLD_FROM))
+	later(end + 0.1, func() -> void:
+		gunner.anim.speed_scale = 1.0
+		_aim_target = null)
 
 ## Escolhe quem o atirador de pé vai derrubar: o mais perto da porta, na frente dele.
 func _aim_next(nearly_out: bool) -> void:
@@ -300,20 +331,52 @@ func _fire_standing(lethal: bool) -> void:
 		return
 	_shoot(gunner_gun.muzzle(), _aim_target, Vector3.ZERO, lethal)
 
-func _fire_seated(burst: Array, i: int, target_ref: Array) -> void:
-	var g := deg_to_rad(burst[1])
-	var c := deg_to_rad(burst[2])
-	var dir: Vector3 = heli.global_transform.basis * Vector3(cos(c) * cos(g), -sin(c), -cos(c) * sin(g))
+func _fire_seated(lethal: bool) -> void:
+	if _aim_target == null or not is_instance_valid(_aim_target) or _aim_target.state == "dead":
+		return
+	var line := _aim_target.global_position + Vector3(0, CHEST, 0) - gunner_gun.muzzle()
+	if rad_to_deg(gunner_gun.gun.global_basis.x.angle_to(line)) <= AIM_FIRE_DEG: # o corpo ainda está virando: espera
+		_fire_standing(lethal)
+
+## Quantos graus o cano precisa subir para apontar para o peito do alvo (negativo = descer).
+func _pitch_error(z: Zombie) -> float:
+	var line := (z.global_position + Vector3(0, CHEST, 0) - gunner_gun.muzzle()).normalized()
+	return rad_to_deg(asin(line.y) - asin(gunner_gun.gun.global_basis.x.normalized().y))
+
+## Quem o atirador sentado derruba: dos que o cano alcança, o que chega primeiro debaixo dos pés dele. Ameaça é quem chega
+## antes de o helicóptero sair do alcance; sem nenhuma, antes da decolagem vale o primeiro a chegar, depois ele não atira.
+func _pick_threat() -> Zombie:
+	var sk := gunner.skel
+	var feet := GunMount.bone_pos(sk, "LeftToeBase").lerp(GunMount.bone_pos(sk, "RightToeBase"), 0.5)
 	var muzzle := gunner_gun.muzzle()
-	if i == 0:
-		target_ref[0] = _nearest_on_line(muzzle, dir, deg_to_rad(SHOT_SEATED_ARC))
-	var z: Zombie = target_ref[0]
-	if z != null and (not is_instance_valid(z) or z.state == "dead"):
-		z = null
-	var ground := Vector3.ZERO
-	if z == null and dir.y < -0.01:
-		ground = muzzle + dir * (muzzle.y / -dir.y)
-	_shoot(muzzle, z, ground, i == int(burst[3]) - 1)
+	var best: Zombie = null
+	var best_score := INF
+	for z: Zombie in _horde:
+		if not is_instance_valid(z) or z.state == "dead":
+			continue
+		if muzzle.distance_to(z.global_position) > SHOT_MAX_DISTANCE or absf(_seat_giro(z) - Helicopter.CLIMB_GIRO) > DoorGunner.SEAT_TURN_DEG + AIM_SLACK_DEG:
+			continue
+		if absf(_pitch_error(z) + _gunner_lean) > LEAN_DEG + AIM_SLACK_DEG:
+			continue
+		var d := Vector2(z.global_position.x - feet.x, z.global_position.z - feet.z).length()
+		var arrive := maxf(0.0, d - THREAT_REACH) / z.speed
+		var threat := arrive <= THREAT_UNTIL - t
+		if not threat and t + SEATED_AIM_LEAD >= LIFT0:
+			continue
+		var score := arrive - (0.1 if _in_shot(z.global_position + Vector3(0, 1.3, 0)) else 0.0) # empate: o que aparece na tela
+		if score < best_score:
+			best_score = score
+			best = z
+	return best
+
+## O giro (sem o limite do assento) que põe o cano em cima do alvo.
+func _seat_giro(z: Zombie) -> float:
+	var inv := heli.global_transform.affine_inverse()
+	var to_local := inv * z.global_position - Helicopter.CLIMB_ROOT
+	var barrel_local := inv.basis * gunner_gun.gun.global_basis.x
+	var barrel_yaw := rad_to_deg(atan2(barrel_local.x, barrel_local.z))
+	var target_yaw := rad_to_deg(atan2(to_local.x, to_local.z))
+	return _gunner_giro + wrapf(target_yaw - barrel_yaw, -180.0, 180.0)
 
 ## O ponto aparece na tela, entre as faixas pretas (com folga)? A conta é feita à mão, com o formato de verdade da tela.
 func _in_shot(p: Vector3) -> bool:
@@ -326,26 +389,6 @@ func _in_shot(p: Vector3) -> bool:
 	var v := 0.5 - 0.5 * (l.y / -l.z) / th
 	return u > SHOT_MARGIN.x and u < SHOT_MARGIN.y and v > SHOT_MARGIN.z and v < SHOT_MARGIN.w
 
-## O infectado mais perto da linha do tiro, entre os que a câmera mostra: o tiro e a queda aparecem na tela.
-func _nearest_on_line(from: Vector3, dir: Vector3, max_angle: float) -> Zombie:
-	var flat := Vector3(dir.x, 0, dir.z).normalized()
-	var best: Zombie = null
-	var best_a := max_angle
-	for z: Zombie in _horde:
-		if not is_instance_valid(z) or z.state == "dead":
-			continue
-		if not (_in_shot(z.global_position + Vector3(0, 0.9, 0)) and _in_shot(z.global_position + Vector3(0, 1.7, 0))):
-			continue
-		var to := z.global_position - from
-		to.y = 0.0
-		if to.length() > SHOT_MAX_DISTANCE:
-			continue
-		var a := flat.angle_to(to.normalized())
-		if a < best_a:
-			best_a = a
-			best = z
-	return best
-
 ## Um tiro da M4 do atirador da cena: o som cai com a distância à câmera; o último tiro de cada alvo o derruba na hora.
 func _shoot(muzzle: Vector3, z: Zombie, ground: Vector3, lethal: bool) -> void:
 	var d := cam.global_position.distance_to(muzzle)
@@ -353,6 +396,7 @@ func _shoot(muzzle: Vector3, z: Zombie, ground: Vector3, lethal: bool) -> void:
 	var damage := DoorGunner.DAMAGE
 	if z != null and lethal:
 		damage = z.hp + 1.0
+	gunner_fired.emit(z)
 	if DoorGunner.shoot(main, muzzle, z, ground, damage, "cine", db, false, gunner_gun.pivot_frame(), gunner_gun.muzzle_node()):
 		z.set_physics_process(false)
 		z.anim.speed_scale = ZOMBIE_DIE_SPEED
@@ -451,8 +495,19 @@ func _update_soldier(delta: float) -> void:
 	soldier.rig.move_speed = lerpf(v0, 1.2, at / CLIMB)
 	soldier.rig.update_rig(delta)
 
-## De pé ao lado da porta: vira o corpo para o alvo, de leve (o cano é quem mira).
+## Vira o corpo para o alvo, de leve (o cano é quem mira): de pé ao lado da porta e, depois de subir, no assento.
 func _update_gunner(delta: float) -> void:
+	if t >= GSUB + 5.3: # sentado, com a M4 nas mãos
+		var seat := Helicopter.CLIMB_GIRO
+		var lean := 0.0
+		if _aim_target != null and is_instance_valid(_aim_target):
+			seat = clampf(_seat_giro(_aim_target), seat - DoorGunner.SEAT_TURN_DEG, seat + DoorGunner.SEAT_TURN_DEG)
+			lean = clampf(_gunner_lean + _pitch_error(_aim_target), -LEAN_DEG, LEAN_DEG)
+		var k := 1.0 - exp(-delta * DoorGunner.TURN_RATE)
+		_gunner_giro = lerpf(_gunner_giro, seat, k)
+		_gunner_lean = lerpf(_gunner_lean, lean, k)
+		_place_seated()
+		return
 	if t >= VOLTA:
 		return
 	var want := Helicopter.STAND_GIRO
@@ -467,6 +522,17 @@ func _update_gunner(delta: float) -> void:
 	var rate := DoorGunner.TURN_RATE if t < TURN_BACK else DoorGunner.TURN_BACK_RATE
 	_gunner_giro = lerpf(_gunner_giro, want, 1.0 - exp(-delta * rate))
 	gunner.transform = RescuePuppet.root_xf(Helicopter.STAND_ROOT, _gunner_giro)
+
+## No assento: gira na raiz da subida e inclina em torno do quadril (que fica no lugar), na direção do cano.
+func _place_seated() -> void:
+	var xf := RescuePuppet.root_xf(Helicopter.CLIMB_ROOT, _gunner_giro)
+	var barrel := heli.global_basis.inverse() * gunner_gun.gun.global_basis.x
+	var axis := Vector3(barrel.x, 0.0, barrel.z).cross(Vector3.UP).normalized()
+	var sk := gunner.skel
+	var bone := sk.get_bone_global_pose(sk.find_bone("mixamorig_Hips")).origin
+	var hips := xf * (gunner.global_transform.affine_inverse() * (sk.global_transform * bone))
+	var tilt := Basis(axis, deg_to_rad(_gunner_lean))
+	gunner.transform = Transform3D(tilt, hips - tilt * hips) * xf
 
 # ---------------------------------------------------------------- câmera
 

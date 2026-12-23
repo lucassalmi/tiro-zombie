@@ -4,6 +4,9 @@ extends "res://tools/tests/test_base.gd"
 ## Rodar com: --fixed-fps 60
 
 const RECORD := "user://teste_cena_final.txt"
+const FEET_CLEAR := 1.2 # m dos pés do atirador sentado: nenhum vivo chega mais perto
+const AIM_MAX_DEG := 12.0 # entre o cano e a linha da bala
+const THREAT_UNTIL := FinalScene.LIFT0 + 1.8 # dali em diante os pés estão fora do alcance
 
 var main: Node
 var p: Player
@@ -82,6 +85,7 @@ func _initialize() -> void:
 	await _test_restart_before_cut()
 	await _test_two_primaries()
 	await _test_cameras_every_corner()
+	await _test_seated_guard()
 	_test_record_label()
 	finish()
 
@@ -236,6 +240,73 @@ func _test_cameras_every_corner() -> void:
 		check(look.dot(want) > 0.9, "tomada 5, canto %d: câmera olha para o helicóptero (%.3f)" % [c, look.dot(want)])
 		check(scene.cam.global_position.distance_to(scene.heli.global_transform.origin) > 3.0, "canto %d: a câmera fica longe" % c)
 	main.start_phase(1)
+
+## Na subida o atirador sentado só atira em quem ameaça encostar: nos 4 cantos ninguém vivo chega aos pés dele nem ao
+## helicóptero, o cano aponta para onde a bala vai e a horda continua correndo para baixo.
+func _test_seated_guard() -> void:
+	for c in 4:
+		main.start_phase(1)
+		seed(3)
+		await _begin(c)
+		var kills_before: int = main.campaign.phase_kills
+		var shots: Array = [] # [t, ângulo, é ameaça]
+		if scene.has_signal("gunner_fired"):
+			scene.connect("gunner_fired", _on_shot.bind(shots))
+		var nearest := 99.0
+		var nearest_t := 0.0
+		var in_hull := 0
+		var under := -1
+		while scene.t < 20.9:
+			await process_frame
+			if scene.t < 13.3:
+				continue
+			var sk: Skeleton3D = scene.gunner.skel
+			var feet := [GunMount.bone_pos(sk, "LeftToeBase"), GunMount.bone_pos(sk, "RightToeBase")]
+			var alive_near := 0
+			for z: Zombie in scene._horde:
+				if not is_instance_valid(z) or z.state == "dead":
+					continue
+				for f: Vector3 in feet:
+					var d := f.distance_to(z.global_position + Vector3(0, clampf(f.y, 0.0, 1.75), 0))
+					if d < nearest:
+						nearest = d
+						nearest_t = scene.t
+				var head := scene.heli.global_transform.affine_inverse() * (z.global_position + Vector3(0, 1.75, 0))
+				if absf(head.x) < 1.7 and head.z > -5.1 and head.z < 2.2 and head.y > 0.0:
+					in_hull += 1
+				var h := scene.heli.global_position
+				if Vector2(z.global_position.x - h.x, z.global_position.z - h.z).length() < 8.0:
+					alive_near += 1
+			if under < 0 and scene.t >= FinalScene.LIFT0 + 1.0:
+				under = alive_near
+		check(nearest >= FEET_CLEAR, "canto %d: ninguém vivo a menos de %.1f m dos pés (%.2f m em t=%.2f)" % [c, FEET_CLEAR, nearest, nearest_t])
+		check(in_hull == 0, "canto %d: ninguém vivo encosta no helicóptero (%d quadros)" % [c, in_hull])
+		check(under >= 3, "canto %d: a horda ainda corre para baixo (%d)" % [c, under])
+		check(main.campaign.phase_kills == kills_before, "canto %d: as mortes não contam" % c)
+		var late := shots.filter(func(s: Array) -> bool: return s[0] >= FinalScene.LIFT0)
+		var idle := late.filter(func(s: Array) -> bool: return not s[2]).size()
+		var worst := 0.0
+		for s: Array in shots:
+			worst = maxf(worst, s[1])
+		check(idle == 0, "canto %d: depois da decolagem só atira em ameaça (%d tiros, %d à toa)" % [c, late.size(), idle])
+		check(not shots.is_empty() and worst <= AIM_MAX_DEG, "canto %d: o cano aponta para a bala (pior %.1f°)" % [c, worst])
+		print("canto %d: pé %.2f m (t %.2f), %d tiros sentado, %d depois de LIFT0, %d mortos na horda, %d por perto, cano %.1f°" % [c, nearest, nearest_t, shots.size(), late.size(), _dead_in_horde(), under, worst])
+	main.start_phase(1)
+
+## Um tiro do atirador sentado: o ângulo do cano com a linha até o peito do alvo, e se o alvo ainda chegaria a tempo.
+func _on_shot(z: Zombie, shots: Array) -> void:
+	if scene.t < FinalScene.GSUB:
+		return
+	if z == null:
+		shots.append([scene.t, 180.0, false])
+		return
+	var muzzle: Vector3 = scene.gunner_gun.muzzle()
+	var line := z.global_position + Vector3(0, 1.25, 0) - muzzle
+	var sk: Skeleton3D = scene.gunner.skel
+	var foot := GunMount.bone_pos(sk, "LeftToeBase").lerp(GunMount.bone_pos(sk, "RightToeBase"), 0.5)
+	var d := Vector2(z.global_position.x - foot.x, z.global_position.z - foot.z).length()
+	var threat := (d - FEET_CLEAR) / z.speed <= THREAT_UNTIL - scene.t + 0.4 # 0,4: o alvo é escolhido um pouco antes
+	shots.append([scene.t, rad_to_deg(scene.gunner_gun.gun.global_basis.x.angle_to(line)), threat])
 
 func _test_record_label() -> void:
 	check(HudLogic.record_label(8) == "RESGATADO", "o recorde 8 se chama RESGATADO (%s)" % HudLogic.record_label(8))
