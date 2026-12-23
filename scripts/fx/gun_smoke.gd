@@ -25,9 +25,11 @@ const HEAT_SHOTS := 12.0 # tiros para o fio do fuzil chegar ao máximo
 const SMOOTH := 3 # passadas que arredondam o caminho (a boca não sai do lugar)
 const SHORT := 0.55 # pedaço menor que isto vezes a largura se junta ao vizinho: curto e largo, virava espeto
 const PIECE := 0.09 # m: pedaço maior que isto é partido em dois, pela curva
-const JUMP := 1.2 # m num quadro: a arma foi teletransportada, o fio não vai junto
+# m num quadro: a arma foi teletransportada, o fio não vai junto. Virar a mira de uma vez leva a boca para o outro
+# lado do soldado (perto de 1,5 m num quadro lento): isso ainda é a arma andando
+const JUMP := 2.5
 const OPACITY := 1.0
-const NIGHT_LIGHT := 0.55 # o quanto do cinza sobra de noite: sem luz própria, não pode acender no escuro
+const NIGHT_LIGHT := 0.22 # o quanto do cinza sobra de noite: sem luz própria, não pode acender no escuro
 ## strength = densidade; width = largura da fita; time = s depois do último tiro até a boca parar; blow = sopro.
 const KINDS := {
 	"pistol": {"strength": Vector2(0.5, 0.6), "width": 0.8, "time": Vector2(1.05, 1.15), "blow": 1.0},
@@ -59,6 +61,9 @@ class Strand:
 	var since := 0.0 # s desde o último tiro
 	var strength := 0.0
 	var speed := 0.0 # m/s da boca, amaciada
+	var velocity := Vector3.ZERO # da boca, para o pedaço novo
+	var physical := false # quem leva a arma anda nos passos da física
+	var tick := 0 # o passo da física da última conta da velocidade
 	var acc := 0.0
 	var loose := 0.0 # s desde que a boca parou
 	var head := 0 # o ponto mais novo, no anel
@@ -121,6 +126,9 @@ func shot(t: Transform3D, muzzle: Node3D = null, kind := "rifle") -> void:
 		s.shots = 0
 		s.strength = 0.0
 		s.speed = 0.0
+		s.velocity = Vector3.ZERO
+		s.physical = _on_body(muzzle)
+		s.tick = Engine.get_physics_frames()
 		s.has_mouth = muzzle != null
 		s.mouth = muzzle
 		if muzzle != null:
@@ -211,7 +219,10 @@ func _advance(s: Strand, delta: float) -> void:
 	var shift := Vector3.ZERO
 	if s.attached:
 		shift = _track(s)
-		s.speed = lerpf(s.speed, shift.length() / maxf(delta, 0.001), 1.0 - exp(-12.0 * delta))
+		_measure(s, shift, delta)
+		if not s.emitting:
+			shift = Vector3.ZERO # nada saiu ainda para ir junto
+		s.speed = lerpf(s.speed, s.velocity.length() if s.emitting else 0.0, 1.0 - exp(-12.0 * delta))
 	else:
 		s.loose += delta
 	var air := 1.0 - exp(-DRAG * delta)
@@ -247,7 +258,7 @@ func _advance(s: Strand, delta: float) -> void:
 		if s.has_mouth:
 			forward = (s.mouth as Node3D).global_basis * forward
 		var jitter := Vector3(randf_range(-0.05, 0.05), randf_range(-0.03, 0.06), randf_range(-0.05, 0.05))
-		var carried := (shift / maxf(delta, 0.001) * DRAGGED).limit_length(3.0)
+		var carried := (s.velocity * DRAGGED).limit_length(3.0)
 		s.add(s.at, forward.normalized() * BLOW * float(look["blow"]) + carried + jitter, _clock, s.strength / (1.0 + DILUTE * s.speed))
 
 ## Acha a boca deste quadro e diz quanto ela andou. Arma trocada, guardada ou fora de cena: a boca solta o fio.
@@ -266,7 +277,27 @@ func _track(s: Strand) -> Vector3:
 		s.release()
 		return Vector3.ZERO
 	s.at = mouth.global_position
-	return moved if s.emitting else Vector3.ZERO
+	return moved
+
+## A velocidade da boca. O soldado anda em passos de 1/60 s, que caem nos quadros de forma desigual (nenhum, um ou
+## dois por quadro): dividir o que andou pelo tempo do quadro dava um embalo diferente a cada pedaço. Para ele a
+## conta é pelo tempo dos passos; quem anda a cada quadro (o atirador), pelo tempo do quadro.
+func _measure(s: Strand, moved: Vector3, delta: float) -> void:
+	if not s.physical:
+		s.velocity = moved / maxf(delta, 0.001)
+		return
+	var ticks := Engine.get_physics_frames() - s.tick
+	if ticks > 0:
+		s.velocity = moved / (ticks * get_physics_process_delta_time())
+		s.tick += ticks
+
+## A boca é de um corpo da física (o soldado)?
+func _on_body(node: Node) -> bool:
+	while node != null:
+		if node is CharacterBody3D:
+			return true
+		node = node.get_parent()
+	return false
 
 ## Escreve os pedaços do fio a partir da vaga `used`; devolve a próxima vaga livre.
 func _draw(s: Strand, used: int) -> int:

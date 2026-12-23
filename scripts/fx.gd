@@ -149,10 +149,17 @@ func _process(delta: float) -> void:
 			if k.left <= 0.0:
 				k.node.visible = false # parada e à vista, a partícula desenharia lixo no Vulkan
 				continue
-			if is_instance_valid(k.follow) and k.follow.is_inside_tree():
-				k.node.position = k.follow.global_position
 			if k.fade > 0.0:
 				(k.node as OmniLight3D).light_energy = k.fade * k.left / k.life
+	# duas vezes adiado: depois de o helicóptero andar e de a animação pôr a arma nas mãos do atirador
+	_follow.call_deferred.call_deferred()
+
+## O clarão e a luz vão para onde a boca está no quadro que vai ser desenhado.
+func _follow() -> void:
+	for kind: String in _pools:
+		for k: Kept in _pools[kind]:
+			if k.left > 0.0 and is_instance_valid(k.follow) and k.follow.is_inside_tree():
+				k.node.position = k.follow.global_position
 
 ## Um efeito parado deste tipo (ou o mais antigo, ou um novo), já em pos, visível e marcado por life segundos.
 func _take(kind: String, make: Callable, pos: Vector3, life: float) -> Kept:

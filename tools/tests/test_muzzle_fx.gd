@@ -14,7 +14,7 @@ class Probe extends Node:
 		if measure.is_valid():
 			var m := measure
 			measure = Callable()
-			m.call()
+			m.call_deferred.call_deferred() # no fim do quadro: o clarão só vai para a boca depois de tudo se mexer
 
 func _frames(n: int) -> void:
 	for i in n:

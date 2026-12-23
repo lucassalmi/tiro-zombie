@@ -28,6 +28,15 @@ class Probe extends Node:
 
 var probe: Probe
 
+## Mexe um nó depois do Fx no quadro, como o resgate faz com o helicóptero.
+class Mover extends Node:
+	var move := Callable()
+	func _init() -> void:
+		process_priority = 10
+	func _process(_delta: float) -> void:
+		if move.is_valid():
+			move.call()
+
 func _frames(n: int) -> void:
 	for i in n:
 		_angle += _turn / 60.0
@@ -61,6 +70,8 @@ func _initialize() -> void:
 	await _check_stops()
 	await _check_two_muzzles()
 	await _check_door_gunner()
+	await _check_frame_rates()
+	_check_night()
 	main.queue_free()
 	await process_frame
 	finish()
@@ -291,6 +302,97 @@ func _check_door_gunner() -> void:
 				seen[1] += 1)
 	print("  raiz-boca atirador %.1f cm" % (seen[0] * 100.0))
 	check(seen[1] >= 40 and seen[0] < TOLERANCE, "atirador: a raiz fica na boca (%d quadros, %.1f cm)" % [seen[1], seen[0] * 100.0])
+	await _check_flash_on_gun(heli, gun, tip, to)
 	gun.queue_free()
 	heli.queue_free()
 	await _frames(180)
+
+## O clarão dele fica no cano no quadro desenhado, com o helicóptero andando.
+func _check_flash_on_gun(heli: Helicopter, gun: DoorGunner, tip: Node3D, to: Vector3) -> void:
+	await _frames(30)
+	var mover := Mover.new()
+	mover.move = func() -> void:
+		heli.position += Vector3(0.09, 0.02, 0.03)
+		heli.rotate_y(0.01)
+	root.add_child(mover)
+	var seen := [0.0, 0]
+	var at_draw := func() -> void:
+		for k in fx.get_children():
+			if k is MeshInstance3D and k.visible and k.has_meta("muzzle") and k.global_position.y > -1.0:
+				seen[0] = maxf(seen[0], k.global_position.distance_to(gun.mount.muzzle()))
+				seen[1] += 1
+	for i in 48:
+		if i % 8 == 0:
+			DoorGunner.shoot(main, gun.mount.muzzle(), null, to, 20.0, "cine", -30.0, false, gun.mount.pivot_frame(), tip)
+		# depois de todas as contas do fim do quadro (sem janela não há o aviso de "vou desenhar")
+		await _measured(func() -> void: at_draw.call_deferred.call_deferred())
+	mover.queue_free()
+	print("  clarão-boca atirador %.1f cm (%d quadros)" % [seen[0] * 100.0, seen[1]])
+	check(seen[1] >= 10 and seen[0] < TOLERANCE, "atirador: o clarão fica no cano (%d quadros, %.1f cm)" % [seen[1], seen[0] * 100.0])
+
+## O jogo rodando a `fps` quadros por segundo: o tempo de cada quadro muda e a física continua em passos de 1/60 s,
+## como no jogo (com --fixed-fps 60, cada quadro vale 1/60 s vezes a escala de tempo). 60 volta ao normal.
+func _set_fps(fps: int) -> void:
+	Engine.time_scale = 60.0 / fps
+	Engine.physics_ticks_per_second = roundi(60.0 * 60.0 / fps)
+
+## Abaixo e acima de 60 q/s: virar a mira de uma vez não solta o fio, e o fio sai do cano sempre com o mesmo embalo.
+func _check_frame_rates() -> void:
+	p.global_position = Vector3(-5, 0, 0)
+	for gun: String in ["rifle", "ak"]:
+		_set_fps(30)
+		_angle = 0.0
+		_arm(gun)
+		await _frames(30)
+		await _burst(4)
+		await _frames(10)
+		var before := p.rig.muzzle.global_position
+		_angle += PI
+		var seen := [0.0, 0, before] # maior salto da boca, quadros sem raiz, a boca no quadro anterior
+		for i in 8:
+			await _measured(func() -> void:
+				var here := p.rig.muzzle.global_position
+				seen[0] = maxf(seen[0], here.distance_to(seen[2]))
+				seen[2] = here
+				var at := smoke.root_of(p.rig.muzzle)
+				if at == Vector3.INF or at.distance_to(here) > TOLERANCE:
+					seen[1] += 1)
+		check(seen[0] > 1.0 and seen[1] == 0, "%s a 30 q/s, meia volta de uma vez: o fio continua no cano (salto %.2f m, %d quadros sem raiz)" % [gun, seen[0], seen[1]])
+		_set_fps(60)
+		await _frames(180)
+	for fps: int in [45, 60, 144]:
+		_set_fps(fps)
+		p.global_position = Vector3(-8, 0, 0)
+		_angle = 0.0
+		_arm("rifle")
+		await _frames(30)
+		Input.action_press("move_right")
+		await _frames(fps) # já no passo de sempre
+		await _burst(4)
+		var speeds: Array[float] = []
+		var last := [-1.0]
+		for i in int(0.9 * fps):
+			await _measured(func() -> void:
+				for s in smoke._strands:
+					if s.used and s.emitting and absf(s.born[s.head] - smoke._clock) < 0.001 and s.born[s.head] != last[0]:
+						last[0] = s.born[s.head]
+						speeds.append(s.vel[s.head].x)) # o soldado anda no +X: é o embalo que o pedaço leva
+		_release()
+		speeds = speeds.slice(3)
+		var low: float = speeds.min()
+		var high: float = speeds.max()
+		print("  embalo do pedaço novo a %d q/s: de %.2f a %.2f m/s (%d pedaços)" % [fps, low, high, speeds.size()])
+		check(speeds.size() > 15 and high - low < 0.6, "%d q/s andando: os pedaços saem com o mesmo embalo (%.2f a %.2f m/s)" % [fps, low, high])
+		_set_fps(60)
+		await _frames(180)
+
+## De noite a fumaça não acende: a cor dela (sem luz própria) fica perto do cinza do chão no escuro.
+func _check_night() -> void:
+	var mat := smoke.material_override as ShaderMaterial
+	smoke.night(true)
+	var found := RegEx.create_from_string("u_color : source_color = vec3\\(([0-9.]+), ([0-9.]+), ([0-9.]+)\\)").search(GunSmoke.SHADER.code)
+	var gray := Color(float(found.get_string(1)), float(found.get_string(2)), float(found.get_string(3))).srgb_to_linear()
+	var lit := gray * float(mat.get_shader_parameter("u_light"))
+	var seen := lit.linear_to_srgb().get_luminance() * 255.0
+	check(seen > 45.0 and seen < 95.0, "de noite a fumaça não acende (cinza %.0f de 255)" % seen)
+	smoke.night(p.flashlight_on)
