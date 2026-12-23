@@ -13,7 +13,8 @@ const PATCH_EDGE_JITTER := 0.8 # a borda das manchas de grama varia até isso (m
 const MAX_PATCHES := 40 # tamanho do array de manchas no shader (a tabela tem que caber)
 const MAX_HOLES := 4 # buracos no chão (um por boca de túnel); o shader tem este tamanho
 
-## Asfalto escuro e rachado e manchas de grama nas rachaduras.
+## Asfalto escuro e rachado e manchas de grama nas rachaduras. Com chuva ("wet"), molha: escurece, alisa (os postes e a
+## lanterna brilham nele) e junta poças rasas no concreto. Só cor e aspereza, sem reflexo de tela.
 const SHADER := """
 shader_type spatial;
 render_mode diffuse_burley;
@@ -29,6 +30,11 @@ uniform vec4 patches[%MAXP%]; // x, z, raio, 0
 uniform int patch_count;
 uniform vec4 holes[%MAXH%]; // buracos da escada dos túneis: x mínimo, z mínimo, x máximo, z máximo
 uniform int hole_count;
+uniform float wet = 0.0; // 0 = seco, 1 = encharcado
+const vec3 WATER = vec3(0.075, 0.095, 0.125); // a poça: cinza azulado, um pouco mais claro que o asfalto (buraco não é)
+// lisa o bastante para pegar o brilho dos postes, sem virar espelho: espelho faz uma bola de luz que parece item
+const float PUDDLE_ROUGH = 0.42;
+const float PUDDLE_SPECULAR = 0.25;
 const float CRACK_SCALE = 0.22;   // tamanho das placas (menor = placas maiores)
 const float CRACK_WIDTH = 0.055;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -36,6 +42,17 @@ vec2 hash2(vec2 p) { return vec2(hash(p), hash(p + 19.19)); }
 float vnoise(vec2 p) {
 	vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
 	return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+// o mesmo ruído com sorteio por número inteiro: o de seno deixa degraus quadrados, que a borda da poça mostraria
+float ihash(vec2 p) {
+	uvec2 q = uvec2(ivec2(p) + ivec2(32768));
+	uint x = (q.x * 1597334677u) ^ (q.y * 3812015801u);
+	x *= 2654435761u;
+	return float(x >> 8u) / 16777215.0;
+}
+float smooth_noise(vec2 p) {
+	vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(ihash(i), ihash(i + vec2(1.0, 0.0)), f.x), mix(ihash(i + vec2(0.0, 1.0)), ihash(i + vec2(1.0, 1.0)), f.x), f.y);
 }
 // distância até a borda entre placas (linhas de rachadura)
 float crack_edge(vec2 p) {
@@ -90,8 +107,24 @@ void fragment() {
 		float broken = vnoise(vec2(p.x + wpos.y, p.y - wpos.y) * 7.0);
 		col = model_up < -0.7 ? mix(SOIL * 0.8, SOIL * 1.6, broken) : mix(SOIL * 2.0, ASPHALT * 1.5, broken);
 	}
+	float rough = 0.9;
+	float spec = 0.5;
+	if (wet > 0.0) {
+		float top = step(0.7, model_up);
+		float stone = (1.0 - pmask) * top; // concreto: molha mais que a terra e é onde a água empoça
+		col *= 1.0 - wet * mix(0.14, 0.24, stone);
+		rough = mix(0.9, mix(0.72, 0.5, stone), wet);
+		// poças de borda irregular, que crescem enquanto o chão molha
+		float low = smooth_noise(p * 0.23 + 31.0) * 0.72 + smooth_noise(p * 0.9 + 5.0) * 0.28;
+		float level = mix(0.82, 0.60, wet);
+		float puddle = smoothstep(level, level + 0.04, low) * stone * smoothstep(0.0, 0.35, wet);
+		col = mix(col, WATER, puddle * 0.7);
+		rough = mix(rough, PUDDLE_ROUGH, puddle);
+		spec = mix(0.5, PUDDLE_SPECULAR, puddle);
+	}
 	ALBEDO = col;
-	ROUGHNESS = 0.9;
+	ROUGHNESS = rough;
+	SPECULAR = spec;
 }
 """
 
@@ -119,6 +152,17 @@ void fragment() {
 """
 
 var material: ShaderMaterial # o desenho do chão de dentro (as placas da terra que se abre usam o mesmo)
+
+var wet := 0.0 # quanto o chão está molhado agora
+
+## O quanto o chão fica molhado com a chuva nesta força: a moderada já molha bem.
+static func wetness(rain_strength: float) -> float:
+	return pow(clampf(rain_strength, 0.0, 1.0), 0.6)
+
+## A chuva molha e seca o chão junto com a força (ArenaLighting).
+func set_rain(rain_strength: float) -> void:
+	wet = wetness(rain_strength)
+	material.set_shader_parameter("wet", wet)
 
 func build() -> void:
 	var half := ArenaLayout.HALF_SIZE
@@ -156,6 +200,7 @@ func build() -> void:
 	smat.set_shader_parameter("holes", holes)
 	smat.set_shader_parameter("hole_count", ArenaLayout.TUNNELS.size())
 	fmesh.material_override = smat
+	set_rain(0.0)
 	floor_body.add_child(fmesh)
 	_build_outside()
 

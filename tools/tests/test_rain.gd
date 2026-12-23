@@ -51,6 +51,13 @@ func _check_force(v: float, when: String) -> void:
 		check(not rain.visible and _shown("Drops") == 0 and _shown("Splashes") == 0, "%s: nada desenhado" % when)
 	else:
 		check(rain.visible and _shown("Drops") > 0 and _shown("Splashes") > 0, "%s: gotas e respingos na tela" % when)
+	_check_ground(when)
+
+## O chão molha e seca junto com a força.
+func _check_ground(when: String) -> void:
+	var wet = main.arena.ground.material.get_shader_parameter("wet")
+	var want := ArenaGround.wetness(rain.strength)
+	check(wet != null and absf(float(wet) - want) < 0.001, "%s: chão com %s de molhado (esperava %.2f)" % [when, str(wet), want])
 
 func _initialize() -> void:
 	await process_frame
@@ -62,6 +69,7 @@ func _initialize() -> void:
 		finish()
 		return
 	_test_parts()
+	_test_wet()
 	_test_phases()
 	_test_amounts()
 	await _test_blend()
@@ -81,6 +89,19 @@ func _test_parts() -> void:
 		var m := _part(n)
 		check(m.multimesh.mesh.get_surface_count() == 1, "%s: uma chamada de desenho" % n)
 		check(m.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "%s: sem sombra" % n)
+
+## Seco sem chuva, molhado já na chuva moderada, sempre mais quanto mais forte; sem reflexo de tela.
+func _test_wet() -> void:
+	check(ArenaGround.wetness(0.0) == 0.0 and is_equal_approx(ArenaGround.wetness(1.0), 1.0), "seco com 0, encharcado com 1")
+	check(ArenaGround.wetness(0.5) > 0.5, "na chuva moderada o chão já está molhado (%.2f)" % ArenaGround.wetness(0.5))
+	var last := 0.0
+	for i in range(1, 11):
+		var w := ArenaGround.wetness(i / 10.0)
+		check(w > last, "mais força, mais molhado (%.1f)" % (i / 10.0))
+		last = w
+	var code: String = main.arena.ground.material.shader.code
+	for bad in ["SCREEN_TEXTURE", "DEPTH_TEXTURE", "hint_screen", "hint_depth"]:
+		check(not code.contains(bad), "o chão não usa %s" % bad)
 
 func _test_phases() -> void:
 	for n in range(1, 8):

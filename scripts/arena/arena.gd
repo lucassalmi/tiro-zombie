@@ -37,6 +37,7 @@ func build() -> void:
 	lighting = ArenaLighting.new()
 	lighting.name = "Lighting"
 	lighting.wall_material = _wall_material
+	lighting.ground = ground
 	add_child(lighting)
 	lighting.build()
 

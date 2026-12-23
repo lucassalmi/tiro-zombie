@@ -44,6 +44,7 @@ var center_lights: Array[OmniLight3D] = []
 var post_lights: Array[OmniLight3D] = []
 var flicker_light: OmniLight3D
 var wall_material: StandardMaterial3D # a Arena entrega antes do build
+var ground: ArenaGround # a Arena entrega antes do build (a chuva molha o chão)
 var lamps := 1.0 # o quanto as luzes estão acesas agora (0 a 1)
 var current: Dictionary # a hora que está na tela
 var fireflies: Fireflies
@@ -155,6 +156,8 @@ func apply(h: Dictionary) -> void:
 	fireflies.visible = lamps >= FIREFLY_MIN_LAMPS
 	rain.set_light(h)
 	rain.set_strength(h["rain"])
+	if ground != null:
+		ground.set_rain(h["rain"])
 
 ## A hora da fase, na hora (cancela uma troca em andamento).
 func set_hour(phase: int) -> void:
