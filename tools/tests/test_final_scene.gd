@@ -6,7 +6,7 @@ extends "res://tools/tests/test_base.gd"
 const RECORD := "user://teste_cena_final.txt"
 const FEET_CLEAR := 1.2 # m dos pés do atirador sentado: nenhum vivo chega mais perto
 const AIM_MAX_DEG := 12.0 # entre o cano e a linha da bala
-const THREAT_UNTIL := FinalScene.LIFT0 + 1.8 # dali em diante os pés estão fora do alcance
+const THREAT_UNTIL := FinalScene.THREAT_UNTIL # a conta da cena: até os pés passarem da cabeça (1,75) + FEET_CLEAR
 
 var main: Node
 var p: Player

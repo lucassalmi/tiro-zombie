@@ -17,13 +17,20 @@ const BOMB_LEAD := 1.4 # o bombardeio já começou faz tanto tempo quando a câm
 ## O atirador sentado: rajadas curtas, só em quem vai chegar nele. Espaçadas enquanto a horda está longe e uma atrás da outra
 ## quando ela chega (antes disso, muitas rajadas deixavam pouca gente correndo para baixo dele)
 const SEATED_FROM := GSUB + DoorGunner.SEAT_AIM_T # o primeiro tiro
-const SEATED_CLOSE := GSUB + 8.15 # daqui as rajadas vêm uma atrás da outra
+const SEATED_CLOSE := GSUB + 7.66 # daqui as rajadas vêm uma atrás da outra (cedo: de perto e de cima o cano já não alcança)
 const SEATED_FAR_GAP := 1.1 # s entre o começo de uma e o da outra, antes disso
-const SEATED_UNTIL := LIFT0 + 1.7 # nenhuma rajada começa depois disto
+const SEATED_UNTIL := THREAT_UNTIL # nenhuma rajada começa depois disto
 const SEATED_BURST_SHOTS := 3
 const SEATED_BURST_PAUSE := 0.22
 const SEATED_AIM_LEAD := 0.25 # escolhe o alvo antes da rajada, para o corpo virar
-const THREAT_UNTIL := LIFT0 + 1.8 # daqui em diante os pés dele passam de 2,3 m do chão: ninguém mais alcança
+## Até quando alguém no chão ainda alcança os pés dele: a cabeça fica a HEAD_HEIGHT, então só com os pés a mais de
+## HEAD_HEIGHT + FEET_CLEAR ninguém chega a FEET_CLEAR. A subida do começo é RISE_HEIGHT * smoothstep(t / RISE_TIME); a conta
+## aqui é a volta dela
+const HEAD_HEIGHT := 1.75
+const FEET_CLEAR := 1.2 # m: mais perto que isto dos pés é encostar
+const SEAT_FEET_UP := 0.5 # os pés dele, sentado, com o helicóptero no chão
+const OUT_OF_REACH_RISE := (HEAD_HEIGHT + FEET_CLEAR - SEAT_FEET_UP) / Helicopter.RISE_HEIGHT # parte da subida de 3 m
+const THREAT_UNTIL := LIFT0 + Helicopter.RISE_TIME * (0.5 - sin(asin(1.0 - 2.0 * OUT_OF_REACH_RISE) / 3.0))
 const THREAT_REACH := 1.5 # m no chão, de debaixo dos pés: chegar aqui já é encostar
 const AIM_SLACK_DEG := 8.0 # na escolha: o quanto o cano pode sobrar fora da linha
 const AIM_FIRE_DEG := 11.5 # só dispara com o cano a menos disto da linha da bala
