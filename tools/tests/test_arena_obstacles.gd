@@ -5,37 +5,17 @@ const MODEL_OVER := 0.3 # o que se vê pode passar até isso da colisão
 const COLLISION_OVER := 0.5 # e a colisão pode passar até isso do que se vê
 const TALL_MODEL_MIN := 1.8
 const LOW_MODEL_MAX := 1.25 # o tiro sai a 1,35 m
-const CAMO_MATERIAL := "CamoAzul" # camuflado azul-noturno, discreto
-const CAMO_MAX_LUM := 0.2
-const CAMO_MIN_SPREAD := 0.03 # entre os tons claros e escuros, para o desenho aparecer
-const CAMO_MAX_SPREAD := 0.1 # e sem exagero
-const CAMO_MIN_BLUE := 0.07 # quanto o azul passa do vermelho
+const CAMO_MATERIAL := "CamoSelva" # camuflado de selva (verde, marrom, areia e quase preto)
 const BULLET_HEIGHT := 1.35 # altura do tiro
 const SAMPLE_STEP := 0.1
 const SAMPLE_REACH := 2 # passos de folga (0,2 m) entre onde se vê e onde o tiro bate
 
-## A lataria da caminhonete usa um camuflado azul-noturno: escuro, azulado e discreto.
-func _check_navy_camo(body: Node3D) -> void:
+## A lataria da caminhonete usa o camuflado de selva.
+func _check_jungle_body(body: Node3D) -> void:
 	var mat := _material(body, CAMO_MATERIAL)
-	check(mat != null and mat.albedo_texture != null, "caminhonete: a lataria usa o camuflado (material %s)" % CAMO_MATERIAL)
-	if mat == null or mat.albedo_texture == null:
-		return
-	var image := mat.albedo_texture.get_image()
-	if image.is_compressed():
-		image.decompress()
-	var lums: Array = []
-	var blue := 0.0
-	for y in range(0, image.get_height(), 4):
-		for x in range(0, image.get_width(), 4):
-			var c := image.get_pixel(x, y)
-			lums.append(c.get_luminance())
-			blue += c.b - c.r
-	lums.sort()
-	var mean: float = lums.reduce(func(a: float, b: float) -> float: return a + b, 0.0) / lums.size()
-	var spread: float = lums[int(lums.size() * 0.9)] - lums[int(lums.size() * 0.1)]
-	check(mean <= CAMO_MAX_LUM, "camuflado: escuro (brilho médio %.2f)" % mean)
-	check(spread >= CAMO_MIN_SPREAD and spread <= CAMO_MAX_SPREAD, "camuflado: aparece sem exagero (diferença %.2f)" % spread)
-	check(blue / lums.size() >= CAMO_MIN_BLUE, "camuflado: azul-noturno (%.3f)" % (blue / lums.size()))
+	check(mat != null, "caminhonete: a lataria usa o camuflado (material %s)" % CAMO_MATERIAL)
+	if mat != null:
+		check_jungle_camo(mat.albedo_texture, "caminhonete")
 
 ## Faróis e lanternas apagados: sem brilho próprio; o farol é vidro escuro e a lanterna, vermelha.
 func _check_lights_off(body: Node3D) -> void:
@@ -165,7 +145,7 @@ func _initialize() -> void:
 	check(ids == ["carro", "barris", "container", "sacos", "barreira", "caixotes"], "os obstáculos do posto (%s)" % str(ids))
 	check(obs[0]["pos"] == Vector3(5, 0, -18) and obs[2]["pos"] == Vector3(-5, 0, 18), "caminhonete e container nos lugares de sempre")
 	var car: Node3D = main.arena.get_node("carro")
-	_check_navy_camo(car)
+	_check_jungle_body(car)
 	_check_lights_off(car)
 	_check_rear_gun(car)
 

@@ -388,8 +388,9 @@ def truck():
     camo_material = len(doc["materials"]) - 1
     # a pá de aço da frente (a chapa inclinada com rebites e a lâmina com nervuras) é toda preta (pedido do Lucas, 23/12)
     plow = plow_of(index, position)
+    # puxado um pouco para o azul e meio metálico: com o sol quente do jogo, um preto neutro fosco fica marrom
     doc["materials"].append({"name": "PaPreta", "doubleSided": True, "pbrMetallicRoughness":
-        {"baseColorFactor": [.024, .024, .027, 1], "metallicFactor": .5, "roughnessFactor": .4}})
+        {"baseColorFactor": [.012, .016, .027, 1], "metallicFactor": .6, "roughnessFactor": .5}})
     camo_prim, rgb = new_primitive(doc, views, body, index[painted & ~plow], size, camo_material)
     plow_prim = {"attributes": dict(body["attributes"]), "material": len(doc["materials"]) - 1,
         "indices": add_accessor(doc, views, index[plow].reshape(-1, 1), "SCALAR", 5125, 34963)}

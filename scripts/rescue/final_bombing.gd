@@ -5,7 +5,7 @@ extends Node3D
 ## menos a horda da segunda parte, que fica em `zombies_node` (onde o jogo guarda os infectados).
 
 const SND := "res://assets/resgate/sons/"
-const JET_SCENE := "res://assets/resgate/f35_camo_azul.glb"
+const JET_SCENE := "res://assets/resgate/f35_camo_selva.glb"
 const ZOMBIES := 80
 const PLAYER_SPOT := Vector3(-3, 0, 2)
 const CAM_POS := Vector3(0, 52, 34)

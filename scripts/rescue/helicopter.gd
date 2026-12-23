@@ -1,11 +1,11 @@
 class_name Helicopter
 extends Node3D
-## O helicóptero do resgate (UH-1Y camuflado azul-noturno): modelo, hélices que viram disco borrado, piloto, som em
+## O helicóptero do resgate (UH-1Y camuflado de selva): modelo, hélices que viram disco borrado, piloto, som em
 ## loop, os dois bloqueios do casco e as contas de voo (a chegada e a decolagem). Espaço dele: origem no chão embaixo do
 ## mastro da hélice grande, nariz para -Z, +X sai pela porta da direita.
 ## Quem dirige chama `spin()` uma vez por quadro, e só um dirige por vez (o Rescue na partida, o FinalScene na cena).
 
-const SCENE := "res://assets/resgate/uh1y_camo_azul.glb"
+const SCENE := "res://assets/resgate/uh1y_camo_selva.glb"
 const LOOP := "res://assets/resgate/sons/helicoptero_loop.ogg"
 
 # Pontos medidos no modelo (espaço do helicóptero)

@@ -27,7 +27,7 @@ func _initialize() -> void:
 	finish()
 
 func _test_models() -> void:
-	var heli := load(DIR + "uh1y_camo_azul.glb") as PackedScene
+	var heli := load(DIR + "uh1y_camo_selva.glb") as PackedScene
 	check(heli != null, "o helicóptero carrega")
 	if heli != null:
 		var h := heli.instantiate() as Node3D
@@ -38,8 +38,10 @@ func _test_models() -> void:
 		if corpo != null:
 			var z := _length_z(corpo)
 			check(z > 14.0 and z < 16.0, "o corpo tem 14 a 16 m de nariz a cauda (%.2f)" % z)
+		var paint := material_named(h, "Tex_0018_1_dds")
+		check_jungle_camo(paint.albedo_texture if paint != null else null, "helicóptero")
 		h.queue_free()
-	var jet := load(DIR + "f35_camo_azul.glb") as PackedScene
+	var jet := load(DIR + "f35_camo_selva.glb") as PackedScene
 	check(jet != null, "o caça carrega")
 	if jet != null:
 		var j := jet.instantiate() as Node3D
@@ -47,6 +49,8 @@ func _test_models() -> void:
 		var box := _merge(j)
 		var longest := maxf(box.size.z, box.size.x)
 		check(longest > 15.0 and longest < 16.5, "o caça tem 15 a 16,5 m (%.2f)" % longest)
+		var skin := material_named(j, "mat_4")
+		check_jungle_camo(skin.albedo_texture if skin != null else null, "caça")
 		j.queue_free()
 
 func _test_animations() -> void:
