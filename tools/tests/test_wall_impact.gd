@@ -28,7 +28,7 @@ func _initialize() -> void:
 	await _frames(90)
 	var nodes := fx.find_children("*", "CPUParticles3D", true, false).size()
 
-	# a cor média do muro é a da textura depois da exposure e da saturation do shader
+	# a cor média do muro é a da textura depois da exposure e da saturation do shader, e do desgaste
 	var img := Image.load_from_file("res://assets/textures/wall/color.jpg")
 	var sum := Vector3.ZERO
 	var n := 0
@@ -36,7 +36,7 @@ func _initialize() -> void:
 		for x in range(0, img.get_width(), 4):
 			var l := img.get_pixel(x, y).srgb_to_linear()
 			var gray := l.r * 0.3 + l.g * 0.6 + l.b * 0.1
-			sum += Vector3(gray, gray, gray).lerp(Vector3(l.r, l.g, l.b), 0.4) * 0.62
+			sum += Vector3(gray, gray, gray).lerp(Vector3(l.r, l.g, l.b), 0.08) * 0.74 * WallMaterial.WEAR
 			n += 1
 	sum /= n
 	var concrete := Color(sum.x, sum.y, sum.z).linear_to_srgb()
@@ -55,7 +55,7 @@ func _initialize() -> void:
 		check(p.get_instance_shader_parameter("wall_normal") == Vector3(0, 0, 1), "a luz bate nele como na face do muro")
 		for c: Color in _colors(p):
 			check(c.s < 0.2 and c.r <= 1.0, "cor de concreto, sem laranja nem marrom (saturação %.2f)" % c.s)
-			check(absf(c.v - concrete.v) < 0.25, "no tom do muro (%.2f, muro %.2f)" % [c.v, concrete.v])
+			check(c.v - concrete.v > -0.25 and c.v - concrete.v < 0.3, "no tom do muro, o pó um pouco mais claro (%.2f, muro %.2f)" % [c.v, concrete.v])
 	check(emitters.filter(func(p: CPUParticles3D) -> bool: return p.color_initial_ramp != null).size() >= 2, "lascas e grãos variam de tom")
 	for flash: MeshInstance3D in _shown("MeshInstance3D"):
 		var c := (flash.material_override as StandardMaterial3D).albedo_color

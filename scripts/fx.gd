@@ -12,8 +12,9 @@ const HOT_SPOT_METAL := 0.38 # lado, em metros
 const HOT_SPOT_STONE := 0.2
 const STONE_LIGHT := Color(1.0, 0.95, 0.88) # no muro o clarão é quase branco, nada de laranja
 # O que sai do muro: tons em volta da cor média dele (WallMaterial.MEAN), pintados com a hora do dia na batida
-const CHIP_TONES: Array[float] = [0.78, 1.0, 1.22]
-const GRAIN_TONES: Array[float] = [1.05, 1.22, 1.4]
+const CHIP_TONES: Array[float] = [0.6, 1.2, 1.55]
+const GRAIN_TONES: Array[float] = [1.2, 1.4, 1.6]
+const DUST_TONE := 1.5 # o pó de dentro do concreto é bem mais claro que a face suja: na cor do muro a nuvem sumia nele
 const WARM_AT := Vector3(0.0, -8.0, 0.0)
 const WARM_TIME := 0.5
 const POOL_MAX := 32 # de cada tipo de efeito guardado; acima disso o mais antigo é reaproveitado
@@ -297,7 +298,7 @@ func _stone_debris(pos: Vector3, normal: Vector3) -> void:
 	var dir := (normal + Vector3(0, 0.1, 0)).normalized()
 	var parts := [
 		_burst("sparks_stone", _make_stone_grains, pos, 0.6, dir), # grãos finos e rápidos
-		_burst("dust", _make_dust, pos + normal * 0.05, 1.0, normal), # poeira que incha e some
+		_burst("dust", _make_dust, pos + normal * 0.2, 1.4, dir), # poeira que incha e some
 		_burst("chips", _make_chips, pos, 0.9, dir), # lascas
 	]
 	for p: CPUParticles3D in parts:
@@ -339,38 +340,39 @@ func _make_dust() -> CPUParticles3D:
 	if _dust_mat == null:
 		_dust_mat = ShaderMaterial.new()
 		_dust_mat.shader = preload("res://scripts/fx/wall_dust.gdshader")
-		_dust_mat.set_shader_parameter("color", WallMaterial.MEAN)
+		_dust_mat.set_shader_parameter("color", Color(WallMaterial.MEAN.r * DUST_TONE, WallMaterial.MEAN.g * DUST_TONE, WallMaterial.MEAN.b * DUST_TONE))
 		_dust_mat.set_shader_parameter("soft_tex", _soft_tex)
 		_dust_ramp = Gradient.new()
-		_dust_ramp.offsets = PackedFloat32Array([0.0, 1.0])
-		_dust_ramp.colors = PackedColorArray([Color(1, 1, 1, 0.6), Color(1, 1, 1, 0.0)])
+		_dust_ramp.offsets = PackedFloat32Array([0.0, 0.5, 1.0])
+		_dust_ramp.colors = PackedColorArray([Color(1, 1, 1, 0.85), Color(1, 1, 1, 0.55), Color(1, 1, 1, 0.0)])
 		_dust_grow = Curve.new()
-		_dust_grow.add_point(Vector2(0, 0.4))
-		_dust_grow.add_point(Vector2(1, 1.6))
+		_dust_grow.add_point(Vector2(0, 0.45))
+		_dust_grow.add_point(Vector2(1, 1.7))
 		var qm := QuadMesh.new()
-		qm.size = Vector2(0.55, 0.55)
+		qm.size = Vector2(0.75, 0.75)
 		_meshes["poeira"] = qm
-	var dust := _emitter("poeira", Vector3.ONE, _dust_mat, 5, 0.55)
+	var dust := _emitter("poeira", Vector3.ONE, _dust_mat, 11, 0.95)
 	dust.color_ramp = _dust_ramp
 	dust.scale_amount_curve = _dust_grow
 	dust.lifetime_randomness = 0.3
-	dust.spread = 50.0
-	dust.initial_velocity_min = 0.3
-	dust.initial_velocity_max = 1.1
+	dust.spread = 55.0
+	dust.initial_velocity_min = 0.4
+	dust.initial_velocity_max = 2.4
+	dust.damping_min = 1.5
+	dust.damping_max = 2.5
 	dust.gravity = Vector3(0, 0.3, 0)
 	return dust
 
 func _make_chips() -> CPUParticles3D:
 	_ensure_chip_mat()
-	var chips := _emitter("lasca", Vector3(0.045, 0.032, 0.04), _chip_mat, 20, 0.55)
+	var chips := _emitter("lasca", Vector3(0.055, 0.1, 0.05), _chip_mat, 24, 0.7)
 	chips.color_initial_ramp = _chip_ramp
 	chips.lifetime_randomness = 0.3
 	chips.spread = 65.0
 	chips.initial_velocity_min = 1.2
 	chips.initial_velocity_max = 4.5
 	chips.gravity = Vector3(0, -11, 0)
-	chips.angular_velocity_min = -540.0
-	chips.angular_velocity_max = 540.0
+	chips.particle_flag_align_y = true # cada caco aponta para onde voa: não saem todos quadradinhos iguais
 	chips.scale_amount_min = 0.6
 	chips.scale_amount_max = 1.4
 	return chips

@@ -27,7 +27,7 @@ func _initialize() -> void:
 			if absf(p.x - w.x) < 0.01 and absf(p.z - w.z) < 0.01:
 				found = true
 		check(found, "muro em %s" % str(w))
-	# concreto nos muros: um material só (shader em coordenadas do mundo), com cor, relevo e aspereza
+	# concreto nos muros: um material só (shader em coordenadas do mundo), com cor e relevo
 	var mats := {}
 	for b in walls:
 		var mi := (b as Node).get_child(1) as MeshInstance3D
@@ -36,10 +36,10 @@ func _initialize() -> void:
 		if m == null:
 			continue
 		mats[m] = true
-		for pair in [["color_tex", "color.jpg"], ["normal_tex", "normal.jpg"], ["rough_tex", "roughness.jpg"]]:
+		for pair in [["color_tex", "color.jpg"], ["normal_tex", "normal.jpg"]]:
 			var tex := m.get_shader_parameter(pair[0]) as Texture2D
 			check(tex != null and tex.resource_path == "res://assets/textures/wall/" + pair[1], "muro: %s é a textura %s" % pair)
-		check(m.get_shader_parameter("noise_tex") is Texture2D, "muro: um ruído feito por código disfarça a repetição")
+		check(m.get_shader_parameter("wear_tex") is Texture2D, "muro: o desgaste vem de um ruído feito por código")
 		var tile: float = m.get_shader_parameter("tile_meters")
 		check(tile >= 3.0 and tile <= 7.0, "uma repetição do concreto tem de 3 a 7 m (%.1f)" % tile)
 	check(mats.size() == 1, "os 4 muros usam o mesmo material (%d)" % mats.size())

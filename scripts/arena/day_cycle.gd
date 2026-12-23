@@ -5,17 +5,17 @@ extends RefCounted
 
 const DEFAULT_PHASE := 4 # a hora que a arena tem até alguém pedir outra
 
-## "lamps": 0 = luzes e postes apagados. "wall_tint": a cor que multiplica o concreto do muro. "flashlight": a lanterna do soldado (só à noite).
+## "lamps": 0 = luzes e postes apagados. "wall_tint": a cor que multiplica o concreto do muro (de dia, mais fria, para a luz quente não o deixar com cor de barro). "flashlight": a lanterna do soldado (só à noite).
 const HOURS: Array[Dictionary] = [
 	{ # 1: fim de tarde
 		"sky": Color(0.55, 0.45, 0.35), "ambient": Color(0.75, 0.68, 0.60), "ambient_energy": 0.70,
 		"sun_color": Color(1.0, 0.78, 0.55), "sun_energy": 1.3, "sun_rot": Vector3(-24, 60, 0),
-		"fog": Color(0.50, 0.42, 0.35), "fog_density": 0.006, "lamps": 0.0, "wall_tint": Color(1.0, 1.0, 1.0), "flashlight": false,
+		"fog": Color(0.50, 0.42, 0.35), "fog_density": 0.006, "lamps": 0.0, "wall_tint": Color(0.82, 0.95, 1.12), "flashlight": false,
 	},
 	{ # 2: pôr do sol
 		"sky": Color(0.45, 0.25, 0.20), "ambient": Color(0.74, 0.58, 0.54), "ambient_energy": 0.85,
 		"sun_color": Color(1.0, 0.55, 0.35), "sun_energy": 1.6, "sun_rot": Vector3(-18, 70, 0),
-		"fog": Color(0.35, 0.20, 0.18), "fog_density": 0.007, "lamps": 0.0, "wall_tint": Color(1.0, 1.0, 1.0), "flashlight": false,
+		"fog": Color(0.35, 0.20, 0.18), "fog_density": 0.007, "lamps": 0.0, "wall_tint": Color(0.7, 0.98, 1.27), "flashlight": false,
 	},
 	{ # 3: anoitecendo
 		"sky": Color(0.14, 0.12, 0.19), "ambient": Color(0.60, 0.54, 0.70), "ambient_energy": 0.72,
@@ -40,7 +40,7 @@ const HOURS: Array[Dictionary] = [
 	{ # 7: amanhecer
 		"sky": Color(0.40, 0.42, 0.50), "ambient": Color(0.62, 0.62, 0.70), "ambient_energy": 0.60,
 		"sun_color": Color(1.0, 0.82, 0.70), "sun_energy": 0.9, "sun_rot": Vector3(-15, -110, 0),
-		"fog": Color(0.45, 0.45, 0.52), "fog_density": 0.009, "lamps": 1.0, "wall_tint": Color(1.0, 1.0, 1.0), "flashlight": false,
+		"fog": Color(0.45, 0.45, 0.52), "fog_density": 0.009, "lamps": 1.0, "wall_tint": Color(0.9, 0.96, 1.05), "flashlight": false,
 	},
 ]
 
