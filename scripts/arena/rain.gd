@@ -2,7 +2,7 @@ class_name Rain
 extends Node3D
 ## A chuva: riscos caindo (rain_drop.gdshader) e respingos no chão (rain_splash.gdshader), uma chamada de desenho
 ## cada. O voo inteiro é feito pelo desenho; aqui se sorteia cada gota uma vez, se anda o relógio delas (que para na
-## pausa e na loja), se passa a força ao som (rain_sound.gd) e se diz onde a câmera está olhando. As gotas ficam presas
+## pausa e na loja), se passa a força ao som (sound, rain_sound.gd) e se diz onde a câmera está olhando. As gotas ficam presas
 ## ao mundo: a caixa acompanha a câmera dando a volta, sem levar ninguém junto.
 
 const DROPS := 1800 # na força 1; a força muda quantas aparecem
@@ -28,7 +28,7 @@ var clock := 0.0
 var _amount := 1.0 # a fração das gotas que a qualidade gráfica usa
 var _drops: MultiMeshInstance3D
 var _splashes: MultiMeshInstance3D
-var _sound: RainSound
+var sound: RainSound
 var _wide := 1.0 # quanto a caixa está mais larga que a de 16:9
 
 func build() -> void:
@@ -44,16 +44,16 @@ func build() -> void:
 	mat.set_shader_parameter("fall_speed", FALL_SPEED)
 	mat.set_shader_parameter("wind", WIND)
 	_set_blocks(_material(_splashes))
-	_sound = RainSound.new()
-	_sound.name = "Sound"
-	_sound.stream = RainSound.make_stream() # feito já na carga: na troca de fase engasgaria
-	add_child(_sound)
+	sound = RainSound.new()
+	sound.name = "Sound"
+	add_child(sound)
+	sound.build()
 	set_strength(0.0)
 
 func set_strength(v: float) -> void:
 	strength = clampf(v, 0.0, 1.0)
 	visible = strength > HIDDEN
-	_sound.set_strength(strength)
+	sound.set_strength(strength)
 	var share := pow(strength, CURVE) * _amount
 	_drops.multimesh.visible_instance_count = roundi(DROPS * share)
 	_splashes.multimesh.visible_instance_count = roundi(SPLASHES * share)

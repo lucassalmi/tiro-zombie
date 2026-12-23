@@ -416,6 +416,7 @@ func _tick_rain(delta: float) -> void:
 		return
 	_rain_t += delta
 	if _rain_t >= RAIN_HOLD_TIME:
+		arena.lighting.rain.sound.drain(RAIN_FADE_TIME)
 		arena.lighting.go_to(_dry_dawn(), RAIN_FADE_TIME)
 
 ## Desfaz o que o resgate mudou; toda troca de fase chama isto primeiro.
@@ -436,6 +437,7 @@ func start_ending() -> void:
 		return
 	campaign.start_ending()
 	in_ending = true
+	arena.lighting.rain.sound.reset() # a cena final não tem chuva nem gotejar
 	hud.visible = false
 	player.controls_locked = true
 	player.untouchable = true
@@ -765,6 +767,7 @@ func _blast(body: Node3D, pos: Vector3) -> void:
 # ---------------- fim de jogo ----------------
 
 func _on_player_died() -> void:
+	arena.lighting.rain.sound.hush()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 # ---------------- recorde (fase mais longe) ----------------

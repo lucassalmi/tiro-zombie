@@ -162,6 +162,7 @@ func apply(h: Dictionary) -> void:
 ## A hora da fase, na hora (cancela uma troca em andamento).
 func set_hour(phase: int) -> void:
 	_change_duration = 0.0
+	rain.sound.reset()
 	apply(DayCycle.hour(phase))
 
 ## Troca aos poucos, do que está na tela até a hora da fase.

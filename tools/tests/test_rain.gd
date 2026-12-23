@@ -1,8 +1,8 @@
 extends "res://tools/tests/test_base.gd"
 ## A chuva (gotas e respingos): força por fase, mistura entre fases, nada no resgate e na cena final, para na pausa e na
 ## loja, volta certa depois de morrer, uma chamada de desenho por parte, área do tamanho da tela em volta do soldado,
-## fim aos 20+10 s da fase 7 e sem MSAA na RX 400/500. Chão molhado junto com a força; som em laço sem emenda,
-## baixo (bem abaixo da M4, dos passos e dos gemidos) e parado com o jogo.
+## fim aos 20+10 s da fase 7 e sem MSAA na RX 400/500. Chão molhado junto com a força; os três áudios do dono (moderada,
+## forte e parando) na camada certa, sincronizados com a força, em volume baixo-médio e parados com o jogo.
 ## Rodar com: --fixed-fps 60
 
 const FORCE: Array[float] = [0.0, 0.0, 0.5, 0.5, 0.5, 0.8, 1.0]
@@ -11,7 +11,11 @@ var main: Node
 var p: Player
 var light: ArenaLighting
 var rain: Node3D
+const LAYERS: Array[String] = ["Moderate", "Heavy", "Stopping"]
+const FILES := {"Moderate": "rain_moderate_1", "Heavy": "rain_heavy_1", "Stopping": "rain_stopping_1"}
+
 var _msaa_seen := false # o MSAA ligou com a placa que não pode
+var _sample := {} # nome da camada -> {"x", "top", "peak", "rms"} do arquivo, sem volume
 
 func _frames(n: int) -> void:
 	for i in n:
@@ -55,18 +59,37 @@ func _check_force(v: float, when: String) -> void:
 	_check_ground(when)
 	_check_sound(v, when)
 
-## O som toca com a chuva, mais alto quanto mais forte, e não toca sem ela.
+## A camada certa para a força (fora do sumiço da fase 7): moderada até 0,5, forte de 0,8 em diante, as duas na
+## passagem e nada sem chuva; o volume de cada uma é o da curva.
 func _check_sound(v: float, when: String) -> void:
-	var s := rain.get_node_or_null("Sound") as AudioStreamPlayer
-	if s == null:
-		check(false, "%s: a chuva tem um tocador próprio" % when)
+	if _player("Moderate") == null or _player("Heavy") == null or _player("Stopping") == null:
+		check(false, "%s: a chuva tem um tocador para cada som" % when)
 		return
-	if v == 0.0:
-		check(not s.playing, "%s: sem som" % when)
-	else:
-		check(s.playing, "%s: com som" % when)
-		var want := RainSound.FULL_DB + linear_to_db(rain.strength)
-		check(absf(s.volume_db - want) < 0.01, "%s: volume %.1f dB (esperava %.1f)" % [when, s.volume_db, want])
+	var want: Array[String] = []
+	if v > 0.0 and v < 0.8:
+		want.append("Moderate")
+	if v > 0.5:
+		want.append("Heavy")
+	_check_layers(want, when)
+	if v > 0.0:
+		var g := RainSound.gains(rain.strength)
+		for n in want:
+			var db := linear_to_db(g.x if n == "Moderate" else g.y)
+			check(absf(_player(n).volume_db - db) < 0.01, "%s: %s a %.1f dB (esperava %.1f)" % [when, n, _player(n).volume_db, db])
+
+func _player(n: String) -> AudioStreamPlayer:
+	return rain.get_node_or_null("Sound/" + n) as AudioStreamPlayer
+
+## Tocando ou guardado pela pausa (na loja e no Esc o Godot diz que não está tocando).
+func _on(s: AudioStreamPlayer) -> bool:
+	return s.playing or s.stream_paused
+
+## Toca quem está na lista, e só.
+func _check_layers(want: Array[String], when: String) -> void:
+	for n in LAYERS:
+		var s := _player(n)
+		if s != null:
+			check(_on(s) == want.has(n), "%s: %s %s" % [when, n, "toca" if want.has(n) else "calada"])
 
 ## O chão molha e seca junto com a força.
 func _check_ground(when: String) -> void:
@@ -86,15 +109,18 @@ func _initialize() -> void:
 	_test_parts()
 	_test_wet()
 	_test_sound()
+	_test_volumes()
 	_test_phases()
 	_test_amounts()
 	await _test_blend()
+	await _test_crossfade()
 	await _test_pause_and_shop()
 	await _test_bosses()
 	await _test_rescue()
 	await _test_area()
 	await _test_dawn()
 	await _test_rx580()
+	await _test_silences()
 	await _test_death()
 	finish()
 
@@ -156,64 +182,181 @@ func _game_sound(prefix: String, volume_db: float, loudest: bool) -> Dictionary:
 					out[k] = v
 	return out
 
+## Os três arquivos: tamanho, laço sem emenda nas amostras (moderada e forte) e a "parando" sem laço.
 func _test_sound() -> void:
-	RainSound._stream = null
-	var made := Time.get_ticks_usec()
-	var stream := RainSound.make_stream()
-	print("som gerado em %d ms" % ((Time.get_ticks_usec() - made) / 1000))
-	check(stream.loop_mode == AudioStreamWAV.LOOP_FORWARD and stream.loop_begin == 0, "em laço, do começo")
-	var n: int = stream.loop_end
-	check(n >= stream.mix_rate * 4, "laço de 4 s ou mais (%.1f s)" % (float(n) / stream.mix_rate))
-	check(RainSound.make_stream().data == stream.data, "sempre o mesmo som")
-	# a emenda nas amostras: o salto do fim para o começo é como os outros, e a força não muda
-	var x := PackedFloat32Array()
-	for i in n:
-		x.append(stream.data.decode_s16(i * 2) / 32768.0)
-	var steps: Array[float] = []
-	for i in n - 1:
-		steps.append(absf(x[i + 1] - x[i]))
-	steps.sort()
-	var usual: float = steps[int(steps.size() * 0.99)]
-	var seam := absf(x[0] - x[n - 1])
-	check(seam <= usual, "a emenda não estala (salto %.4f; 99%% dos saltos até %.4f)" % [seam, usual])
-	var w := stream.mix_rate / 20
-	var head := 0.0
-	var tail := 0.0
-	for i in w:
-		head += x[i] * x[i]
-		tail += x[n - w + i] * x[n - w + i]
-	check(absf(linear_to_db(sqrt(head / tail))) < 2.0, "mesma força dos dois lados da emenda (%.1f dB)" % linear_to_db(sqrt(head / tail)))
-	# tocando de verdade: depois do fim ela recomeça igual, sem buraco
-	var period := roundi(n * AudioServer.get_mix_rate() / stream.mix_rate)
-	var out := _mix(stream, stream.get_length() * 2.0)
-	var apart := 0.0
-	for i in range(0, mini(out.size() - period, period), 7):
-		apart = maxf(apart, absf(out[i + period] - out[i]))
-	check(out.size() > period and apart < 0.02, "a segunda volta é igual à primeira (diferença %.4f)" % apart)
-	# o volume na força máxima, contra o que o jogo toca
-	var full := _levels(out)
-	var rain_top: float = full["top"] + RainSound.FULL_DB
-	var rain_peak: float = full["peak"] + RainSound.FULL_DB
+	var rate := AudioServer.get_mix_rate()
+	var bytes := 0
+	for n in LAYERS:
+		var path := "res://assets/sounds/%s.ogg" % FILES[n]
+		check(ResourceLoader.exists(path), "existe %s" % path)
+		if not ResourceLoader.exists(path):
+			continue
+		bytes += FileAccess.get_file_as_bytes(path).size()
+		var player := _player(n)
+		var stream := load(path) as AudioStreamOggVorbis
+		check(player != null and player.stream == stream, "%s toca o áudio do dono" % n)
+		var loops: bool = n != "Stopping"
+		check(stream.loop == loops, "%s: laço %s" % [n, "ligado" if loops else "desligado"])
+		var secs := stream.get_length()
+		check(secs >= (25.0 if loops else 16.0), "%s: %.1f s de som" % [n, secs])
+		var x := _mix(stream, secs * (2.0 if loops else 1.0))
+		var levels := _levels(x)
+		var sum := 0.0
+		for v in x:
+			sum += v * v
+		levels["rms"] = linear_to_db(sqrt(sum / x.size()))
+		levels["x"] = x
+		_sample[n] = levels
+		var mean := 0.0
+		for v in x:
+			mean += v
+		check(absf(mean / x.size()) < 0.001, "%s: sem deslocamento fixo (%.5f)" % [n, mean / x.size()])
+		check(levels["peak"] < -0.5, "%s: sem estouro (pico %.1f dB)" % [n, levels["peak"]])
+		check(_rms(x, 0, int(0.3 * rate)) > levels["rms"] - 8.0, "%s: sem silêncio no começo" % n)
+		if not loops:
+			continue
+		# a emenda: o salto do fim para o começo é como os outros, a força não muda e a segunda volta é igual
+		var lap := roundi(secs * rate)
+		var steps: Array[float] = []
+		for i in range(0, lap - 1):
+			steps.append(absf(x[i + 1] - x[i]))
+		steps.sort()
+		var usual: float = steps[int(steps.size() * 0.99)]
+		var seam := 0.0
+		for i in range(lap - 4, lap + 4):
+			seam = maxf(seam, absf(x[i + 1] - x[i]))
+		check(seam <= usual * 1.5, "%s: a emenda não estala (salto %.4f; 99%% dos saltos até %.4f)" % [n, seam, usual])
+		var w := int(0.25 * rate)
+		var apart_db := _rms(x, lap, w) - _rms(x, lap - w, w)
+		check(absf(apart_db) < 3.0, "%s: mesma força dos dois lados da emenda (%.1f dB)" % [n, apart_db])
+		var apart := 0.0
+		for i in range(int(rate), mini(x.size() - lap, lap) - 1, 7):
+			apart = maxf(apart, absf(x[i + lap] - x[i]))
+		check(apart < 0.02, "%s: a segunda volta é igual à primeira (diferença %.4f)" % [n, apart])
+		print("%s: %.1f s, emenda %.4f (99%% %.4f), %.1f dB nos dois lados" % [n, secs, seam, usual, apart_db])
+	check(bytes < 2 * 1024 * 1024, "os três juntos até 2 MB (%d KB)" % (bytes / 1024))
+
+func _rms(x: PackedFloat32Array, from: int, count: int) -> float:
+	var sum := 0.0
+	for i in range(from, from + count):
+		sum += x[i] * x[i]
+	return linear_to_db(sqrt(sum / count))
+
+## A força (dB) de cada terço de oitava, de 125 Hz a 10 kHz, em janelas de 50 ms: a mais forte (`loudest`) ou a do
+## meio. É assim que o ouvido separa um som do outro.
+func _thirds(x: PackedFloat32Array, loudest: bool) -> PackedFloat32Array:
+	var rate := AudioServer.get_mix_rate()
+	var w := int(0.05 * rate)
+	var out := PackedFloat32Array()
+	for band in 20:
+		var f := 125.0 * pow(2.0, band / 3.0)
+		var a := sin(TAU * f / rate) / (2.0 * 4.32) # passa-faixa de um terço de oitava
+		var c := -2.0 * cos(TAU * f / rate)
+		var x1 := 0.0
+		var x2 := 0.0
+		var y1 := 0.0
+		var y2 := 0.0
+		var sum := 0.0
+		var quarters: Array[float] = [] # a janela anda de um quarto em um quarto: pega o estalo do passo
+		for i in maxi(x.size(), w):
+			var v := x[i] if i < x.size() else 0.0
+			var y := (a * (v - x2) - c * y1 - (1.0 - a) * y2) / (1.0 + a)
+			x2 = x1
+			x1 = v
+			y2 = y1
+			y1 = y
+			sum += y * y
+			if i % (w / 4) == w / 4 - 1:
+				quarters.append(sum)
+				sum = 0.0
+		var windows: Array[float] = []
+		for i in quarters.size() - 3:
+			windows.append((quarters[i] + quarters[i + 1] + quarters[i + 2] + quarters[i + 3]) / w)
+		windows.sort()
+		out.append(10.0 * log(windows[-1 if loudest else windows.size() / 2] + 1e-20) / log(10.0))
+	return out
+
+## Volume baixo-médio, com as mesmas medidas do jogo: moderada perto de -44 dB, forte perto de -40 dB, abaixo da M4
+## (15 dB) e dos gemidos (8 dB), e o passo mais fraco ainda aparece na chuva forte.
+func _test_volumes() -> void:
+	if _sample.size() < 3:
+		return
+	var moderate: float = _sample["Moderate"]["top"] + linear_to_db(RainSound.gains(0.5).x)
+	var strong: float = _sample["Heavy"]["top"] + linear_to_db(RainSound.gains(0.8).y)
+	var full: float = _sample["Heavy"]["top"] + linear_to_db(RainSound.gains(1.0).y)
+	var tail: float = _sample["Stopping"]["top"] + RainSound.STOPPING_DB
+	var peak: float = maxf(_sample["Moderate"]["peak"] + RainSound.MODERATE_DB, _sample["Heavy"]["peak"] + RainSound.HEAVY_FULL_DB)
 	var m4 := _game_sound("rifle", Weapons.TABLE["rifle"]["volume"], false)
-	var grass := _game_sound("step_grass", Player.STEP_WALK_DB, false)
-	var concrete := _game_sound("step_concrete", Player.STEP_WALK_DB, false)
 	var groan := _game_sound("groan", -14.0, false) # o volume do gemido em zombie.gd
-	print("chuva na força 1: %.1f dB (pico %.1f) | M4 %.1f (pico %.1f) | passo grama %.1f, concreto %.1f | gemido %.1f"
-			% [rain_top, rain_peak, m4["top"], m4["peak"], grass["top"], concrete["top"], groan["top"]])
-	check(rain_top <= m4["top"] - 18.0 and rain_peak <= m4["peak"] - 18.0, "pelo menos 18 dB abaixo do tiro da M4")
-	check(rain_top <= minf(grass["top"], concrete["top"]) - 3.0, "abaixo do passo mais baixo")
-	check(rain_peak <= minf(grass["peak"], concrete["peak"]) - 3.0, "nenhuma gota mais alta que um passo")
-	check(rain_top <= groan["top"] - 12.0, "bem abaixo dos gemidos")
-	check(rain_top >= -60.0, "mas dá para ouvir (%.1f dB)" % rain_top)
-	check(full["top"] - full["low"] < 6.0, "contínua, sem vaivém forte (%.1f dB)" % (full["top"] - full["low"]))
+	print("chuva: moderada %.1f dB, forte %.1f (fase 6) e %.1f (7), parando %.1f, pico %.1f | M4 %.1f (pico %.1f) | gemido %.1f"
+			% [moderate, strong, full, tail, peak, m4["top"], m4["peak"], groan["top"]])
+	check(absf(moderate + 44.0) <= 1.5, "moderada perto de -44 dB (%.1f)" % moderate)
+	check(absf(strong + 40.5) <= 1.5 and absf(full + 40.0) <= 1.5, "forte perto de -40 dB (%.1f e %.1f)" % [strong, full])
+	check(tail < full and tail > -52.0, "parando por baixo, mas audível (%.1f)" % tail)
+	var rate := int(AudioServer.get_mix_rate())
+	var drip := _rms(_sample["Stopping"]["x"], 10 * rate, rate) + RainSound.STOPPING_DB
+	check(drip >= -53.0, "aos 30 s o gotejar ainda se ouve (%.1f dB)" % drip)
+	check(full <= m4["top"] - 15.0 and peak <= m4["peak"] - 15.0, "pelo menos 15 dB abaixo do tiro da M4")
+	check(full <= groan["top"] - 8.0, "pelo menos 8 dB abaixo do gemido mais fraco")
+	# o passo mais fraco, na faixa em que ele mais aparece, contra a chuva forte na mesma faixa
+	var noise := _thirds((_sample["Heavy"]["x"] as PackedFloat32Array).slice(0, int(4.0 * AudioServer.get_mix_rate())), false)
+	var worst := INF
+	for f in ResourceLoader.list_directory("res://assets/sounds"):
+		if f.begins_with("step_") and f.ends_with(".ogg"):
+			var step := _thirds(_mix("res://assets/sounds/" + f), true)
+			var best := -INF
+			for i in step.size():
+				best = maxf(best, step[i] + Player.STEP_WALK_DB - noise[i] - RainSound.HEAVY_FULL_DB)
+			worst = minf(worst, best)
+	print("passo mais fraco sobre a chuva forte, na melhor faixa: %.1f dB" % worst)
+	check(worst >= 2.0, "o passo mais fraco continua a ser ouvido na chuva forte (%.1f dB por cima)" % worst)
+
+## A força somada das camadas que estão tocando (fontes independentes: somam em potência).
+func _heard_db() -> float:
+	var sum := 0.0
+	for n in LAYERS:
+		var s := _player(n)
+		if s != null and _on(s) and _sample.has(n):
+			sum += pow(10.0, (_sample[n]["rms"] + s.volume_db) / 10.0)
+	return 10.0 * log(sum) / log(10.0) if sum > 0.0 else -200.0
+
+## Da fase 5 para a 6, na mesma transição das gotas: a forte entra enquanto a moderada sai, sem buraco nem pulo.
+func _test_crossfade() -> void:
+	main.start_at_shop(6)
+	for i in 600:
+		if main.shop_open:
+			break
+		await _frames(1)
+	var from := _heard_db()
+	main.close_shop()
+	var low := INF
+	var jump := 0.0
+	var before := from
+	var both := 0
+	for i in roundi(Campaign.BREAK_TIME * 60.0) + 30:
+		await _frames(1)
+		var now := _heard_db()
+		low = minf(low, now)
+		jump = maxf(jump, absf(now - before))
+		before = now
+		if _player("Moderate") != null and _on(_player("Moderate")) and _on(_player("Heavy")):
+			both += 1
+	print("virada 5 -> 6: de %.1f a %.1f dB, fundo %.1f, maior passo %.3f dB, %d quadros com as duas" % [from, before, low, jump, both])
+	check(both > 60, "as duas tocam juntas na passagem (%d quadros)" % both)
+	check(low >= minf(from, before) - 2.0, "sem buraco maior que 2 dB (fundo %.1f)" % low)
+	check(jump < 0.3, "sem pulo de volume (%.3f dB num quadro)" % jump)
+	_check_force(0.8, "depois da virada")
+	_clear()
 
 ## Esc e loja calam a chuva; ao voltar ela segue.
 func _check_quiet(when: String, quiet: bool) -> void:
-	var s := rain.get_node_or_null("Sound") as AudioStreamPlayer
-	if s == null:
-		return
-	check(s.stream_paused == quiet or (quiet and not s.playing), "%s: som %s" % [when, "parado" if quiet else "tocando"])
-	check(s.playing or quiet, "%s: sem perder o som" % when)
+	var playing := 0
+	for n in LAYERS:
+		var s := _player(n)
+		if s != null and _on(s):
+			playing += 1
+			check(s.stream_paused == quiet, "%s: %s %s" % [when, n, "parado" if quiet else "tocando"])
+	check(playing > 0 or quiet, "%s: sem perder o som" % when)
 
 func _test_phases() -> void:
 	for n in range(1, 8):
@@ -380,8 +523,11 @@ func _test_dawn() -> void:
 	await _seconds(6.0)
 	check(rain.strength > 0.1 and rain.strength < 0.9, "aos 25 s, enfraquecendo (%.2f)" % rain.strength)
 	await _seconds(5.5)
-	_check_force(0.0, "aos 30 s")
-	await _seconds(8.0)
+	_check_drops_gone("aos 30 s")
+	_check_layers(["Stopping"], "aos 30 s só o gotejar")
+	await _seconds(6.5)
+	_check_force(0.0, "aos 37 s, silêncio")
+	await _seconds(2.0)
 	_check_force(0.0, "o resto da fase 7")
 	main.start_rescue_test(0)
 	_clear()
@@ -400,7 +546,7 @@ func _test_dawn() -> void:
 	await _seconds(9.0)
 	_check_force(1.0, "19 s de jogo, com 25 s de pausa no meio")
 	await _seconds(12.0)
-	_check_force(0.0, "31 s de jogo")
+	_check_drops_gone("31 s de jogo")
 	# recomeçar a fase conta de novo, mesmo no meio do sumiço
 	main.start_phase(7)
 	_clear()
@@ -423,6 +569,57 @@ func _test_dawn() -> void:
 	await _seconds(25.0)
 	_check_force(1.0, "morto, a conta para")
 	p.dead = false
+
+## A chuva já parou de cair (o gotejar ainda pode estar soando).
+func _check_drops_gone(when: String) -> void:
+	check(rain.strength == 0.0 and not rain.visible and _shown("Drops") == 0, "%s: sem gotas" % when)
+
+## No sumiço: a forte cai com as gotas, a "parando" cresce por baixo; pausa, morte, cena final e fase nova calam.
+func _test_silences() -> void:
+	main.start_phase(7)
+	_clear()
+	main._rain_t = main.RAIN_HOLD_TIME - 0.5
+	await _seconds(1.0)
+	var heavy := _player("Heavy")
+	var stopping := _player("Stopping")
+	if heavy == null or stopping == null:
+		return
+	var loud: float = heavy.volume_db
+	await _seconds(4.0)
+	_check_layers(["Heavy", "Stopping"], "no meio do sumiço")
+	check(heavy.volume_db < loud - 2.0, "a forte cai (%.1f para %.1f dB)" % [loud, heavy.volume_db])
+	var soft: float = stopping.volume_db
+	await _seconds(3.0)
+	check(stopping.volume_db > soft, "a parando cresce (%.1f para %.1f dB)" % [soft, stopping.volume_db])
+	paused = true
+	await _frames(20)
+	_check_quiet("Esc no sumiço", true)
+	paused = false
+	await _frames(2)
+	_check_quiet("volta do Esc no sumiço", false)
+	await _seconds(4.0) # ~11,5 s de sumiço: só o gotejar, já se apagando
+	_check_layers(["Stopping"], "só o gotejar")
+	soft = stopping.volume_db
+	await _seconds(2.0)
+	check(stopping.volume_db < soft - 2.0, "o gotejar se apaga (%.1f para %.1f dB)" % [soft, stopping.volume_db])
+	main.start_rescue_test(0)
+	_clear()
+	await _frames(2)
+	_check_layers([], "resgate no meio do gotejar")
+	main.start_ending()
+	await _frames(30)
+	_check_layers([], "cena final")
+	# morte cala
+	main.start_phase(6)
+	_clear()
+	await _frames(5)
+	main._on_player_died()
+	await _seconds(1.5)
+	_check_layers([], "morto")
+	main.start_phase(6)
+	_clear()
+	await _frames(2)
+	_check_force(0.8, "fase nova depois de morto")
 
 ## RX 400/500: com chuva, nunca MSAA.
 func _test_rx580() -> void:
@@ -467,6 +664,9 @@ func _test_death() -> void:
 			n.best_path = "user://teste_chuva.txt"
 	node_added.connect(redirect)
 	p.take_damage(1.0e9)
+	for i in 90: # a chuva se cala em 1 s
+		await process_frame
+	_check_layers([], "morto de verdade")
 	for i in 3:
 		await process_frame
 	Input.action_press("restart")

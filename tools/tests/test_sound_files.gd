@@ -87,9 +87,9 @@ func _initialize() -> void:
 
 	# todo arquivo tem crédito
 	var credits := FileAccess.get_file_as_string("res://assets/CREDITS.txt")
-	# os passos ficam fora até o dono abrir o assunto dos créditos (o plano 16 manda não mexer neles)
+	# os passos e a chuva ficam fora até o dono abrir o assunto dos créditos (os planos mandam não mexer neles)
 	for f in files:
-		if not f.begins_with("step_"):
+		if not f.begins_with("step_") and not f.begins_with("rain_"):
 			check(credits.contains(f), "crédito para " + f)
 
 	finish()

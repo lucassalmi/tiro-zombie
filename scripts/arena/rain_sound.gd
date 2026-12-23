@@ -1,87 +1,104 @@
 class_name RainSound
-extends AudioStreamPlayer
-## O som da chuva, feito por código: chiado filtrado com gotas soltas, num laço sem emenda. Tocador próprio, filho da
-## Rain: fica fora do Sfx, para nenhum outro som tomar o lugar dele, e para junto com o jogo (Esc e loja).
+extends Node
+## O som da chuva com os áudios do dono: moderada (fases 3 a 5), forte (6 e começo da 7) e parando (o fim, na 7). Quem
+## manda é a mesma força das gotas. Tocadores próprios, fora do Sfx, para nenhum outro som tomar o lugar deles; param
+## junto com o jogo (Esc e loja). Receita dos arquivos: saidas/chuva/_como_foi_feito.
 
-const RATE := 22050
-const SECONDS := 6
-const FILE_DB := -24.0 # força (RMS) do som guardado; sobra para as gotas sem estourar
-const FULL_DB := -29.0 # volume na força 1: fica em -51 dB, uns 30 dB abaixo do tiro da M4 e abaixo dos passos
-const HIGH_HZ := 500.0 # abaixo disto o chiado some (senão vira ronco)
-const LOW_HZ := 3800.0 # acima disto também (senão chia como rádio)
-const DROPLETS := 420 # gotas soltas no laço inteiro
-const SEED := 57
+const MODERATE := preload("res://assets/sounds/rain_moderate_1.ogg")
+const HEAVY := preload("res://assets/sounds/rain_heavy_1.ogg")
+const STOPPING := preload("res://assets/sounds/rain_stopping_1.ogg")
+const MODERATE_AT := 0.5 # força em que só a moderada toca
+const HEAVY_AT := 0.8 # força em que só a forte toca
+const MODERATE_DB := -22.0 # volume da moderada (o som sai perto de -44 dB)
+const HEAVY_DB := -18.8 # da forte na força 0,8 (perto de -41,5 dB)
+const HEAVY_FULL_DB := -18.0 # da forte na força 1 (perto de -40,7 dB)
+const STOPPING_DB := -17.0 # da "parando"; aos 30 s o gotejar ainda se ouve
+const TAIL_TIME := 6.0 # s em que o gotejar se apaga depois da última gota
+const HUSH_TIME := 1.0 # s para calar quando o soldado morre
+const SILENT := 0.0001 # abaixo desta amplitude o tocador para
 
-static var _stream: AudioStreamWAV # feito uma vez: a cena recarrega a cada morte
+var strength := 0.0
+var _drain_t := -1.0 # s desde que a chuva começou a parar; negativo = não está parando
+var _drain_time := 0.0 # s que as gotas levam para sumir
+var _hush := 1.0 # 1 = normal; cai até 0 quando o soldado morre
+var _hushing := false
+var _moderate: AudioStreamPlayer
+var _heavy: AudioStreamPlayer
+var _stopping: AudioStreamPlayer
 
-## A força da chuva manda no volume; sem chuva, nada toca.
-func set_strength(v: float) -> void:
+func build() -> void:
+	_moderate = _player("Moderate", MODERATE, true)
+	_heavy = _player("Heavy", HEAVY, true)
+	_stopping = _player("Stopping", STOPPING, false)
+
+## Amplitude da moderada (x) e da forte (y) para uma força. Na passagem as duas somam em potência, sem buraco.
+static func gains(v: float) -> Vector2:
 	if v <= Rain.HIDDEN:
-		stop()
+		return Vector2.ZERO
+	var across := clampf((v - MODERATE_AT) / (HEAVY_AT - MODERATE_AT), 0.0, 1.0) * PI / 2.0
+	var top := clampf((v - HEAVY_AT) / (1.0 - HEAVY_AT), 0.0, 1.0)
+	return Vector2(db_to_linear(MODERATE_DB) * cos(across) * minf(v / MODERATE_AT, 1.0),
+			db_to_linear(lerpf(HEAVY_DB, HEAVY_FULL_DB, top)) * sin(across))
+
+func set_strength(v: float) -> void:
+	strength = v
+	_update()
+
+## A chuva vai parar em `time` segundos: a forte cai junto com as gotas e a "parando" cresce por baixo.
+func drain(time: float) -> void:
+	_drain_t = 0.0
+	_drain_time = time
+	_update()
+
+## O soldado morreu: cala aos poucos (a cena recarregada começa de novo).
+func hush() -> void:
+	_hushing = true
+
+## Hora posta de uma vez (fase nova, loja, cena final): esquece o sumiço e a morte.
+func reset() -> void:
+	_drain_t = -1.0
+	_hush = 1.0
+	_hushing = false
+	for p in [_moderate, _heavy, _stopping]:
+		p.stop()
+
+## Só o sumiço e a morte têm tempo próprio, contado em tempo de jogo (o nó para na pausa).
+func _process(delta: float) -> void:
+	var dying := _hushing and _hush > 0.0
+	var draining := _drain_t >= 0.0 and not _hushing
+	if not dying and not draining:
 		return
-	volume_db = FULL_DB + linear_to_db(v)
-	if not playing:
-		play()
+	if dying:
+		_hush = maxf(0.0, _hush - delta / HUSH_TIME)
+	if draining:
+		_drain_t += delta
+	_update()
+
+func _update() -> void:
+	var g := gains(strength)
+	var tail := 0.0
+	if _drain_t >= 0.0: # parando: a moderada não volta no caminho para baixo
+		g = Vector2(0.0, db_to_linear(HEAVY_FULL_DB) * strength)
+		var fade := 1.0 - clampf((_drain_t - _drain_time) / TAIL_TIME, 0.0, 1.0)
+		tail = db_to_linear(STOPPING_DB) * sin((1.0 - strength) * PI / 2.0) * fade
+	_set_layer(_moderate, g.x * _hush, 0.0)
+	_set_layer(_heavy, g.y * _hush, 0.0)
+	_set_layer(_stopping, tail * _hush, maxf(_drain_t, 0.0))
+
+func _set_layer(p: AudioStreamPlayer, gain: float, from: float) -> void:
+	if gain < SILENT:
+		p.stop()
+		return
+	p.volume_db = linear_to_db(gain)
+	if not p.playing and not p.stream_paused: # guardado pela pausa não recomeça
+		p.play(from)
 		if not can_process(): # a fase trocada com o jogo parado não pode soltar o som
-			stream_paused = true
+			p.stream_paused = true
 
-static func make_stream() -> AudioStreamWAV:
-	if _stream != null:
-		return _stream
-	var rng := RandomNumberGenerator.new()
-	rng.seed = SEED
-	var n := RATE * SECONDS
-	var noise := PackedFloat32Array()
-	noise.resize(n)
-	for i in n:
-		noise[i] = rng.randf_range(-1.0, 1.0)
-	# o chiado: um passa-alta e dois passa-baixa. A primeira volta só assenta os filtros, a segunda é a que fica:
-	# assim o fim já emenda no começo
-	var keep := exp(-TAU * HIGH_HZ / RATE)
-	var soft := 1.0 - exp(-TAU * LOW_HZ / RATE)
-	var out := PackedFloat32Array()
-	out.resize(n)
-	var last := 0.0
-	var high := 0.0
-	var low1 := 0.0
-	var low2 := 0.0
-	for turn in 2:
-		for i in n:
-			high = keep * (high + noise[i] - last)
-			last = noise[i]
-			low1 += soft * (high - low1)
-			low2 += soft * (low1 - low2)
-			out[i] = low2
-	# vaivém leve, com um número inteiro de voltas no laço
-	for i in n:
-		var t := TAU * float(i) / n
-		out[i] *= 1.0 + 0.10 * sin(t * 2.0) + 0.06 * sin(t * 5.0 + 1.7)
-	var level := _rms(out)
-	# as gotas soltas: estalinhos curtos que morrem depressa; a que passa do fim continua no começo
-	for d in DROPLETS:
-		var at := rng.randi_range(0, n - 1)
-		var long := rng.randi_range(RATE / 400, RATE / 90)
-		var step := TAU * rng.randf_range(1200.0, 3600.0) / RATE
-		var loud := level * rng.randf_range(0.6, 2.2)
-		for i in long:
-			var fall := 1.0 - float(i) / long
-			out[(at + i) % n] += loud * fall * fall * sin(step * i)
-	var gain := db_to_linear(FILE_DB) / _rms(out)
-	var data := PackedByteArray()
-	data.resize((n + 4) * 2) # quatro amostras a mais, iguais às do começo: a leitura da emenda passa do fim
-	for i in n + 4:
-		data.encode_s16(i * 2, roundi(clampf(out[i % n] * gain, -1.0, 1.0) * 32767.0))
-	_stream = AudioStreamWAV.new()
-	_stream.format = AudioStreamWAV.FORMAT_16_BITS
-	_stream.mix_rate = RATE
-	_stream.data = data
-	_stream.loop_begin = 0
-	_stream.loop_end = n
-	_stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
-	return _stream
-
-static func _rms(x: PackedFloat32Array) -> float:
-	var sum := 0.0
-	for v in x:
-		sum += v * v
-	return sqrt(sum / x.size())
+func _player(label: String, stream: AudioStreamOggVorbis, loops: bool) -> AudioStreamPlayer:
+	stream.loop = loops
+	var p := AudioStreamPlayer.new()
+	p.name = label
+	p.stream = stream
+	add_child(p)
+	return p
