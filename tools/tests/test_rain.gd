@@ -121,6 +121,7 @@ func _initialize() -> void:
 	await _test_dawn()
 	await _test_rx580()
 	await _test_silences()
+	await _test_drain_level()
 	await _test_death()
 	finish()
 
@@ -284,18 +285,13 @@ func _test_volumes() -> void:
 	var moderate: float = _sample["Moderate"]["top"] + linear_to_db(RainSound.gains(0.5).x)
 	var strong: float = _sample["Heavy"]["top"] + linear_to_db(RainSound.gains(0.8).y)
 	var full: float = _sample["Heavy"]["top"] + linear_to_db(RainSound.gains(1.0).y)
-	var tail: float = _sample["Stopping"]["top"] + RainSound.STOPPING_DB
 	var peak: float = maxf(_sample["Moderate"]["peak"] + RainSound.MODERATE_DB, _sample["Heavy"]["peak"] + RainSound.HEAVY_FULL_DB)
 	var m4 := _game_sound("rifle", Weapons.TABLE["rifle"]["volume"], false)
 	var groan := _game_sound("groan", -14.0, false) # o volume do gemido em zombie.gd
-	print("chuva: moderada %.1f dB, forte %.1f (fase 6) e %.1f (7), parando %.1f, pico %.1f | M4 %.1f (pico %.1f) | gemido %.1f"
-			% [moderate, strong, full, tail, peak, m4["top"], m4["peak"], groan["top"]])
+	print("chuva: moderada %.1f dB, forte %.1f (fase 6) e %.1f (7), pico %.1f | M4 %.1f (pico %.1f) | gemido %.1f"
+			% [moderate, strong, full, peak, m4["top"], m4["peak"], groan["top"]])
 	check(absf(moderate + 44.0) <= 1.5, "moderada perto de -44 dB (%.1f)" % moderate)
 	check(absf(strong + 40.5) <= 1.5 and absf(full + 40.0) <= 1.5, "forte perto de -40 dB (%.1f e %.1f)" % [strong, full])
-	check(tail < full and tail > -52.0, "parando por baixo, mas audível (%.1f)" % tail)
-	var rate := int(AudioServer.get_mix_rate())
-	var drip := _rms(_sample["Stopping"]["x"], 10 * rate, rate) + RainSound.STOPPING_DB
-	check(drip >= -53.0, "aos 30 s o gotejar ainda se ouve (%.1f dB)" % drip)
 	check(full <= m4["top"] - 15.0 and peak <= m4["peak"] - 15.0, "pelo menos 15 dB abaixo do tiro da M4")
 	check(full <= groan["top"] - 8.0, "pelo menos 8 dB abaixo do gemido mais fraco")
 	# o passo mais fraco, na faixa em que ele mais aparece, contra a chuva forte na mesma faixa
@@ -311,14 +307,71 @@ func _test_volumes() -> void:
 	print("passo mais fraco sobre a chuva forte, na melhor faixa: %.1f dB" % worst)
 	check(worst >= 2.0, "o passo mais fraco continua a ser ouvido na chuva forte (%.1f dB por cima)" % worst)
 
-## A força somada das camadas que estão tocando (fontes independentes: somam em potência).
-func _heard_db() -> float:
+## A força somada das camadas que estão tocando (fontes independentes: somam em potência). `at` é o instante do sumiço:
+## a "parando" não tem laço e cai ao longo do arquivo, então vale o trecho que está tocando, não a média dele.
+func _heard_db(at := -1.0) -> float:
 	var sum := 0.0
 	for n in LAYERS:
 		var s := _player(n)
 		if s != null and _on(s) and _sample.has(n):
-			sum += pow(10.0, (_sample[n]["rms"] + s.volume_db) / 10.0)
+			var db: float = _sample[n]["rms"]
+			if n == "Stopping" and at >= 0.0:
+				db = _rms(_sample[n]["x"], _window(at), int(AudioServer.get_mix_rate()))
+			sum += pow(10.0, (db + s.volume_db) / 10.0)
 	return 10.0 * log(sum) / log(10.0) if sum > 0.0 else -200.0
+
+## Começo da janela de 1 s em volta do instante `at` da "parando".
+func _window(at: float) -> int:
+	var rate := int(AudioServer.get_mix_rate())
+	return clampi(int((at - 0.5) * rate), 0, (_sample["Stopping"]["x"] as PackedFloat32Array).size() - rate)
+
+## O sumiço inteiro, segundo a segundo, com o que de fato toca: o trecho do arquivo daquele instante no volume daquele
+## instante. A "parando" tem de aparecer sem deixar a chuva mais alta do que era.
+func _test_drain_level() -> void:
+	if _sample.size() < 3:
+		return
+	main.start_phase(7)
+	_clear()
+	await _frames(5)
+	var full := _heard_db()
+	var sound := rain.get_node("Sound") as RainSound
+	var stopping := _player("Stopping")
+	main._rain_t = main.RAIN_HOLD_TIME - 0.01
+	var rate := int(AudioServer.get_mix_rate())
+	var heard: Array[float] = []
+	var loudest := -200.0 # só a "parando", média de 1 s
+	var top := -200.0 # só a "parando", janela de 50 ms mais forte
+	var peak := -200.0 # e o estalo de pingo mais alto, no volume daquele instante
+	var line := "sumiço (cheia %.1f):" % full
+	for second in range(1, 16):
+		await _seconds(1.0)
+		var at: float = sound._drain_t
+		heard.append(_heard_db(at))
+		line += " %d=%.1f" % [second, heard[-1]]
+		if _on(stopping):
+			var part := (_sample["Stopping"]["x"] as PackedFloat32Array).slice(_window(at), _window(at) + rate)
+			loudest = maxf(loudest, _rms(part, 0, rate) + stopping.volume_db)
+			var levels := _levels(part)
+			top = maxf(top, levels["top"] + stopping.volume_db)
+			peak = maxf(peak, levels["peak"] + stopping.volume_db)
+	print(line)
+	print("parando no jogo: média até %.1f dB, janela de 50 ms até %.1f dB, pico %.1f dB" % [loudest, top, peak])
+	check(heard.max() <= full + 1.5, "parando de cair, a chuva não fica mais alta (%.1f contra %.1f dB)" % [heard.max(), full])
+	check(loudest >= full - 1.5, "a parando chega perto do volume da chuva (%.1f contra %.1f dB)" % [loudest, full])
+	var shot := _game_sound("rifle", Weapons.TABLE["rifle"]["volume"], false)
+	var m4: float = shot["top"]
+	check(peak <= shot["peak"] - 15.0, "nenhum pingo estala perto do tiro (pico %.1f dB)" % peak)
+	var groan: float = _game_sound("groan", -14.0, false)["top"]
+	check(top <= m4 - 15.0 and top <= groan - 8.0, "os pingos ficam bem abaixo do tiro e do gemido (%.1f dB)" % top)
+	var moderate: float = _sample["Moderate"]["rms"] + linear_to_db(RainSound.gains(0.5).x)
+	check(heard[9] >= moderate, "sem gotas, o gotejar soa pelo menos como a chuva moderada (%.1f contra %.1f dB)" % [heard[9], moderate])
+	check(heard[12] >= full - 11.0 and heard[14] <= heard[9] - 10.0,
+			"e se apaga aos poucos (13 s %.1f, 15 s %.1f dB)" % [heard[12], heard[14]])
+	await _seconds(2.0)
+	_check_layers([], "depois do gotejar")
+	var done: float = sound._drain_t
+	await _seconds(2.0)
+	check(sound._drain_t == done, "acabado o gotejar, o som não faz mais conta (%.2f para %.2f s)" % [done, sound._drain_t])
 
 ## Da fase 5 para a 6, na mesma transição das gotas: a forte entra enquanto a moderada sai, sem buraco nem pulo.
 func _test_crossfade() -> void:

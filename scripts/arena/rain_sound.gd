@@ -12,7 +12,8 @@ const HEAVY_AT := 0.8 # força em que só a forte toca
 const MODERATE_DB := -22.0 # volume da moderada (o som sai perto de -44 dB)
 const HEAVY_DB := -18.8 # da forte na força 0,8 (perto de -41,5 dB)
 const HEAVY_FULL_DB := -18.0 # da forte na força 1 (perto de -40,7 dB)
-const STOPPING_DB := -17.0 # da "parando"; aos 30 s o gotejar ainda se ouve
+# da "parando": o arquivo começa forte com o volume ainda subindo e vai caindo; quando ela fica só, já está fraco
+const STOPPING_DB := -12.0
 const TAIL_TIME := 6.0 # s em que o gotejar se apaga depois da última gota
 const HUSH_TIME := 1.0 # s para calar quando o soldado morre
 const SILENT := 0.0001 # abaixo desta amplitude o tocador para
@@ -65,7 +66,7 @@ func reset() -> void:
 ## Só o sumiço e a morte têm tempo próprio, contado em tempo de jogo (o nó para na pausa).
 func _process(delta: float) -> void:
 	var dying := _hushing and _hush > 0.0
-	var draining := _drain_t >= 0.0 and not _hushing
+	var draining := _drain_t >= 0.0 and _drain_t < _drain_time + TAIL_TIME and not _hushing # acabado o gotejar, para
 	if not dying and not draining:
 		return
 	if dying:
