@@ -133,6 +133,7 @@ func _burst() -> void:
 	_seep.emitting = false
 	_pit_node.visible = true
 	_set_depth(PIT_DEPTH_OPEN)
+	_main.fx.pools.erase_near(global_position, _slab_radius) # o chão que sobe leva o sangue junto
 	for s in _slabs:
 		(s["node"] as Node3D).visible = true
 	for rock in _rubble:

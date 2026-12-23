@@ -153,7 +153,7 @@ func _die(dir: Vector3) -> void:
 	collision_mask = 0
 	remove_from_group(GROUP)
 	_play("Death", 0.15)
-	main.fx.blood_decal(global_position + dir * 0.8, 3.0)
+	main.fx.blood_pool(global_transform * spec.lie_at, 3.0, Zombie.DEATH_POOL_TIME)
 	main.sfx.play_at(spec.death_sound, global_position, 0.0)
 	killed.emit(self)
 	_on_death()

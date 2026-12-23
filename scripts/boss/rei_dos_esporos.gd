@@ -97,6 +97,7 @@ static func make_spec() -> BossSpec:
 	s.max_hp = MAX_HP
 	s.two_guns_share = TWO_GUNS_SHARE
 	s.height = HEIGHT
+	s.lie_at = Vector3(0.0, 0.0, -2.1) # cai de bruços, para a frente
 	s.capsule_radius = CAPSULE_RADIUS
 	s.capsule_height = CAPSULE_HEIGHT
 	s.rise_depth = RISE_DEPTH
