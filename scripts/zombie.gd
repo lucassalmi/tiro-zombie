@@ -8,6 +8,7 @@ const MAX_CRAWLERS := 6 # no máximo tantas metades rastejando ao mesmo tempo
 const CRAWL_TIME := 3.0 # quanto tempo a metade rasteja
 const CRAWL_SPEED := 0.6 # m/s
 const CRAWL_TUNNEL_MARGIN := 0.2 # a metade rastejando não passa para cima da boca de um túnel: para a esta folga da beira
+const CRAWL_PIECE_MARGIN := 0.2 # o quadril para a esta folga da beira de uma peça
 const CRAWL_BODY_REACH := 1.3 # o corpo deitado vai até tanto à frente do quadril (cabeça ~0,6 m, mãos até ~1,3 m)
 const CRAWL_SINK_TIME := 1.5 # depois de parar, afunda no chão e some
 const CRAWL_BLOOD_HEIGHT := 0.9 # altura do jato de sangue na cintura
@@ -338,7 +339,9 @@ func _crawl(delta: float) -> void:
 			to.y = 0.0
 			if to.length() > 0.05:
 				var step := to.normalized() * CRAWL_SPEED * delta
-				if not _body_over_tunnel(global_position + step, CRAWL_TUNNEL_MARGIN): # na beira de uma boca ela para (corpo todo, não só o quadril)
+				var next := global_position + step
+				# na beira de uma boca ou de uma peça ela para (nas bocas o corpo todo; nas peças, o quadril)
+				if not _body_over_tunnel(next, CRAWL_TUNNEL_MARGIN) and not ArenaLayout.is_blocked(next, CRAWL_PIECE_MARGIN):
 					global_position += step
 				_face_target(delta, 6.0)
 		global_position.y = 0.0
