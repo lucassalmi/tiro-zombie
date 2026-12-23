@@ -23,12 +23,15 @@ if defined PREPARAR (
   echo  Preparando o jogo ^(na primeira vez e depois de atualizar^). Espere, nao feche esta janela.
   echo.
   if exist "%PRONTO%" del "%PRONTO%"
-  start "" /wait "%GODOT_EXE%" --headless --import --path "%~dp0."
+  rem De vez em quando o proprio Godot cai no meio do primeiro preparo; tentar de novo continua de onde parou.
   rem Uma queda do Godot da codigo negativo, que o "if errorlevel 1" sozinho deixa passar.
-  set "FALHOU="
-  if errorlevel 1 set "FALHOU=1"
-  if not errorlevel 0 set "FALHOU=1"
-  if defined FALHOU (
+  set "FEITO="
+  for /l %%T in (1,1,3) do if not defined FEITO (
+    if not %%T==1 echo  O preparo parou no meio. Tentando de novo, espere...
+    start "" /wait "%GODOT_EXE%" --headless --import --path "%~dp0."
+    if errorlevel 0 if not errorlevel 1 set "FEITO=1"
+  )
+  if not defined FEITO (
     echo.
     echo  Nao consegui preparar o jogo. Tente abrir pelo "Abrir no Godot.bat".
     pause
