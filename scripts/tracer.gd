@@ -37,8 +37,9 @@ void vertex() {
 	float w = length(MODEL_MATRIX[0].xyz);
 	float z = -(MODELVIEW_MATRIX * vec4(0.0, 0.0, VERTEX.z, 1.0)).z;
 	float px = w * abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y * 0.5 / max(z, 0.1);
-	float grow = max(1.0, 1.1 / max(px, 0.001)); // nunca mais fino que ~1 pixel: vira risco apagado, não pontinhos
-	thin = 1.0 / grow;
+	// o brilho ocupa só ~0,4 da largura: com largura mínima pequena o rastro fino piscava em pontinhos
+	float grow = max(1.0, mix(2.4, 1.8, taper) / max(px, 0.001)); // mínimo em pixels: rastro 2,4, cabeça 1,8
+	thin = pow(1.0 / grow, 0.6); // apaga menos que o alargamento, senão o rastro some
 	VERTEX.x *= widen * grow;
 	if (taper > 0.5) {
 		float a = 1.0 - UV.y;
