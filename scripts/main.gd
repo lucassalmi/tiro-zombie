@@ -700,7 +700,7 @@ func _roll_drop(pos: Vector3, allow_grenade := true) -> void:
 	var r := randf()
 	if r < 0.16 and player.needs_ammo():
 		_drop("ammo", pos)
-	elif r < 0.22 and allow_grenade and player.grenades < 6:
+	elif r < 0.22 and allow_grenade and player.grenades < Player.MAX_GRENADES:
 		_drop("grenade", pos)
 
 func _drop(kind: String, pos: Vector3) -> void:

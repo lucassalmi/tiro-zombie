@@ -17,7 +17,8 @@ const FELL_MESSAGE_TIME := 2.0 # "O REI DOS ESPOROS CAIU" fica 2 s; depois vem o
 const STICKY_MESSAGE_TIME := 3600.0 # a faixa "RESTAM" fica até ser trocada
 const ARRIVAL_DELAY := 1.0
 const ARRIVAL_MESSAGE_TIME := 3.0
-const MIN_GRENADES := 3
+const FIGHT_GRENADES := 3 # luta com exatamente estas; as que passam ficam guardadas
+const BACK_MESSAGE := "SUAS GRANADAS VOLTARAM"
 const ARRIVAL_MIN := 6.0
 const ARRIVAL_MAX := 8.0
 const FALLBACK_MIN := 4.0
@@ -44,6 +45,8 @@ var _fell_left := -1.0 # os 2 s do "CAIU" (só conta com extras vivos); depois a
 var _remain_shown := false # a faixa "RESTAM" está valendo
 var _over := false
 var _fog_on := false # a névoa em volume desta luta
+var _holding := false # do estouro até o chefe morrer (ou a luta ser desfeita)
+var _stored := 0 # granadas guardadas, que voltam no fim
 var _opened := false # a terra abre uma vez só (depois que a cratera some, `ground` volta a ser nulo)
 var _ratio := 1.0
 var _rng := RandomNumberGenerator.new()
@@ -187,6 +190,23 @@ func bar_name() -> String:
 func health_ratio() -> float:
 	return _ratio
 
+## Granada pega do chão com o chefe de pé: vai para a guarda (as duas juntas até o máximo). Falso fora da luta.
+func store_grenade() -> bool:
+	if not _holding:
+		return false
+	_stored = mini(_stored + 1, Player.MAX_GRENADES - _main.player.grenades)
+	return true
+
+## Devolve as guardadas, uma vez só. Verdadeiro se havia alguma.
+func _give_back_grenades() -> bool:
+	if not _holding:
+		return false
+	_holding = false
+	var had := _stored > 0
+	_main.player.grenades = mini(_main.player.grenades + _stored, Player.MAX_GRENADES)
+	_stored = 0
+	return had
+
 ## A fase fechou: a cratera some; o corpo dele termina a própria morte.
 func clear() -> void:
 	if is_instance_valid(ground):
@@ -194,6 +214,7 @@ func clear() -> void:
 
 ## Troca de fase no meio: tira o boss, a terra, as nuvens, as bolas e os extras na hora e devolve o mato.
 func free_now() -> void:
+	_give_back_grenades()
 	if is_instance_valid(boss):
 		boss.free()
 	if is_instance_valid(ground):
@@ -272,7 +293,7 @@ func _open_ground() -> void:
 	_wait_prepare()
 	ground.start(_main, point, height, _seed, _prepared)
 
-## O chão estourou: ele sai do buraco, a munição enche (a vida não) e o aviso aparece.
+## O chão estourou: ele sai do buraco, a munição enche (a vida não), as granadas ficam em 3 e o aviso aparece.
 func _on_burst(point: Vector3) -> void:
 	boss = BOSSES[_id].new()
 	boss.setup(_main, _main.player)
@@ -288,13 +309,19 @@ func _on_burst(point: Vector3) -> void:
 		_set_fog(true)
 	_main.hud.notify(spec.arrival_text, ARRIVAL_MESSAGE_TIME)
 	var p: Player = _main.player
-	p.top_up(MIN_GRENADES)
+	p.refill_ammo()
+	_stored = maxi(0, p.grenades - FIGHT_GRENADES)
+	p.grenades = FIGHT_GRENADES
+	_holding = true
 
 func _on_boss_killed(_boss: Boss) -> void:
 	_since_death = 0.0
 	boss_killed.emit()
+	var returned := _give_back_grenades()
 	if extras_alive() == 0:
 		_finish() # o Abominação é sempre assim: caiu e acabou
 	else:
 		_main.hud.notify(spec.fell_text, FELL_MESSAGE_TIME)
 		_fell_left = FELL_MESSAGE_TIME
+	if returned and not _main.player.dead: # junto do aviso do fim, sem tomar o lugar dele
+		_main.hud.logic.message += " · " + BACK_MESSAGE

@@ -26,6 +26,7 @@ const PUMP_VOLUME := -4.0
 const RELOAD_VOLUME := -4.0
 const DRY_FIRE_DB := -9.0 # gatilho com o pente vazio
 const MAX_PRIMARIES := 2 # o segundo espaço se compra na loja
+const MAX_GRENADES := 6
 const STEP_SPRINT_DB := -21.0 # passo correndo com Shift (baixo a pedido do dono: pico uns 20 dB abaixo da M4)
 const STEP_WALK_DB := -23.0 # passo andando
 const STEP_PITCH := 0.06 # variação de tom entre um passo e outro

@@ -204,7 +204,7 @@ func _test_phase_change() -> void:
 	_kill_last()
 	p.grenades = 5
 	await _until(func() -> bool: return _boss() != null, 4.0)
-	check(p.grenades == 5, "quem chega com 5 granadas continua com 5")
+	check(p.grenades == 3, "quem chega com 5 granadas luta com 3")
 	await _frames(40)
 	main.start_phase(2)
 	await _frames(2)
@@ -212,6 +212,7 @@ func _test_phase_change() -> void:
 	check(left.is_empty() and get_nodes_in_group("bosses").is_empty(), "trocar de fase tira o boss e a terra (%d)" % left.size())
 	check(main.arena.vegetation.hidden_grass() == 0, "e devolve o mato")
 	check(main.boss_fight == null and main.campaign.state == "fight", "sem luta pendurada")
+	check(p.grenades == 5, "e as 2 guardadas voltam")
 
 ## Em qualquer canto da arena há um lugar para ele nascer inteiro na tela.
 func _test_arrival_grid() -> void:
