@@ -18,6 +18,8 @@ const PILOT_GIRO := 180.0
 const DOOR := Vector3(3.2, 0.0, -0.4) # o ponto no chão em frente à porta
 const HULL_SIZE := Vector3(3.0, 2.4, 7.3) # a cabine
 const HULL_CENTER := Vector3(0.0, 1.2, -1.45)
+const POD_SIZE := Vector3(0.75, 2.4, 1.7) # os casulos das metralhadoras, um de cada lado, passam 74 cm da cabine
+const POD_CENTER := Vector3(1.87, 1.2, 0.6) # o da direita; o da esquerda é o espelho
 const TAIL_SIZE := Vector3(1.4, 2.0, 7.7) # a parte de trás e a cauda: o fundo da cauda fica baixo demais para passar por baixo
 const TAIL_CENTER := Vector3(0.0, 1.0, 6.05)
 const SMOKE_POS := Vector3(-3.6, 0.1, 4.8) # do lado de fora da porta oposta, perto da cauda
@@ -117,6 +119,8 @@ func build() -> void:
 	_build_rotors()
 	_build_pilot()
 	hull_body = _make_body(HULL_SIZE, HULL_CENTER)
+	for side in [-1.0, 1.0]:
+		_add_box(hull_body, POD_SIZE, POD_CENTER * Vector3(side, 1, 1))
 	tail_body = _make_body(TAIL_SIZE, TAIL_CENTER)
 	set_hull(false)
 	_build_sound()
@@ -167,14 +171,17 @@ func _build_pilot() -> void:
 func _make_body(size: Vector3, center: Vector3) -> StaticBody3D:
 	var body := StaticBody3D.new()
 	body.collision_mask = 0
+	_add_box(body, size, center)
+	add_child(body)
+	return body
+
+func _add_box(body: StaticBody3D, size: Vector3, center: Vector3) -> void:
 	var cs := CollisionShape3D.new()
 	var box := BoxShape3D.new()
 	box.size = size
 	cs.shape = box
 	cs.position = center
 	body.add_child(cs)
-	add_child(body)
-	return body
 
 func _build_sound() -> void:
 	loop_3d = AudioStreamPlayer3D.new()
