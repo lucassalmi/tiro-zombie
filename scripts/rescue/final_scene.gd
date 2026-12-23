@@ -495,6 +495,9 @@ func _update_soldier(delta: float) -> void:
 		soldier.global_transform = heli.global_transform * RescuePuppet.root_xf(Helicopter.CLIMB_ROOT, Helicopter.CLIMB_GIRO) # sobe junto
 		return
 	_place_soldier_run(t)
+	# o passo cai com a distância à câmera como o tiro da cena, e com a mesma folga abaixo da M4 que no jogo
+	var d := cam.global_position.distance_to(soldier.global_position)
+	soldier.step_trim_db = DoorGunner.SOUND_DB - Weapons.TABLE["rifle"]["volume"] - 20.0 * log(maxf(1.0, d / 6.0)) / log(10.0)
 	var at := clampf(t, 0.0, CLIMB)
 	var v0 := 2.0 * RUN_FROM / CLIMB - 1.2
 	soldier.rig.state = "sprint"

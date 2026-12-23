@@ -11,7 +11,7 @@ const THREAT_UNTIL := FinalScene.THREAT_UNTIL # a conta da cena: até os pés pa
 var main: Node
 var p: Player
 var scene: FinalScene
-var _step_times: Array = [] # segundos da cena em que saiu passo
+var _steps: Array = [] # {t, climbing, db, d}: cada passo que saiu na cena
 
 func _frames(n: int) -> void:
 	for i in n:
@@ -93,7 +93,14 @@ func _initialize() -> void:
 func _test_entry() -> void:
 	var note := func(n: String, _positional: bool) -> void:
 		if n.begins_with("step_") and main.final_scene != null:
-			_step_times.append(main.final_scene.t)
+			var sc: FinalScene = main.final_scene
+			var pool = main.sfx.get("_step_pool")
+			var next = main.sfx.get("_step_next")
+			if pool == null:
+				pool = main.sfx._pool
+				next = main.sfx._next
+			_steps.append({"t": sc.t, "climbing": sc._climbing, "db": (pool[(next - 1 + pool.size()) % pool.size()] as AudioStreamPlayer).volume_db,
+				"d": sc.cam.global_position.distance_to(p.global_position)})
 	main.sfx.played.connect(note)
 	await _begin(0)
 	check(main.in_ending and scene != null, "a cena começou")
@@ -130,9 +137,15 @@ func _test_horde_and_shots() -> void:
 	check(main.pending == 0, "as mortes da cena não chamam mais infectados")
 	await _run_to(FinalScene.GSUB + 7.0)
 	check(main.final_scene._climbing, "o soldado subiu")
-	var running := _step_times.filter(func(at: float) -> bool: return at <= FinalScene.CLIMB + 0.3)
+	var running := _steps.filter(func(s: Dictionary) -> bool: return not s["climbing"])
 	check(running.size() >= 3, "a corrida até o helicóptero tem passo (%d)" % running.size())
-	check(_step_times.size() == running.size(), "subindo, sentado, nenhum passo (%s)" % str(_step_times))
+	check(_steps.size() == running.size(), "subindo, sentado, nenhum passo (%s)" % str(_steps.map(func(s: Dictionary) -> float: return s["t"])))
+	# como o tiro da cena, o passo cai com a distância à câmera e fica a mesma folga abaixo da M4
+	var trim: float = DoorGunner.SOUND_DB - Weapons.TABLE["rifle"]["volume"]
+	var off := running.filter(func(s: Dictionary) -> bool:
+		var want: float = Player.STEP_SPRINT_DB + trim - 20.0 * log(maxf(1.0, s["d"] / 6.0)) / log(10.0)
+		return absf(s["db"] - want) > 0.5)
+	check(off.is_empty(), "o passo da cena cai com a distância à câmera (%s)" % str(off.map(func(s: Dictionary) -> String: return "%.1f dB a %.1f m" % [s["db"], s["d"]])))
 	check(_dead_in_horde() >= 3, "o atirador sentado também derruba (%d)" % _dead_in_horde())
 
 func _test_takeoff() -> void:

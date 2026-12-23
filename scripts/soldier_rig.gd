@@ -7,8 +7,9 @@ extends Node3D
 ## Um pé acabou de tocar o chão na animação de andar ou correr ("Left" ou "Right").
 signal footstep(foot: String)
 
-## Animação -> segundo em que o pé esquerdo e o direito tocam o chão (medido no boneco; o teste confere nos ossos).
-const FOOTSTEPS := {"Run": [0.183, 0.588], "Run_Back": [0.158, 0.404], "Run_Left": [0.188, 0.650], "Run_Right": [0.350, 0.988]}
+## Animação -> segundo em que o pé esquerdo e o direito tocam o chão (medido na sola da bota; o teste confere).
+const FOOTSTEPS := {"Run": [0.183, 0.588], "Run_Back": [0.142, 0.404], "Run_Left": [0.188, 0.650], "Run_Right": [0.458, 0.975]}
+const STRIDE_KEEP := 0.25 # s parado em que a passada ainda continua de onde estava (meia-volta)
 
 ## Qual soldado o jogo usa. Para ter outro soldado: acrescentar um perfil em PROFILES e em SLIDE_POSES e trocar esta constante.
 const SOLDIER_PROFILE := "mixamo"
@@ -207,6 +208,8 @@ var _throw_w := 0.0 # 0 = mão esquerda na arma, 1 = na granada (passa de uma à
 var _left_reach: Node3D # alvo do punho esquerdo: na arma, na granada ou no caminho
 
 var _cur_anim := ""
+var _kept_stride := -1.0 # onde a passada parou ao sair de uma animação de andar, e há quanto tempo
+var _kept_for := INF
 var _pose_pos := Vector3.ZERO
 var _pose_rot := Vector3.ZERO
 var _slide_w := 0.0
@@ -409,19 +412,27 @@ static func _get_mixamo_library() -> AnimationLibrary:
 		var a := src.get_animation(MIXAMO_CLIP).duplicate() as Animation
 		sc.free()
 		if FOOTSTEPS.has(game_name):
-			_add_footsteps(a, FOOTSTEPS[game_name])
+			_add_footsteps(a, game_name, FOOTSTEPS[game_name])
 		_mixamo_library.add_animation(game_name, a)
 	return _mixamo_library
 
 ## Pista que chama _footstep no quadro do contato. O caminho ".." sai do modelo e chega no SoldierRig.
-static func _add_footsteps(a: Animation, times: Array) -> void:
+static func _add_footsteps(a: Animation, game_name: String, times: Array) -> void:
 	var track := a.add_track(Animation.TYPE_METHOD)
 	a.track_set_path(track, NodePath(".."))
 	for i in times.size():
-		a.track_insert_key(track, times[i], {"method": &"_footstep", "args": [["Left", "Right"][i]]})
+		a.track_insert_key(track, times[i], {"method": &"_footstep", "args": [["Left", "Right"][i], game_name, times[i]]})
 
-func _footstep(foot: String) -> void:
-	footstep.emit(foot)
+## A pista chama também na animação que está saindo na mistura (pé no ar, passo dobrado, passo depois de parar):
+## só vale a chamada da animação atual, no quadro em que ela passa pela marca.
+func _footstep(foot: String, game_name: String, at: float) -> void:
+	var full := _an(game_name)
+	if anim.current_animation != full:
+		return
+	# a mesma animação pode estar saindo e entrando (ida e volta rápida): a marca tem de ter acabado de passar
+	var passed := fposmod(anim.current_animation_position - at + 0.001, anim.get_animation(full).length)
+	if passed <= get_process_delta_time() * absf(anim.speed_scale) + 0.002:
+		footstep.emit(foot)
 
 ## Onde está a ponta do pé (no mundo), para saber em que piso ele pisou.
 func foot_position(foot: String) -> Vector3:
@@ -472,9 +483,38 @@ func hand_point(point: String) -> Vector3:
 func play(n: String, blend := 0.15, speed := 1.0) -> void:
 	var full := _an(n)
 	if _cur_anim != full:
+		var stride := _stride()
+		if stride >= 0.0: # guarda a passada: meia-volta passa um instante parada
+			_kept_stride = stride
+			_kept_for = 0.0
+		elif _kept_for < STRIDE_KEEP:
+			stride = _kept_stride
 		anim.play(full, blend)
 		_cur_anim = full
+		if stride >= 0.0 and FOOTSTEPS.has(n):
+			anim.seek(_stride_time(n, stride), true) # já aplicado: senão a marca do 1º quadro se perde
 	anim.speed_scale = speed
+
+## Onde o soldado está na passada da animação de andar que toca: 0 = pé esquerdo no chão, 0,5 = direito.
+## -1 se não está andando. Trocar de direção continua a passada daqui: recomeçar do zero engolia o passo.
+func _stride() -> float:
+	for n: String in FOOTSTEPS:
+		if _an(n) != _cur_anim or anim.current_animation != _cur_anim:
+			continue
+		var marks: Array = FOOTSTEPS[n]
+		var length := anim.get_animation(_cur_anim).length
+		var since := fposmod(anim.current_animation_position - marks[0], length)
+		var half := fposmod(marks[1] - marks[0], length) # do esquerdo ao direito
+		return 0.5 * since / half if since < half else 0.5 + 0.5 * (since - half) / (length - half)
+	return -1.0
+
+## O segundo da animação `n` que corresponde a esse ponto da passada.
+func _stride_time(n: String, stride: float) -> float:
+	var marks: Array = FOOTSTEPS[n]
+	var length := anim.get_animation(_an(n)).length
+	var half := fposmod(marks[1] - marks[0], length)
+	var since := stride * 2.0 * half if stride < 0.5 else half + (stride - 0.5) * 2.0 * (length - half)
+	return fposmod(marks[0] + since, length)
 
 func play_once(n: String, blend := 0.1) -> void:
 	var full := _an(n)
@@ -491,6 +531,7 @@ func chest_local() -> Vector3:
 	return global_transform.affine_inverse() * g
 
 func update_rig(delta: float) -> void:
+	_kept_for += delta
 	# --- animação base (pernas) ---
 	match state:
 		"dead":

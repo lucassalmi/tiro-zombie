@@ -7,11 +7,16 @@ const FEET := ["Left", "Right"]
 const HIGH := 0.04 # o pé precisa ter subido isto para o próximo contato valer
 const TOUCH := 0.02 # contato: a menos disto do ponto mais baixo
 const GRASS_SPOT := Vector3(3.3, 0, -0.5)
+# a sola (vértices da bota, chão em y = 0): pisou quando desce a 7 mm do chão depois de ter subido 2,2 cm
+const SOLE_UP := 0.022
+const SOLE_TOUCH := 0.007
+const SOLE_AIR := 0.035 # som com a sola acima disto é som com o pé no ar
 const EAR_HZ := 500.0 # o mesmo filtro de ouvido de tools/sons/passos.py
 
 var main: Node
 var p: Player
-var floors := {} # animação -> {pé: [chão do dedo, sobra do calcanhar]}
+var floors := {} # animação -> {pé: [chão do dedo, sobra do calcanhar, a sola sobe o bastante para medir]}
+var soles := {} # pé -> [[vértice, [ossos], [pesos]]] da bota
 var steps: Array = [] # {frame, time, name, foot, pos, db}
 var clock := 0.0
 var _foot := ""
@@ -47,6 +52,9 @@ func _initialize() -> void:
 	await _test_floor()
 	await _test_silence()
 	await _test_direction_changes()
+	await _test_switch_sweep()
+	await _test_blocked_sprint()
+	await _test_own_players()
 	await _test_others()
 	_test_files()
 	finish()
@@ -54,9 +62,15 @@ func _initialize() -> void:
 func _on_sound(n: String, _positional: bool) -> void:
 	if not n.begins_with("step_"):
 		return
-	var player: AudioStreamPlayer = main.sfx._pool[(main.sfx._next - 1 + Sfx.POOL_SIZE) % Sfx.POOL_SIZE]
+	var pool = main.sfx.get("_step_pool") # o passo tem os tocadores dele
+	var next = main.sfx.get("_step_next")
+	if pool == null:
+		pool = main.sfx._pool
+		next = main.sfx._next
+	var player: AudioStreamPlayer = pool[(next - 1 + pool.size()) % pool.size()]
 	steps.append({"frame": Engine.get_process_frames(), "time": clock, "name": n, "foot": _foot,
-		"pos": _toe(_foot), "db": player.volume_db})
+		"pos": _toe(_foot), "db": player.volume_db,
+		"height": _height(_foot) if floors.has(p.rig.anim.current_animation) else 0.0, "sole": _sole(_foot)})
 
 func _const(n: String) -> float:
 	return (Player as GDScript).get_script_constant_map().get(n, 0.0)
@@ -73,26 +87,98 @@ func _measure_floors() -> void:
 	var rig := p.rig
 	p.set_physics_process(false)
 	rig.set_game_layers(false)
+	_collect_soles()
 	for c: String in ["Run", "Run_Back", "Run_Left", "Run_Right"]:
 		var full := rig._an(c)
 		var length := rig.anim.get_animation(full).length
 		rig.anim.play(full, 0.0)
 		rig.anim.speed_scale = 0.0
 		var low := {"Left": [INF, INF], "Right": [INF, INF]}
+		var top := {"Left": -INF, "Right": -INF}
 		for i in 241:
 			rig.anim.seek(length * i / 240.0, true)
 			for f in FEET:
 				low[f][0] = minf(low[f][0], _toe(f).y)
 				low[f][1] = minf(low[f][1], GunMount.bone_pos(rig.skel, f + "Foot").y)
+				if i % 4 == 0:
+					top[f] = maxf(top[f], _sole(f))
 		floors[full] = {}
 		for f in FEET:
-			floors[full][f] = [low[f][0], low[f][1] - low[f][0]]
+			floors[full][f] = [low[f][0], low[f][1] - low[f][0], top[f] > SOLE_UP]
 	rig.set_game_layers(true)
 	p.set_physics_process(true)
 
 func _height(foot: String) -> float:
-	var f: Array = floors[p.rig._cur_anim][foot]
+	var f: Array = floors[p.rig.anim.current_animation][foot]
 	return minf(_toe(foot).y, GunMount.bone_pos(p.rig.skel, foot + "Foot").y - f[1]) - f[0]
+
+## Os vértices da bota (pesados no pé ou nos dedos), só os que chegam a ser os mais baixos em alguma pose.
+func _collect_soles() -> void:
+	var rig := p.rig
+	for mi: MeshInstance3D in rig.model.find_children("*", "MeshInstance3D", true, false):
+		var skin := mi.skin
+		if skin == null:
+			continue
+		var bone := []
+		for b in skin.get_bind_count():
+			var id := skin.get_bind_bone(b)
+			bone.append(id if id >= 0 else rig.skel.find_bone(skin.get_bind_name(b)))
+		for s in mi.mesh.get_surface_count():
+			var data := mi.mesh.surface_get_arrays(s)
+			var verts: PackedVector3Array = data[Mesh.ARRAY_VERTEX]
+			var bones: PackedInt32Array = data[Mesh.ARRAY_BONES]
+			var weights: PackedFloat32Array = data[Mesh.ARRAY_WEIGHTS]
+			var k := bones.size() / verts.size()
+			for i in verts.size():
+				for side in FEET:
+					var mine := 0.0
+					for j in k:
+						var n := rig.skel.get_bone_name(bone[bones[i * k + j]])
+						if n.contains(side + "Foot") or n.contains(side + "Toe"):
+							mine += weights[i * k + j]
+					if mine <= 0.6:
+						continue
+					var ids := []
+					var ws := []
+					for j in k:
+						if weights[i * k + j] > 0.0:
+							ids.append([bone[bones[i * k + j]], skin.get_bind_pose(bones[i * k + j])])
+							ws.append(weights[i * k + j])
+					soles.get_or_add(side, []).append([verts[i], ids, ws])
+	var keep := {"Left": {}, "Right": {}}
+	for c: String in ["Run", "Run_Back", "Run_Left", "Run_Right", "Idle_Gun"]:
+		var full := rig._an(c)
+		var length := rig.anim.get_animation(full).length
+		rig.anim.play(full, 0.0)
+		rig.anim.speed_scale = 0.0
+		for i in 40:
+			rig.anim.seek(length * i / 40.0, true)
+			for side in FEET:
+				var y := _sole_heights(side)
+				var order := range(y.size())
+				order.sort_custom(func(a: int, b: int) -> bool: return y[a] < y[b])
+				for n in 6:
+					keep[side][order[n]] = true
+	for side in FEET:
+		soles[side] = keep[side].keys().map(func(i: int) -> Array: return soles[side][i])
+
+func _sole_heights(foot: String) -> Array:
+	var skel := p.rig.skel
+	var to_world := skel.global_transform
+	var pose := {}
+	var out := []
+	for v in soles[foot]:
+		var at := Vector3.ZERO
+		for j in v[1].size():
+			var b: int = v[1][j][0]
+			if not pose.has(b):
+				pose[b] = skel.get_bone_global_pose(b)
+			at += v[2][j] * (pose[b] * ((v[1][j][1] as Transform3D) * (v[0] as Vector3)))
+		out.append((to_world * at).y)
+	return out
+
+func _sole(foot: String) -> float:
+	return _sole_heights(foot).min()
 
 func _release() -> void:
 	for a in ["move_up", "move_down", "move_left", "move_right", "sprint", "slide", "shoot"]:
@@ -120,21 +206,30 @@ func _start(actions: Array, at: Vector3, reload := false) -> void:
 		await _hold(at, reload)
 	steps.clear()
 
-## Acompanha os pés nos ossos até juntar `count` contatos e devolve os contatos.
+## Acompanha a sola de cada pé até juntar `count` contatos e devolve os contatos ("at" é o quadro, com fração,
+## em que a sola cruzou a altura de contato). O pé que quase não sobe (o direito no passo para a esquerda)
+## não se mede pela sola: vale o ponto mais baixo do osso.
 func _contacts(at: Vector3, count: int, reload := false) -> Array:
 	var armed := {"Left": false, "Right": false}
+	var last := {}
 	var out: Array = []
 	var first := Engine.get_process_frames()
 	while out.size() < count and Engine.get_process_frames() - first < 900:
 		await _hold(at, reload)
 		for f in FEET:
-			var h := _height(f)
-			if h > HIGH:
+			var by_sole: bool = floors[p.rig.anim.current_animation][f][2]
+			var h := _sole(f) if by_sole else _height(f)
+			var up := SOLE_UP if by_sole else HIGH
+			var touch := SOLE_TOUCH if by_sole else TOUCH
+			# os ossos vistos agora são os do quadro que acabou
+			var frame := Engine.get_process_frames() - 1
+			if h > up:
 				armed[f] = true
-			elif h < TOUCH and armed[f]:
+			elif h < touch and armed[f]:
 				armed[f] = false
-				# os ossos vistos agora são os do quadro que acabou
-				out.append({"frame": Engine.get_process_frames() - 1, "foot": f})
+				var frac := (float(last[f]) - touch) / maxf(float(last[f]) - h, 0.000001)
+				out.append({"frame": frame, "at": frame - 1 + clampf(frac, 0.0, 1.0), "foot": f, "sole": by_sole})
+			last[f] = h
 	for i in 3: # o som do último contato pode sair um quadro depois
 		await _hold(at, reload)
 	return out
@@ -158,6 +253,7 @@ func _test_sync() -> void:
 			continue
 		var matched := {}
 		var worst := 0
+		var errors: Array = [] # ms entre a sola pisar e o som (negativo = som antes)
 		for t in touches:
 			var best := -1
 			for i in steps.size():
@@ -168,13 +264,21 @@ func _test_sync() -> void:
 			if off <= 1:
 				matched[best] = true
 				worst = maxi(worst, off)
+			if best >= 0 and t["sole"]:
+				errors.append((steps[best]["frame"] - t["at"]) * p.get_process_delta_time() * 1000.0)
 		# nenhum som sem contato (dentro da janela medida)
 		var lone := 0
 		for i in steps.size():
 			if not matched.has(i) and steps[i]["frame"] > touches[0]["frame"] + 1 and steps[i]["frame"] < touches[-1]["frame"] - 1:
 				lone += 1
 		check(lone == 0, "%s: nenhum som sem contato (%d)" % [label, lone])
-		print("  %-32s %d contatos, pior diferença %d quadro(s)" % [label, touches.size(), worst])
+		var mean := 0.0
+		var far := 0.0
+		for e: float in errors:
+			mean += e / errors.size()
+			if absf(e) > absf(far):
+				far = e
+		print("  %-32s %d contatos, pior diferença %d quadro(s); pela sola: médio %+.0f ms, pior %+.0f ms (%d medidos)" % [label, touches.size(), worst, mean, far, errors.size()])
 	_release()
 
 func _rate(actions: Array) -> Array:
@@ -215,7 +319,7 @@ func _test_floor() -> void:
 		check(names.size() >= 3 and names.count(c[2]) == names.size(), "na %s: só %s (%s)" % [c[0], c[2], str(names)])
 	# cruzando a borda: andando para a direita, do concreto para a mancha de grama
 	for g in ArenaLayout.GRASS_PATCHES:
-		var at := Vector3(g.x - g.z - 1.5, 0, g.y)
+		var at := Vector3(g.x - g.z - 3.0, 0, g.y) # 3 m de concreto: um passo cai antes da borda em qualquer passada
 		if edge == Vector3.INF and absf(at.x) < 24 and _plain(at, 0.8):
 			edge = at
 	check(edge != Vector3.INF, "há uma borda para cruzar")
@@ -312,6 +416,84 @@ func _test_direction_changes() -> void:
 	_release()
 	for i in 20:
 		await _hold(Vector3.ZERO)
+
+## Troca de direção em vários momentos do passo: a animação que está saindo não pode soar
+## (seria som com o pé no ar ou o mesmo pé duas vezes) nem engolir o passo da que entra.
+func _test_switch_sweep() -> void:
+	var dirs := ["move_up", "move_left", "move_down", "move_right"]
+	var air: Array = []
+	var close: Array = []
+	var mute: Array = []
+	var total := 0
+	for a in dirs:
+		for b in dirs:
+			if a == b:
+				continue
+			for k in 8:
+				var held := 33 + k * 6 + (dirs.find(b) % 2) * 3 # 45 quadros = 0,75 s
+				_release()
+				p.cancel_reload()
+				for i in 20:
+					await _hold(GRASS_SPOT)
+				steps.clear()
+				Input.action_press(a)
+				for i in held:
+					await _hold(GRASS_SPOT)
+				_release()
+				Input.action_press(b)
+				var switched := clock
+				for i in 60:
+					await _hold(GRASS_SPOT)
+				var label := "%s>%s q%d" % [a.trim_prefix("move_"), b.trim_prefix("move_"), held]
+				total += steps.size()
+				var after := 0
+				for i in steps.size():
+					var s: Dictionary = steps[i]
+					if s["time"] > switched:
+						after += 1
+					if s["height"] > HIGH or s["sole"] > SOLE_AIR:
+						air.append("%s %.1f cm" % [label, maxf(s["height"], s["sole"]) * 100.0])
+					if i > 0 and s["foot"] == steps[i - 1]["foot"] and s["time"] - steps[i - 1]["time"] < 0.25:
+						close.append("%s %.3f s" % [label, s["time"] - steps[i - 1]["time"]])
+				if after == 0:
+					mute.append(label)
+	print("  96 trocas de direção: %d passos, %d com o pé no ar, %d do mesmo pé dobrado" % [total, air.size(), close.size()])
+	check(air.is_empty(), "trocas de direção: nenhum som com o pé no ar (%d: %s)" % [air.size(), str(air.slice(0, 6))])
+	check(close.is_empty(), "trocas de direção: o mesmo pé não toca duas vezes em 0,25 s (%d: %s)" % [close.size(), str(close.slice(0, 6))])
+	check(mute.is_empty(), "trocas de direção: a animação nova tem passo (%s)" % str(mute))
+	_release()
+
+## Shift contra o muro: as pernas continuam correndo na tela, então cada pisada tem som.
+func _test_blocked_sprint() -> void:
+	_release()
+	for i in 20:
+		await _hold(Vector3.ZERO)
+	p.global_position = Vector3(3.3, 0, -ArenaLayout.HALF_SIZE + 2.0)
+	p.aim_point = p.global_position + Vector3(0, Player.GUN_HEIGHT, -8)
+	Input.action_press("move_up")
+	Input.action_press("sprint")
+	for i in 90:
+		p.stamina = 100.0
+		p.aim_point = p.global_position + Vector3(0, Player.GUN_HEIGHT, -8)
+		await process_frame
+		clock += p.get_process_delta_time()
+	var at := p.global_position
+	steps.clear()
+	var touches := await _contacts(at, 6)
+	check(p.rig.move_speed < 0.4 and p.state == "sprint", "o muro segura o soldado correndo (%.2f m/s, %s)" % [p.rig.move_speed, p.state])
+	var silent := touches.filter(func(t: Dictionary) -> bool:
+		return not steps.any(func(s: Dictionary) -> bool: return s["foot"] == t["foot"] and absi(s["frame"] - t["frame"]) <= 1))
+	check(touches.size() == 6 and silent.is_empty(), "correndo contra o muro, cada pisada tem som (%d de %d mudas)" % [silent.size(), touches.size()])
+	_release()
+
+## O passo não gasta tocador dos tiros (senão corta a cauda da M4).
+func _test_own_players() -> void:
+	await _start(["move_up"], GRASS_SPOT)
+	var before: int = main.sfx._next
+	for i in 120:
+		await _hold(GRASS_SPOT)
+	check(steps.size() >= 3 and main.sfx._next == before, "o passo não anda o rodízio dos tiros (%d passos, rodízio andou %d)" % [steps.size(), posmod(main.sfx._next - before, Sfx.POOL_SIZE)])
+	_release()
 
 ## O atirador e o piloto usam o mesmo boneco (e a mesma biblioteca): a pista é uma só e eles não fazem som.
 func _test_others() -> void:
@@ -432,5 +614,6 @@ func _test_files() -> void:
 	var run: float = linear_to_db(top) + consts["STEP_SPRINT_DB"]
 	var walk: float = linear_to_db(top) + consts["STEP_WALK_DB"]
 	check(m4 - run >= 18.0, "com Shift, pico 18 dB abaixo da M4 (%.1f)" % (m4 - run))
+	check(m4 - walk <= 26.0, "mas ainda se ouve: nem andando fica mais de 26 dB abaixo da M4 (%.1f)" % (m4 - walk))
 	check(run - walk >= 1.0 and run - walk <= 3.0, "andando, uns 2 dB abaixo do Shift (%.1f)" % (run - walk))
 	print("  abaixo do tiro da M4 (%.1f dB): com Shift %.1f dB, andando %.1f dB" % [m4, m4 - run, m4 - walk])

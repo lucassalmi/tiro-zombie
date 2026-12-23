@@ -56,9 +56,10 @@ func _initialize() -> void:
 	sfx.play("rifle")
 	check(events.size() == 1 and events[0][0] == "rifle" and events[0][1] == false, "play('rifle') emite played('rifle', false)")
 
-	# 5. o pool de 24 players continua o mesmo
+	# 5. o rodízio dos tiros continua com 24; além dele só os 3 tocadores do passo
 	var players := sfx.get_children().filter(func(c: Node) -> bool: return c is AudioStreamPlayer)
-	check(players.size() == 24, "pool de 24 AudioStreamPlayer (tem %d)" % players.size())
+	check(sfx._pool.size() == 24, "pool de 24 AudioStreamPlayer (tem %d)" % sfx._pool.size())
+	check(sfx._step_pool.size() == 3 and players.size() == 27, "mais 3 só para o passo (%d no total)" % players.size())
 
 	sfx.free()
 	finish()

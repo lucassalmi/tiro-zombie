@@ -8,6 +8,7 @@ signal played(name: String, positional: bool)
 const DIR := "res://assets/sounds"
 const POOL_SIZE := 24
 const POOL_3D_SIZE := 16
+const STEP_POOL_SIZE := 3 # os passos (step_*) têm os deles: no rodízio comum cortariam a cauda dos tiros
 ## Quantos sons do mesmo nome podem tocar juntos em 3D (o resto não toca, para a horda não virar barulheira).
 const MAX_VOICES := {"groan": 4, "zombie_hurt": 3}
 const DEFAULT_MAX_VOICES := 6
@@ -18,6 +19,8 @@ var _last := {}  ## nome -> última variação tocada (para não repetir em sequ
 var _warned := {}  ## nomes desconhecidos que já avisamos
 var _pool: Array[AudioStreamPlayer] = []
 var _next := 0
+var _step_pool: Array[AudioStreamPlayer] = []
+var _step_next := 0
 var _pool3d: Array[AudioStreamPlayer3D] = []
 var _next3d := 0
 var _voice_name := {}  ## player 3D -> nome do som que ele está tocando
@@ -28,6 +31,11 @@ func _ready() -> void:
 		p.bus = "Master"
 		add_child(p)
 		_pool.append(p)
+	for i in STEP_POOL_SIZE:
+		var ps := AudioStreamPlayer.new()
+		ps.bus = "Master"
+		add_child(ps)
+		_step_pool.append(ps)
 	for i in POOL_3D_SIZE:
 		var p3 := AudioStreamPlayer3D.new()
 		p3.bus = "Master"
@@ -88,8 +96,13 @@ func play(name: String, volume_db := 0.0, pitch_var := 0.08) -> void:
 	var s := pick(name)
 	if s == null:
 		return
-	var p := _pool[_next]
-	_next = (_next + 1) % _pool.size()
+	var p: AudioStreamPlayer
+	if name.begins_with("step_"):
+		p = _step_pool[_step_next]
+		_step_next = (_step_next + 1) % _step_pool.size()
+	else:
+		p = _pool[_next]
+		_next = (_next + 1) % _pool.size()
 	p.stream = s
 	p.volume_db = volume_db
 	p.pitch_scale = 1.0 + randf_range(-pitch_var, pitch_var)
