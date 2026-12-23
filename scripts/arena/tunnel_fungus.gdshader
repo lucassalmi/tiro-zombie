@@ -8,7 +8,7 @@ uniform float pulse_time = 0.0;
 uniform float shine = 0.0;
 uniform float glow = 1.6;
 uniform vec3 vein_color : source_color = vec3(0.50, 0.72, 0.06);
-uniform float vein_glow = 0.34;
+uniform float vein_glow = 0.20;
 uniform float breathe = 0.014;
 uniform float wet_min = 0.34;
 
@@ -50,26 +50,16 @@ void fragment() {
 	float wave = pow(max(0.5 + 0.5 * sin(away * 3.4 - pulse_time * 2.0), 0.0), 3.0);
 
 	ALBEDO = base * (0.55 + 0.9 * n) * mix(1.0 - 0.4 * vein, 0.35, shine);
-	// no chão do poço a luz verde fica a um palmo: ali fosco, senão a língua vira um borrão de brilhos
-	float deep = 1.0 - smoothstep(-1.45, -0.95, local_pos.y);
-	ROUGHNESS = mix(mix(wet_min, 0.70, fine), 0.92, deep);
-	SPECULAR = mix(0.45, 0.15, deep);
-
-	// relevo encaroçado, pelas derivadas da tela
-	float h = n * 0.7 + fine * 0.3;
-	vec3 dpx = dFdx(VERTEX);
-	vec3 dpy = dFdy(VERTEX);
-	vec3 r1 = cross(dpy, NORMAL);
-	vec3 r2 = cross(NORMAL, dpx);
-	float det = dot(dpx, r1);
-	vec3 grad = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2);
-	// o resto somado evita o vetor zero (que vira um ponto branco estourado no brilho)
-	NORMAL = normalize(abs(det) * NORMAL - grad * mix(0.026, 0.008, deep) + NORMAL * 1e-8);
+	// úmido só do chão para cima. No poço a luz verde vem de perto: com brilho, a carne e a língua viravam um borrão
+	// verde em blocos (o reflexo numa superfície encaroçada pelas derivadas da tela, que saíram por isso)
+	float deep = 1.0 - smoothstep(-0.30, 0.10, local_pos.y);
+	ROUGHNESS = mix(mix(wet_min, 0.70, fine), 0.95, deep);
+	SPECULAR = mix(0.45, 0.05, deep);
 
 	// a bolsa: membrana escura e manchada, o miolo aceso e a borda apagada
 	float rim = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
 	rim *= rim;
-	float beat = 0.70 + 0.30 * sin(pulse_time * 1.7 + COLOR.a * 6.2832);
+	float beat = 0.82 + 0.18 * sin(pulse_time * 1.7 + COLOR.a * 6.2832);
 	float spots = 1.0 - 0.8 * smoothstep(0.56, 0.72, vnoise(local_pos * 58.0));
 	vec3 sac = base * glow * beat * mix(0.10, 1.35, smoothstep(0.30, 0.78, n)) * spots * (1.0 - 0.8 * rim);
 	// o brilho vem de baixo: as veias só acendem de dentro do poço para a soleira

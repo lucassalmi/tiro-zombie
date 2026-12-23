@@ -10,7 +10,8 @@ const SHOT_HEIGHT := 1.35 # de onde o tiro sai
 const GROAN_FRAMES := 240 # 4,0 s
 const MAX_DRAW_UNITS := 5 # superfícies de uma boca (cada uma é uma chamada de desenho); antes do plano 21 eram 8
 const RAW_UNITS := 8 # superfícies do modelo cru (antes de juntar o metal)
-const MAX_TRIS := 18000 # triângulos de uma boca
+const MAX_TRIS := 14000 # triângulos de uma boca
+const TOUCH_GAP := 0.01 # folga máxima entre uma massa que brilha e o que a segura
 const ROOTS_NODE := "Raizes"
 const GLOW_NODE := "Fungo"
 const STAIR_HALF := 1.1 # meia largura da escada: na frente dela não pode nascer nada novo
@@ -37,6 +38,7 @@ func _initialize() -> void:
 	_test_old_concrete()
 	_test_nothing_in_the_way()
 	_test_maw()
+	_test_nothing_floating()
 	_test_deep_light_reach()
 	_test_collision_shapes()
 	await _test_shots()
@@ -196,6 +198,82 @@ func _test_maw() -> void:
 	check(from_left > 40 and from_right > 40, "dentes avançam sobre o poço dos dois lados (%d e %d vértices)" % [from_left, from_right])
 	check(from_lintel > 40, "e da verga (%d)" % from_lintel)
 	check(clogged == 0, "o meio do poço segue aberto (%d vértices ali)" % clogged)
+
+## Os triângulos de uma malha do modelo, já no lugar (três pontos por triângulo).
+func _triangles(model: Node3D, node_name: String) -> PackedVector3Array:
+	var node := model.find_child(node_name, true, false) as MeshInstance3D
+	var out := PackedVector3Array()
+	for i in node.mesh.get_surface_count():
+		var arrays := node.mesh.surface_get_arrays(i)
+		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		for k in (arrays[Mesh.ARRAY_INDEX] as PackedInt32Array):
+			out.append(node.transform * verts[k])
+	return out
+
+## A distância de `p` ao triângulo abc.
+func _to_triangle(p: Vector3, a: Vector3, b: Vector3, c: Vector3) -> float:
+	var n := (b - a).cross(c - a)
+	if n.length_squared() > 1e-12:
+		n = n.normalized()
+		var q := p - n * (p - a).dot(n)
+		if Geometry3D.ray_intersects_triangle(q + n, -n, a, b, c) != null:
+			return p.distance_to(q)
+	var best := p.distance_to(Geometry3D.get_closest_point_to_segment(p, a, b))
+	best = minf(best, p.distance_to(Geometry3D.get_closest_point_to_segment(p, b, c)))
+	return minf(best, p.distance_to(Geometry3D.get_closest_point_to_segment(p, c, a)))
+
+## Nada de bolinha solta: cada massa que brilha encosta no concreto, numa raiz ou na carne.
+func _test_nothing_floating() -> void:
+	var model := (load(ArenaLayout.TUNNEL_MODEL) as PackedScene).instantiate() as Node3D
+	var glow := _triangles(model, GLOW_NODE)
+	var solid := _triangles(model, ROOTS_NODE)
+	solid.append_array(_triangles(model, "Estrutura"))
+	model.free()
+	# junta os triângulos do fungo em peças (os que dividem um vértice)
+	var parent := {}
+	var find := func(k: Vector3i) -> Vector3i:
+		while parent[k] != k:
+			parent[k] = parent[parent[k]]
+			k = parent[k]
+		return k
+	var keys: Array[Vector3i] = []
+	for v in glow:
+		var k := Vector3i((v * 10000.0).round())
+		keys.append(k)
+		if not parent.has(k):
+			parent[k] = k
+	for i in range(0, glow.size(), 3):
+		var root_key: Vector3i = find.call(keys[i])
+		parent[find.call(keys[i + 1])] = root_key
+		parent[find.call(keys[i + 2])] = root_key
+	var pieces := {}
+	for i in glow.size():
+		var r: Vector3i = find.call(keys[i])
+		if not pieces.has(r):
+			pieces[r] = PackedVector3Array()
+		pieces[r].append(glow[i])
+	var floating := 0
+	for r in pieces:
+		var verts: PackedVector3Array = pieces[r]
+		var box := AABB(verts[0], Vector3.ZERO)
+		for v in verts:
+			box = box.expand(v)
+		box = box.grow(TOUCH_GAP)
+		var touches := false
+		for i in range(0, solid.size(), 3):
+			var tb := AABB(solid[i], Vector3.ZERO).expand(solid[i + 1]).expand(solid[i + 2]).grow(0.001)
+			if not box.intersects(tb):
+				continue
+			for v in verts:
+				if _to_triangle(v, solid[i], solid[i + 1], solid[i + 2]) <= TOUCH_GAP:
+					touches = true
+					break
+			if touches:
+				break
+		if not touches:
+			floating += 1
+			print("  solta: ", box)
+	check(floating == 0, "nenhuma massa do fungo boiando (%d de %d soltas)" % [floating, pieces.size()])
 
 ## Cada superfície da boca é uma chamada de desenho: as peças que usam o mesmo material (e a mesma regra de sombra) viram uma
 ## malha só, sem perder triângulo, UV, normal nem um centímetro do tamanho, e as 4 bocas dividem as mesmas malhas.
@@ -396,6 +474,8 @@ func _test_no_shadow_and_particles() -> void:
 		for n in TunnelMouth.NO_SHADOW_NODES:
 			var mi := m.find_child(n, true, false) as MeshInstance3D
 			check(mi != null and mi.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "%s: %s sem sombra" % [m.name, n])
+		# as raízes e os dentes são a maior parte dos triângulos: com sombra, o desenho da boca mais que dobrava
+		check(TunnelMouth.NO_SHADOW_NODES.has(ROOTS_NODE), "%s: as raízes estão entre as peças sem sombra" % m.name)
 		for label in ["Nevoa", "Esporos"]:
 			var p := m.get_node_or_null(label) as CPUParticles3D
 			check(p != null and p.emitting and not p.local_coords and p.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "%s: %s soltando, no mundo e sem sombra" % [m.name, label])

@@ -15,7 +15,7 @@ const ROOTS_NODE := "Raizes" # raízes, veias, dentes e a goela
 const FUNGUS_NODE := "Fungo" # as bolsas de esporo, os olhos e o que mais brilha
 const METAL_MATERIAL := "Metal" # a grade: a ferrugem vem na cor dos vértices
 const ORGANIC_NODES: Array[String] = ["Raizes", "Fungo"] # cada boca tem a sua cópia do material deles (o do pulso)
-const NO_SHADOW_NODES: Array[String] = ["Fungo"] # sem sombra, e fica separado na junção das peças
+const NO_SHADOW_NODES: Array[String] = ["Raizes", "Fungo"] # sem sombra (as raízes são a maior parte dos triângulos), fora da junção das peças
 
 ## Camada de render só das peças da boca: a luz do corredor acende só ela (fica 2,4 m atrás do muro, do lado de fora, e não tem
 ## sombra: acendendo tudo pintaria de laranja a cara de fora do muro e a cerca). A 1 é a do jogo; a 2 é dos infectados e a 4 do soldado.
@@ -27,7 +27,7 @@ const ENTRANCE_ENERGY := 0.85
 const ENTRANCE_RANGE := 4.2
 const DEEP_COLOR := Color(0.46, 0.80, 0.12)
 const DEEP_ENERGY := 1.6
-const DEEP_RANGE := 3.2
+const DEEP_RANGE := 2.7
 
 ## A falha da lâmpada da entrada (a do corredor não falha).
 const FLICKER_GAP_MIN := 1.6
@@ -140,7 +140,7 @@ func groan_position() -> Vector3:
 
 ## Cada superfície do modelo é uma chamada de desenho. As peças que usam o mesmo material (e a mesma regra de sombra) viram uma
 ## malha só, com os vértices já no lugar (o entulho entra nos degraus e passa a fazer sombra com eles). Ficam como estão o fungo
-## (NO_SHADOW_NODES) e a superfície da luz da lâmpada (cada boca troca o material dela); o metal da lâmpada entra no metal do resto.
+## e as raízes (NO_SHADOW_NODES) e a superfície da luz da lâmpada (cada boca troca o material dela); o metal da lâmpada entra no metal do resto.
 ## O concreto e as raízes já vêm do modelo numa malha só cada um.
 func _merge_pieces(model: Node3D) -> void:
 	var nodes: Array[MeshInstance3D] = []
