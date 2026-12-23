@@ -522,7 +522,7 @@ func _test_punch() -> void:
 		await physics_frame
 		if hit_at < 0:
 			for h in hits:
-				if is_equal_approx(h.x, 20.0):
+				if is_equal_approx(h.x, 34.0):
 					hit_at = int(h.y)
 		if hit_at >= 0 and Engine.get_physics_frames() == hit_at + 20:
 			pushed = _flat(p.global_position)
@@ -532,10 +532,10 @@ func _test_punch() -> void:
 		last = b.state
 	var when := float(hit_at - begun) * DT
 	check(hit_at >= 0 and when >= 0.3 and when <= 1.0, "o golpe cai entre 0,3 e 1,0 s (%.2f)" % when)
-	var twenties := 0
+	var slaps := 0
 	for h in hits:
-		twenties += int(is_equal_approx(h.x, 20.0))
-	check(twenties == 1, "o tapa tira 20, uma vez só (%d)" % twenties)
+		slaps += int(is_equal_approx(h.x, 34.0))
+	check(slaps == 1, "o tapa tira 34, uma vez só (%d)" % slaps)
 	check(pushed > 0.0, "e empurra (%.2f m)" % pushed)
 	check(starts == 1, "não dá outro tapa antes de 1,5 s depois do fim do primeiro (%d)" % starts)
 	check(await _until(b, "punch", 4.0) >= 0, "depois ele dá outro")

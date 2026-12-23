@@ -8,7 +8,9 @@ const TITLE := "O ABOMINAÇÃO" # tela de morte
 const BAR_NAME := "ABOMINAÇÃO" # barra de vida
 const ARRIVAL_TEXT := "O ABOMINAÇÃO CHEGOU" # faixa de mensagens
 const HEIGHT := AbominacaoLook.TARGET_HEIGHT # a terra que se abre é desse tamanho
-const TEST_WEAPON := "ak" # a vida dele foi pensada nela
+const TEST_WEAPON := "ak" # a vida com uma arma foi pensada nela
+const TEST_SECOND := "rifle"
+const TWO_GUNS_SHARE := 0.9 # com duas principais: 90% do dano das duas cheias
 
 const MAX_HP := 10540.0 # 310 tiros de 34 (AK e pistola); a AK leva 330, então quem erra muito usa granada ou pistola
 const DAZED_FACTOR := 2.0
@@ -62,6 +64,7 @@ static func make_spec() -> BossSpec:
 	s.arrival_text = ARRIVAL_TEXT
 	s.fell_text = ""
 	s.max_hp = MAX_HP
+	s.two_guns_share = TWO_GUNS_SHARE
 	s.height = HEIGHT
 	s.capsule_radius = CAPSULE_RADIUS
 	s.capsule_height = CAPSULE_HEIGHT
@@ -70,6 +73,7 @@ static func make_spec() -> BossSpec:
 	s.pain_sound = "boss_pain"
 	s.death_sound = "boss_death"
 	s.test_weapon = TEST_WEAPON
+	s.test_second = TEST_SECOND
 	s.volumetric_fog = false
 	return s
 

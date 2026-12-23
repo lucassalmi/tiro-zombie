@@ -26,6 +26,8 @@ func _initialize() -> void:
 		await _test_zombie(speed, false)
 		await _test_boss(speed)
 	await _test_zombie(Player.WALK_SPEED, true)
+	check(Boss.PUNCH_DAMAGE == 34.0, "o golpe do chefe tira 34 (%.0f)" % Boss.PUNCH_DAMAGE)
+	check(Boss.PUNCH_DAMAGE + Abominacao.CHARGE_DAMAGE == 99.0, "golpe + investida deixam 1 de vida")
 	finish()
 
 func _frames(n: int) -> void:

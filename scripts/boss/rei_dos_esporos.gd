@@ -12,6 +12,8 @@ const ARRIVAL_TEXT := "O REI DOS ESPOROS CHEGOU" # faixa de mensagens
 const FELL_TEXT := "O REI DOS ESPOROS CAIU" # faixa quando ele cai com extras vivos
 const HEIGHT := ReiLook.TARGET_HEIGHT # a terra que se abre é desse tamanho
 const TEST_WEAPON := "bullpup_big"
+const TEST_SECOND := "bullpup"
+const TWO_GUNS_SHARE := 0.82 # com duas principais: 82% do dano das duas cheias
 
 ## Pedido do Lucas (17/12): 12.000. A bullpup grande leva 420 tiros de 35 (14.700): são 343 deles, 82% da munição.
 ## Com as 3 granadas (3 × 1.080) caem uns 251 tiros e sobram uns 169 para os infectados em volta.
@@ -93,6 +95,7 @@ static func make_spec() -> BossSpec:
 	s.arrival_text = ARRIVAL_TEXT
 	s.fell_text = FELL_TEXT
 	s.max_hp = MAX_HP
+	s.two_guns_share = TWO_GUNS_SHARE
 	s.height = HEIGHT
 	s.capsule_radius = CAPSULE_RADIUS
 	s.capsule_height = CAPSULE_HEIGHT
@@ -101,6 +104,7 @@ static func make_spec() -> BossSpec:
 	s.pain_sound = "rei_pain"
 	s.death_sound = "rei_death"
 	s.test_weapon = TEST_WEAPON
+	s.test_second = TEST_SECOND
 	s.volumetric_fog = true
 	return s
 
@@ -383,7 +387,7 @@ func _head_position() -> Vector3:
 
 ## Com metade da vida, uma vez só, ele para e ruge: a névoa e os jatos ficam mais fortes.
 func _try_rage() -> bool:
-	if raged or hp > MAX_HP * RAGE_AT:
+	if raged or hp > spec.max_hp * RAGE_AT: # a vida desta luta, não a constante
 		return false
 	raged = true
 	_set_state("rage")

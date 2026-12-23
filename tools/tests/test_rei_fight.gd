@@ -39,6 +39,7 @@ func _initialize() -> void:
 	_test_arrival_grid()
 	_test_arrival_near_mouths()
 	await _test_boss_shortcut()
+	await _test_two_guns()
 	finish()
 
 # ---------------- apoio ----------------
@@ -486,3 +487,22 @@ func _test_boss_shortcut() -> void:
 	TestImmortal.set_on(p, true)
 	await _until(func() -> bool: return _boss() != null, 4.0)
 	check(_boss() != null and main.alive_count() == 0 and not main.shop_open, "o Rei chega, sem horda e sem loja")
+
+## Com duas armas o Rei tem mais vida, e a fúria é na metade da vida DA LUTA.
+func _test_two_guns() -> void:
+	p.set_primaries(["bullpup", "bullpup_big"])
+	var b := await _start_fight()
+	check(main.boss_fight.spec.max_hp == 20910.0 and b.spec.max_hp == 20910.0 and b.hp == 20910.0, "com Bullpup + Bullpup Grande: 20.910 (%.0f)" % b.hp)
+	b.hp = 10456.0
+	check(not b._try_rage() and not b.raged, "com mais da metade (10.456) ele não enfurece")
+	b.hp = 10455.0
+	check(b._try_rage() and b.raged, "na metade (10.455) enfurece")
+	if main.get_method_argument_count("start_boss_test") < 2:
+		check(false, "start_boss_test aceita as duas armas")
+		return
+	_revive()
+	main.start_boss_test(6, true)
+	check(main.shop.extra_slot and Array(p.primaries) == ["bullpup_big", "bullpup"] and p.weapon == "bullpup_big", "6b2: as duas, a grande na mão (%s)" % str(p.primaries))
+	TestImmortal.set_on(p, true)
+	await _until(func() -> bool: return _boss() != null, 4.0)
+	check(_boss() != null and _boss().hp == 20910.0, "e o Rei vem com 20.910")

@@ -151,7 +151,7 @@ func _ready() -> void:
 		if dev_run and wants_rescue_arg(args): # "7r": direto no resgate
 			start_rescue_test()
 		elif dev_run and wants_boss_arg(args): # "3b": direto na luta
-			start_boss_test(first)
+			start_boss_test(first, wants_two_guns_arg(args))
 		elif dev_run and first >= 2: # testar uma fase começa pela loja de antes dela
 			start_at_shop(first)
 		else:
@@ -248,10 +248,10 @@ func _actions_held() -> bool:
 
 # ---------------- campanha ----------------
 
-## Número da fase pedida em --fase=N (Jogar fase.bat; "3b" = a fase 3 direto no boss, "7r" = direto no resgate); sem pedido válido, a fase 1.
+## Número da fase pedida em --fase=N (Jogar fase.bat; "3b" = a fase 3 direto no boss, "3b2" = com duas armas, "7r" = direto no resgate); sem pedido válido, a fase 1.
 static func parse_phase_arg(args: PackedStringArray) -> int:
 	for a in args:
-		var v := a.trim_prefix("--fase=").to_lower().trim_suffix("b").trim_suffix("r")
+		var v := a.trim_prefix("--fase=").to_lower().trim_suffix("b2").trim_suffix("b").trim_suffix("r")
 		if a.begins_with("--fase=") and v.is_valid_int():
 			return clampi(v.to_int(), 1, Phases.count())
 	return 1
@@ -262,12 +262,21 @@ static func has_phase_arg(args: PackedStringArray) -> bool:
 			return true
 	return false
 
-## "--fase=3b": começar já na luta com o boss (só nas fases que têm um).
+## "--fase=3b" ou "3b2": começar já na luta com o boss (só nas fases que têm um).
 static func wants_boss_arg(args: PackedStringArray) -> bool:
 	for a in args:
 		var v := a.trim_prefix("--fase=").to_lower()
+		if v.ends_with("b2"):
+			v = v.trim_suffix("2")
 		if a.begins_with("--fase=") and v.ends_with("b") and v.trim_suffix("b").is_valid_int():
 			return Phases.boss_of(v.trim_suffix("b").to_int()) != ""
+	return false
+
+## "--fase=3b2": a luta com o espaço comprado e duas armas.
+static func wants_two_guns_arg(args: PackedStringArray) -> bool:
+	for a in args:
+		if a.to_lower().ends_with("b2") and wants_boss_arg(PackedStringArray([a])):
+			return true
 	return false
 
 ## "--fase=7r": começar já no resgate (só a última fase tem resgate).
@@ -332,13 +341,21 @@ func _on_fight_over() -> void:
 			_start_rescue()
 
 ## "3b" no Jogar fase.bat: a fase com a horda já vencida, direto na luta, com a arma em que a vida do boss foi pensada.
-func start_boss_test(n: int) -> void:
+## "3b2" (`two_guns`): o espaço comprado, essa arma na mão e a segunda no outro.
+func start_boss_test(n: int, two_guns := false) -> void:
 	start_phase(n)
 	campaign.skip_to_boss()
 	pending = 0
-	var weapon := BossFight.spec_of(Phases.boss_of(n)).test_weapon
-	shop.owned.assign(["rifle", weapon])
-	player.give_primary(weapon)
+	var spec := BossFight.spec_of(Phases.boss_of(n))
+	var guns: Array[String] = [spec.test_weapon]
+	if two_guns:
+		guns.append(spec.test_second)
+	shop.extra_slot = two_guns
+	shop.owned.assign(["rifle"])
+	for id in guns:
+		if not shop.owned.has(id):
+			shop.owned.append(id)
+	player.set_primaries(guns, spec.test_weapon)
 	_start_boss()
 
 ## "7r" no Jogar fase.bat: a fase 7 com a horda vencida, direto no resgate, com a bullpup grande e a pistola nível 2.

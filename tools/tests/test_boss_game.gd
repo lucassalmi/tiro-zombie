@@ -30,6 +30,9 @@ func _initialize() -> void:
 	await _test_phase_change()
 	_test_arrival_grid()
 	await _test_boss_shortcut()
+	_test_hp_for()
+	await _test_two_guns_fight()
+	await _test_two_guns_shortcut()
 	finish()
 
 # ---------------- apoio ----------------
@@ -240,3 +243,59 @@ func _test_boss_shortcut() -> void:
 	TestImmortal.set_on(p, true)
 	await _until(func() -> bool: return _boss() != null, 4.0)
 	check(_boss() != null and main.alive_count() == 0 and not main.shop_open, "o boss chega, sem horda e sem loja")
+
+## Uma principal: a vida de hoje. Duas: a soma do dano das duas vezes a parte do chefe, nunca menos que a de hoje.
+func _test_hp_for() -> void:
+	var abom: BossSpec = fight_script.spec_of("abominacao")
+	var rei: BossSpec = fight_script.spec_of("rei_dos_esporos")
+	check(abom.two_guns_share == 0.9 and abom.test_second == "rifle", "Abominação: 90%% das duas, e a M4 é a segunda do atalho")
+	check(rei.two_guns_share == 0.82 and rei.test_second == "bullpup", "Rei: 82%% das duas, e a Bullpup é a segunda do atalho")
+	for id in Weapons.PRIMARIES:
+		check(fight_script.hp_for(abom, [id]) == 10540.0 and fight_script.hp_for(rei, [id]) == 12000.0, "só com %s: a vida de hoje" % id)
+	check(fight_script.hp_for(abom, ["rifle", "ak"]) == 17820.0, "Abominação com M4 + AK: 17.820 (%.3f)" % fight_script.hp_for(abom, ["rifle", "ak"]))
+	check(fight_script.hp_for(rei, ["bullpup", "bullpup_big"]) == 20910.0, "Rei com Bullpup + Bullpup Grande: 20.910 (%.3f)" % fight_script.hp_for(rei, ["bullpup", "bullpup_big"]))
+	for spec in [abom, rei]:
+		for a in Weapons.PRIMARIES:
+			for b in Weapons.PRIMARIES:
+				if a == b:
+					continue
+				var hp: float = fight_script.hp_for(spec, [a, b])
+				check(hp >= spec.max_hp and hp < Weapons.full_damage(a) + Weapons.full_damage(b), "%s com %s + %s: %.0f" % [spec.id, a, b, hp])
+
+## Com duas armas a vida vale na luta, no boss e na barra; a constante não muda e a luta seguinte refaz a conta.
+func _test_two_guns_fight() -> void:
+	p.set_primaries(["rifle", "ak"])
+	_kill_last()
+	await _until(func() -> bool: return _boss() != null and _boss().state != "rise", 8.0)
+	var boss := _boss()
+	if boss == null:
+		check(false, "o boss chegou para o teste das duas armas")
+		return
+	TestImmortal.set_on(p, true)
+	check(main.boss_fight.spec.max_hp == 17820.0 and boss.spec.max_hp == 17820.0 and boss.hp == 17820.0, "com M4 + AK ele nasce com 17.820 (%.0f, %.0f, %.0f)" % [main.boss_fight.spec.max_hp, boss.spec.max_hp, boss.hp])
+	await _frames(2)
+	check(is_equal_approx(main.boss_fight.health_ratio(), 1.0), "a barra começa cheia")
+	boss.take_damage(1782.0, Vector3.FORWARD, boss.global_position, 0.0)
+	await _frames(2)
+	check(absf(main.boss_fight.health_ratio() - 0.9) <= 0.001, "e desce certo (%.3f)" % main.boss_fight.health_ratio())
+	check(Abominacao.MAX_HP == 10540.0 and fight_script.spec_of("abominacao").max_hp == 10540.0, "a constante do chefe não muda")
+	p.set_primaries(["rifle"])
+	_kill_last()
+	await _until(func() -> bool: return _boss() != null, 4.0)
+	check(_boss() != null and _boss().hp == 10540.0 and main.boss_fight.spec.max_hp == 10540.0, "a luta seguinte, com uma arma, volta aos 10.540")
+
+func _test_two_guns_shortcut() -> void:
+	_revive()
+	if main.get_method_argument_count("start_boss_test") < 2:
+		check(false, "start_boss_test aceita as duas armas")
+		return
+	main.start_boss_test(3, true)
+	check(main.shop.extra_slot and Array(p.primaries) == ["ak", "rifle"] and p.weapon == "ak", "3b2: espaço comprado, AK na mão e a M4 no outro (%s)" % str(p.primaries))
+	check(main.shop.owned.has("ak") and main.shop.owned.count("rifle") == 1, "as duas são dele, sem repetir (%s)" % str(main.shop.owned))
+	TestImmortal.set_on(p, true)
+	await _until(func() -> bool: return _boss() != null, 4.0)
+	check(_boss() != null and _boss().hp == 17820.0, "e o chefe vem com 17.820")
+	main.start_boss_test(3)
+	check(not main.shop.extra_slot and Array(p.primaries) == ["ak"] and p.weapon == "ak", "3b depois: só a AK, sem o espaço (%s)" % str(p.primaries))
+	await _until(func() -> bool: return _boss() != null, 4.0)
+	check(_boss() != null and _boss().hp == 10540.0, "com a vida de hoje")

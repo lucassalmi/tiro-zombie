@@ -27,6 +27,7 @@ func _initialize() -> void:
 	_test_numbers()
 	_test_shop_numbers()
 	_test_functions()
+	_test_full_damage()
 	finish()
 
 func _test_table() -> void:
@@ -88,3 +89,9 @@ func _test_functions() -> void:
 	check(Weapons.drop_text("rifle", 0) == "MUNIÇÃO CHEIA", "reserva cheia")
 	check(Weapons.next_primary("rifle") == "shotgun", "depois da M4 vem a escopeta")
 	check(Weapons.next_primary("bullpup_big") == "rifle", "a última volta para a M4")
+
+## Todo o dano que a arma leva cheia: (pente + reserva) x dano x bagos. A vida dos chefes com duas armas sai daqui.
+func _test_full_damage() -> void:
+	for row in [["rifle", 8580.0], ["ak", 11220.0], ["bullpup", 10800.0], ["bullpup_big", 14700.0], ["shotgun", 9504.0], ["shotgun_combat", 12672.0]]:
+		var got := Weapons.full_damage(row[0])
+		check(got == row[1], "%s cheia: %.0f de dano (esperado %.0f)" % [row[0], got, row[1]])

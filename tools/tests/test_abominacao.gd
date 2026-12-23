@@ -365,7 +365,7 @@ func _test_punch() -> void:
 			pushed = _flat(p.global_position)
 			p.global_position = Vector3.ZERO # volta para perto, para ver se ele soca cedo demais
 	check(when >= 0 and when * DT >= 0.3 and when * DT <= 1.0, "o golpe cai entre 0,3 e 1,0 s (%.2f)" % (when * DT))
-	check(hits == ([20.0] as Array[float]), "o soco tira 20 (%s)" % str(hits))
+	check(hits == ([34.0] as Array[float]), "o soco tira 34 (%s)" % str(hits))
 	check(pushed > 0.5, "e empurra (%.2f m)" % pushed)
 	check(starts == 1, "não soca de novo antes de 1,5 s (%d)" % starts)
 	check(await _until(b, "punch", 4.0) >= 0, "depois ele soca de novo")

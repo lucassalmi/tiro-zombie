@@ -55,6 +55,16 @@ var _task := -1
 static func spec_of(boss_id: String) -> BossSpec:
 	return BOSSES[boss_id].make_spec()
 
+## A vida do chefe para as armas levadas: com uma principal, a do cartão; com duas, a parte dele do dano das
+## duas cheias, nunca menos que a do cartão. O `spec` que entra é o original (não um já aumentado).
+static func hp_for(spec: BossSpec, primaries: Array) -> float:
+	if primaries.size() < 2:
+		return spec.max_hp
+	var total := 0.0
+	for id in primaries:
+		total += Weapons.full_damage(id)
+	return maxf(spec.max_hp, roundf(total * spec.two_guns_share))
+
 static func title(boss_id: String) -> String:
 	return spec_of(boss_id).title if BOSSES.has(boss_id) else ""
 
@@ -266,6 +276,10 @@ func _open_ground() -> void:
 func _on_burst(point: Vector3) -> void:
 	boss = BOSSES[_id].new()
 	boss.setup(_main, _main.player)
+	var hp := hp_for(spec_of(_id), _main.player.primaries) # as armas de agora, sempre a partir do cartão novo
+	spec.max_hp = hp
+	boss.spec.max_hp = hp
+	boss.hp = hp
 	boss.position = point # antes de entrar na cena: nascer em cima do soldado arrastaria ele junto
 	boss.killed.connect(_on_boss_killed)
 	add_child(boss)

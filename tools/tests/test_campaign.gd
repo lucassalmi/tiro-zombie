@@ -163,6 +163,12 @@ func _test_boss_args() -> void:
 	check(ms.wants_boss_arg(PackedStringArray(["--fase=3b"])), "3b pede o boss")
 	check(ms.wants_boss_arg(PackedStringArray(["--fase=6b"])) and ms.parse_phase_arg(PackedStringArray(["--fase=6b"])) == 6, "6b pede o Rei dos Esporos na fase 6")
 	check(ms.parse_phase_arg(PackedStringArray(["--fase=3B"])) == 3 and ms.wants_boss_arg(PackedStringArray(["--fase=3B"])), "3B maiúsculo vale igual")
+	for c in [["--fase=3b2", 3], ["--fase=6B2", 6]]:
+		var two := PackedStringArray([c[0]])
+		check(ms.parse_phase_arg(two) == c[1] and ms.wants_boss_arg(two), "%s pede o boss da fase %d" % c)
+		check(ms.has_method("wants_two_guns_arg") and ms.call("wants_two_guns_arg", two), "%s pede as duas armas" % c[0])
+	for v in ["--fase=3b", "--fase=6b", "--fase=2b2", "--fase=7r", "--fase=32"]:
+		check(ms.has_method("wants_two_guns_arg") and not ms.call("wants_two_guns_arg", PackedStringArray([v])), "%s não pede as duas armas" % v)
 	var rescue := PackedStringArray(["--fase=7r"])
 	check(ms.parse_phase_arg(rescue) == 7 and ms.has_phase_arg(rescue) and ms.wants_rescue_arg(rescue), "7r é a fase 7 pedindo o resgate")
 	check(not ms.wants_boss_arg(rescue), "7r não pede boss")

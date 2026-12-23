@@ -105,6 +105,11 @@ static func damage(id: String, pistol_level := 0) -> float:
 		return TABLE[id]["dmg"]
 	return TABLE["pistol"]["upgrades"][level - 1]["dmg"]
 
+## Todo o dano da principal cheia: (pente + reserva máxima) × dano × bagos. A pistola não conta (reserva sem fim).
+static func full_damage(id: String) -> float:
+	var w: Dictionary = TABLE[id]
+	return (w["mag"] + w["max_reserve"]) * w["dmg"] * w["pellets"]
+
 ## A FORÇA da loja: dano por segundo, arredondado.
 static func power(id: String, pistol_level := 0) -> int:
 	var w: Dictionary = TABLE[id]
