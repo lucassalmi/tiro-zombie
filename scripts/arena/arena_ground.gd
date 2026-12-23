@@ -12,9 +12,11 @@ const OUTSIDE_Y := -0.02 # um pouco abaixo do chão de dentro (evita brilho dupl
 const PATCH_EDGE_JITTER := 0.8 # a borda das manchas de grama varia até isso (m), só visual
 const MAX_PATCHES := 40 # tamanho do array de manchas no shader (a tabela tem que caber)
 const MAX_HOLES := 4 # buracos no chão (um por boca de túnel); o shader tem este tamanho
+const WET_SHEEN := 0.07 # o quanto a lanterna e os postes brilham no chão encharcado
 
-## Asfalto escuro e rachado e manchas de grama nas rachaduras. Com chuva ("wet"), molha: escurece, alisa (os postes e a
-## lanterna brilham nele) e junta poças rasas no concreto. Só cor e aspereza, sem reflexo de tela.
+## Asfalto escuro e rachado e manchas de grama nas rachaduras. Com chuva ("wet"), molha: escurece, alisa, ganha
+## manchinhas úmidas pequenas (sem poça: não há som de passo na água) e brilha sob a lanterna e os postes.
+## Sem reflexo de tela.
 const SHADER := """
 shader_type spatial;
 render_mode diffuse_burley;
@@ -31,10 +33,16 @@ uniform int patch_count;
 uniform vec4 holes[%MAXH%]; // buracos da escada dos túneis: x mínimo, z mínimo, x máximo, z máximo
 uniform int hole_count;
 uniform float wet = 0.0; // 0 = seco, 1 = encharcado
-const vec3 WATER = vec3(0.075, 0.095, 0.125); // a poça: cinza azulado, um pouco mais claro que o asfalto (buraco não é)
-// lisa o bastante para pegar o brilho dos postes, sem virar espelho: espelho faz uma bola de luz que parece item
-const float PUDDLE_ROUGH = 0.42;
-const float PUDDLE_SPECULAR = 0.25;
+// manchinhas úmidas: no máximo uma por célula e sem sair dela, então nunca se juntam numa poça
+const float SPOT_CELL = 0.9;
+const float SPOT_MIN_RADIUS = 0.09;
+const float SPOT_RADIUS = 0.2; // diâmetro máximo de 0,4 m
+const float SPOT_GAP = 0.03; // folga até a borda da célula
+const float SPOT_CHANCE = 0.5;
+const float SPOT_DARK = 0.22;
+// o brilho da água: a lanterna e os postes ficam à frente da câmera, e o reflexo de verdade iria para longe dela
+const float SHEEN = %SHEEN%;
+varying float sheen; // quanto este pixel brilha de molhado (fragment -> light)
 const float CRACK_SCALE = 0.22;   // tamanho das placas (menor = placas maiores)
 const float CRACK_WIDTH = 0.055;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -43,16 +51,24 @@ float vnoise(vec2 p) {
 	vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
 	return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
 }
-// o mesmo ruído com sorteio por número inteiro: o de seno deixa degraus quadrados, que a borda da poça mostraria
+// sorteio por número inteiro: o de seno deixa degraus quadrados, que a borda da mancha mostraria
 float ihash(vec2 p) {
 	uvec2 q = uvec2(ivec2(p) + ivec2(32768));
 	uint x = (q.x * 1597334677u) ^ (q.y * 3812015801u);
 	x *= 2654435761u;
 	return float(x >> 8u) / 16777215.0;
 }
-float smooth_noise(vec2 p) {
-	vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
-	return mix(mix(ihash(i), ihash(i + vec2(1.0, 0.0)), f.x), mix(ihash(i + vec2(0.0, 1.0)), ihash(i + vec2(1.0, 1.0)), f.x), f.y);
+// 1 no meio de uma manchinha úmida, 0 fora; a borda só encolhe (irregular sem passar do tamanho)
+float damp_spot(vec2 p) {
+	vec2 cell = floor(p / SPOT_CELL);
+	if (ihash(cell + 91.0) > SPOT_CHANCE) {
+		return 0.0;
+	}
+	float r = mix(SPOT_MIN_RADIUS, SPOT_RADIUS, ihash(cell + 17.0));
+	float inset = r + SPOT_GAP;
+	vec2 center = cell * SPOT_CELL + vec2(inset) + vec2(ihash(cell + 3.0), ihash(cell + 41.0)) * (SPOT_CELL - 2.0 * inset);
+	float edge = r * (0.6 + 0.4 * vnoise(p * 11.0));
+	return 1.0 - smoothstep(edge * 0.55, edge, length(p - center));
 }
 // distância até a borda entre placas (linhas de rachadura)
 float crack_edge(vec2 p) {
@@ -108,23 +124,40 @@ void fragment() {
 		col = model_up < -0.7 ? mix(SOIL * 0.8, SOIL * 1.6, broken) : mix(SOIL * 2.0, ASPHALT * 1.5, broken);
 	}
 	float rough = 0.9;
-	float spec = 0.5;
+	sheen = 0.0;
 	if (wet > 0.0) {
 		float top = step(0.7, model_up);
-		float stone = (1.0 - pmask) * top; // concreto: molha mais que a terra e é onde a água empoça
+		float stone = (1.0 - pmask) * top; // concreto: molha mais que a terra
 		col *= 1.0 - wet * mix(0.14, 0.24, stone);
 		rough = mix(0.9, mix(0.72, 0.5, stone), wet);
-		// poças de borda irregular, que crescem enquanto o chão molha
-		float low = smooth_noise(p * 0.23 + 31.0) * 0.72 + smooth_noise(p * 0.9 + 5.0) * 0.28;
-		float level = mix(0.82, 0.60, wet);
-		float puddle = smoothstep(level, level + 0.04, low) * stone * smoothstep(0.0, 0.35, wet);
-		col = mix(col, WATER, puddle * 0.7);
-		rough = mix(rough, PUDDLE_ROUGH, puddle);
-		spec = mix(0.5, PUDDLE_SPECULAR, puddle);
+		float spot = damp_spot(p) * stone * smoothstep(0.0, 0.35, wet);
+		col *= 1.0 - SPOT_DARK * spot;
+		rough = mix(rough, 0.4, spot);
+		sheen = wet * top * mix(0.5, 1.0, stone) * (0.7 + 0.6 * vnoise(p * 2.3 + 11.0));
 	}
 	ALBEDO = col;
 	ROUGHNESS = rough;
-	SPECULAR = spec;
+}
+// a mesma conta de luz do motor (Burley + GGX, concreto com F0 de 0,04) e, molhado, o brilho das luzes de ponto
+void light() {
+	vec3 h = normalize(VIEW + LIGHT);
+	float ndl = clamp(dot(NORMAL, LIGHT), 0.0, 1.0);
+	float ndv = max(dot(NORMAL, VIEW), 1e-4);
+	float ndh = clamp(dot(NORMAL, h), 0.0, 1.0);
+	float ldh = clamp(dot(LIGHT, h), 0.0, 1.0);
+	float fd90 = 2.0 * ldh * ldh * ROUGHNESS - 0.5;
+	float burley = (1.0 + fd90 * pow(1.0 - ndv, 5.0)) * (1.0 + fd90 * pow(1.0 - ndl, 5.0)) * ndl / PI;
+	DIFFUSE_LIGHT += LIGHT_COLOR * ATTENUATION * burley;
+	float alpha = ROUGHNESS * ROUGHNESS;
+	float a = ndh * alpha;
+	float k = alpha / (1.0 - ndh * ndh + a * a);
+	float d = k * k / PI;
+	float g = 0.5 / mix(2.0 * ndl * ndv, ndl + ndv, alpha);
+	float f = 0.04 + 0.96 * pow(1.0 - ldh, 5.0);
+	SPECULAR_LIGHT += LIGHT_COLOR * ATTENUATION * SPECULAR_AMOUNT * ndl * d * g * f;
+	if (!LIGHT_IS_DIRECTIONAL) {
+		SPECULAR_LIGHT += LIGHT_COLOR * ATTENUATION * ndl * sheen * SHEEN / PI;
+	}
 }
 """
 
@@ -181,7 +214,7 @@ func build() -> void:
 	fmesh.mesh = bm
 	fmesh.position.y = -THICKNESS / 2.0
 	var sh := Shader.new()
-	sh.code = SHADER.replace("%MAXP%", str(MAX_PATCHES)).replace("%MAXH%", str(MAX_HOLES)).replace("%JITTER%", str(PATCH_EDGE_JITTER))
+	sh.code = SHADER.replace("%MAXP%", str(MAX_PATCHES)).replace("%MAXH%", str(MAX_HOLES)).replace("%JITTER%", str(PATCH_EDGE_JITTER)).replace("%SHEEN%", str(WET_SHEEN))
 	var smat := ShaderMaterial.new()
 	smat.shader = sh
 	material = smat
