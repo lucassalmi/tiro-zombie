@@ -70,6 +70,9 @@ Campanha de 7 fases: cada fase tem um total de infectados, e **cada um que você
 - `scripts/fx/shell_casings.gd` + `shell_casings.gdshader` → as cápsulas que saem das armas, por calibre
 - `scripts/fx/muzzle_shapes.gd` + `muzzle_flash.gdshader` → o clarão do cano, com um formato por tipo de arma
 - `scripts/fx/gun_smoke.gd` + `gun_smoke.gdshader` → os fiapos de fumaça depois da rajada
+- `scripts/fx/blood_pools.gd` + `blood_pools.gdshader` → as manchas de sangue no chão, que se espalham, brilham molhadas e secam (o desenho sai do `tools/build_blood_atlas.gd`)
+- `scripts/arena/wall_blood.gd` → o sangue seco no topo do muro e os fios molhados na face de dentro
+- `scripts/arena/rain.gd` + `rain_sound.gd` → a chuva da fase 3 ao começo da 7 (só em volta do soldado) e os sons dela
 - `assets/resgate/` → o helicóptero, o caça, as animações e os sons do resgate
 - `tools/resgate_shots.gd` → fotos e medidas de peso do resgate e da cena final
 - `scripts/graphics_settings.gd` → qualidade dos gráficos (Alta, Média e Baixa; no menu a Baixa se chama Desempenho) e a trava de 60 quadros por segundo (30 na pausa)
