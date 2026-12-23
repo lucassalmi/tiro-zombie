@@ -11,6 +11,7 @@ static var done := false
 const X := 130.0 # margem da esquerda (medidas para 1600x900)
 const DARK_W := 0.62 # parte da tela que escurece, da esquerda
 const HINT := "MOUSE OU SETAS  ·  ENTER ESCOLHE"
+const PAGE_LOCK := 0.5 # s sem cliques depois de trocar de tela: o tempo do clique duplo no Windows
 
 ## altura = parte da altura da tela
 const PAGES := {
@@ -38,6 +39,7 @@ var page := "principal"
 var hot := 0 # item com a setinha
 
 var _dark: ColorRect
+var _click_lock := 0.0
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -54,6 +56,9 @@ func _ready() -> void:
 	_dark.anchor_bottom = 1.0
 	add_child(_dark)
 
+func _process(delta: float) -> void:
+	_click_lock = maxf(0.0, _click_lock - delta)
+
 func _input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion:
 		var over := _item_at(make_input_local(event).position)
@@ -61,7 +66,7 @@ func _input(event: InputEvent) -> void:
 			_select(over)
 	elif event is InputEventMouseButton:
 		var over := _item_at(make_input_local(event).position)
-		if event.pressed and event.button_index == MOUSE_BUTTON_LEFT and over >= 0:
+		if event.pressed and event.button_index == MOUSE_BUTTON_LEFT and over >= 0 and _click_lock <= 0.0:
 			_select(over)
 			_choose()
 	elif event.is_action_pressed("move_up"): # is_action_pressed não conta a repetição da tecla segurada
@@ -80,6 +85,7 @@ func _select(i: int) -> void:
 
 func _open_page(p: String, i: int) -> void:
 	page = p
+	_click_lock = PAGE_LOCK
 	_select(i)
 
 func _back() -> void:

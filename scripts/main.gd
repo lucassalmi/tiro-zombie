@@ -186,6 +186,8 @@ func open_menu() -> void:
 
 ## JOGAR: a abertura na primeira vez; depois de uma vitória, direto na fase 1.
 func _on_menu_play() -> void:
+	if not in_menu: # um segundo JOGAR no mesmo quadro
+		return
 	MainMenu.done = true
 	in_menu = false
 	_menu.get_parent().queue_free()

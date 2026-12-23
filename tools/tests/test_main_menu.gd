@@ -38,8 +38,9 @@ func _mouse(at: Vector2) -> void:
 	e.global_position = at
 	Input.parse_input_event(e)
 
-func _click(at: Vector2, pressed: bool) -> void:
+func _click(at: Vector2, pressed: bool, double := false) -> void:
 	var e := InputEventMouseButton.new()
+	e.double_click = double
 	e.button_index = MOUSE_BUTTON_LEFT
 	e.pressed = pressed
 	e.position = at
@@ -99,6 +100,7 @@ func _initialize() -> void:
 	await _test_behind_the_menu()
 	await _test_navigation()
 	await _test_quality()
+	await _test_double_click()
 	await _test_play_with_enter()
 	await _test_play_with_click()
 	await _test_death_and_victory()
@@ -192,6 +194,7 @@ func _test_quality() -> void:
 	check(m.active_id() == "desempenho", "EM USO passa para o DESEMPENHO")
 	await _tap(KEY_DOWN)
 	check(m.hot == 2 and m.active_id() == "desempenho", "com a setinha em VOLTAR, EM USO não muda")
+	await _frames(40) # passa a trava de clique da troca de tela
 	_click(_center(0), true)
 	await _frames(2)
 	_click(_center(0), false)
@@ -202,6 +205,38 @@ func _test_quality() -> void:
 	check(m.hot == 2, "VOLTAR é o último")
 	await _tap(KEY_ENTER)
 	check(m.page == "principal" and m.hot == 1, "VOLTAR volta")
+
+## O clique duplo (ou triplo) no VÍDEO não pode apertar o DESEMPENHO, que nasce quase no mesmo lugar.
+func _test_double_click() -> void:
+	var m: MainMenu = main._menu
+	await _frames(40)
+	check(m.page == "principal" and GraphicsSettings.current == GraphicsSettings.Quality.ALTA and _saved() == "alta", "antes do clique duplo: principal, em ALTA")
+	var at := _center(1)
+	_click(at, true)
+	await _frames(2)
+	_click(at, false)
+	await _frames(2)
+	check(m.page == "video", "clique no VÍDEO abre a tela de vídeo")
+	check(m.item_rect(1).has_point(at), "o ponto do VÍDEO cai em cima do DESEMPENHO")
+	for double in [true, false]: # o segundo e o terceiro cliques
+		_click(at, true, double)
+		await _frames(2)
+		_click(at, false)
+		await _frames(2)
+	check(m.page == "video" and GraphicsSettings.current == GraphicsSettings.Quality.ALTA and _saved() == "alta", "clique duplo ou triplo no VÍDEO não troca a qualidade")
+	await _frames(40)
+	_click(_center(1), true)
+	await _frames(2)
+	_click(_center(1), false)
+	await _frames(2)
+	check(GraphicsSettings.current == GraphicsSettings.Quality.BAIXA and _saved() == "desempenho", "passada a trava, o clique no DESEMPENHO funciona")
+	_click(_center(0), true)
+	await _frames(2)
+	_click(_center(0), false)
+	await _frames(2)
+	check(GraphicsSettings.current == GraphicsSettings.Quality.ALTA and _saved() == "alta", "de volta à ALTA")
+	await _tap(KEY_ESCAPE)
+	check(m.page == "principal" and m.hot == 1, "Esc volta depois dos cliques")
 
 func _test_play_with_enter() -> void:
 	await _tap(KEY_UP)
@@ -229,15 +264,31 @@ func _test_play_with_click() -> void:
 	var p: Player = main.player
 	var ammo: int = p.ammo[p.weapon]
 	var at := _center(0)
-	_click(at, true)
+	_click(at, true) # dois cliques no mesmo quadro, como os acumulados numa travada
+	_click(at, false)
+	_click(at, true, true)
 	await _frames(3)
 	check(MainMenu.done and main.in_intro, "clique no JOGAR começa a abertura")
+	var intros := root.find_children("*", "", true, false).filter(func(n: Node) -> bool: return n is Intro)
+	check(intros.size() == 1 and not main.in_menu and main._menu == null, "dois JOGAR no mesmo quadro: uma entrada só")
 	_click(at, false)
 	_click(at, true) # o segundo clique de um clique duplo
 	await _frames(20)
 	check(main.in_intro, "o clique do JOGAR não pula a abertura")
 	check(p.ammo[p.weapon] == ammo, "nenhum tiro sai")
 	_click(at, false)
+
+	# sem abertura (depois de uma vitória) não há quem segure o segundo clique antes do menu
+	MainMenu.done = false
+	ms.intro_done = true
+	await _open()
+	at = _center(0)
+	_click(at, true)
+	_click(at, false)
+	_click(at, true, true)
+	await _frames(3)
+	_click(at, false)
+	check(not main.in_menu and main._menu == null and not main.in_intro and main.hud.visible, "dois JOGAR no mesmo quadro sem abertura: entra uma vez")
 	await _close()
 
 func _test_death_and_victory() -> void:
