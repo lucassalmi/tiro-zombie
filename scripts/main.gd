@@ -308,6 +308,7 @@ func start_phase(n: int) -> void:
 ## A lanterna segue a tabela das horas (DayCycle): só acende à noite.
 func _set_flashlight(phase: int) -> void:
 	player.flashlight_on = DayCycle.hour(phase)["flashlight"]
+	fx.smoke.night(player.flashlight_on) # a fumaça do cano escurece junto
 
 # ---------------- boss ----------------
 
@@ -449,6 +450,7 @@ func _tick_shop_wait(delta: float) -> void:
 func open_shop() -> void:
 	_shop_wait = -1.0
 	shop_open = true
+	fx.smoke.cut()
 	Checkpoint.save(campaign.phase, self) # é para cá que se volta se morrer na fase seguinte a esta
 	player.refill_ammo() # o que se gastou na espera volta
 	# espaço comprado e ainda vazio: as compras já vão para ele
@@ -744,6 +746,7 @@ func _blast(body: Node3D, pos: Vector3) -> void:
 # ---------------- fim de jogo ----------------
 
 func _on_player_died() -> void:
+	fx.smoke.cut() # a arma do caído para de soltar fumaça
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 # ---------------- recorde (fase mais longe) ----------------

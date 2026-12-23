@@ -397,8 +397,8 @@ func _shard_mesh() -> ArrayMesh:
 	st.generate_normals()
 	return st.commit()
 ## `t` é a boca do cano (-Z = para onde ele aponta); `kind` é o da arma ("pistol", "rifle" ou "shotgun").
-## Com `muzzle`, o clarão e a luz andam com a boca enquanto acesos (o giro fica o do tiro) e a fumacinha do fim
-## da rajada sai de onde ela estiver.
+## Com `muzzle`, o clarão e a luz andam com a boca enquanto acesos (o giro fica o do tiro) e a fumaça de depois
+## da rajada sai dela e anda junto.
 func muzzle_flash(t: Transform3D, kind: String, muzzle: Node3D = null) -> void:
 	_light("light_muzzle", t.origin, Color(1.0, 0.7, 0.35), 3.5, 5.0, 0.05, false).follow = muzzle
 	var k := _take("muzzle_" + kind, _make_muzzle.bind(kind), t.origin, MUZZLE_TIME)
@@ -406,7 +406,7 @@ func muzzle_flash(t: Transform3D, kind: String, muzzle: Node3D = null) -> void:
 	var flash := k.node as Node3D
 	var roll := Basis(Vector3.BACK, randf_range(-0.35, 0.35)) # cada tiro sai um pouco diferente
 	flash.transform = Transform3D(t.basis.orthonormalized() * roll * Basis.from_scale(Vector3.ONE * randf_range(0.85, 1.15)), t.origin)
-	smoke.shot(t.origin, muzzle)
+	smoke.shot(t, muzzle, kind)
 
 func _make_muzzle(kind: String) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()

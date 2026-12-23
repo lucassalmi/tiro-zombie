@@ -1,5 +1,6 @@
 extends "res://tools/tests/test_base.gd"
-## Clarão do cano com formato por tipo de arma, alinhado ao cano, e a fumacinha que só sai depois que a rajada para.
+## Clarão do cano com formato por tipo de arma, alinhado ao cano, e a fumaça que só começa a sair depois que a rajada
+## para (o resto dela é de test_gun_smoke.gd).
 ## Rodar com: --fixed-fps 60
 
 var fx: Fx
@@ -123,17 +124,16 @@ func _check_flash() -> void:
 	await _frames(120)
 
 func _check_smoke() -> void:
-	var born: int = fx.smoke.wisps_born
+	var born: int = fx.smoke.strands_born
 	for i in 10: # rajada de 1 s
 		fx.muzzle_flash(_at(Vector3(0, 1.3, 0)), "rifle")
 		await _frames(6)
-	check(fx.smoke.wisps_born == born, "atirando sem parar não sai fumaça")
+	check(fx.smoke.strands_born == born, "atirando sem parar não sai fumaça")
 	await _frames(int(GunSmoke.QUIET_TIME * 60.0) + 2)
-	var n: int = fx.smoke.wisps_born - born
-	check(n >= 3 and n <= 5 and fx.smoke.visible, "a rajada parou: saem de 3 a 5 fiapos (%d)" % n)
+	check(fx.smoke.strands_born - born == 1 and fx.smoke.visible, "a rajada parou: sai um fio (%d)" % (fx.smoke.strands_born - born))
 	await _frames(30)
-	check(fx.smoke.wisps_born - born == n, "uma vez só")
-	await _frames(int(GunSmoke.LIFE * 60.0) + 30)
+	check(fx.smoke.strands_born - born == 1, "um fio só")
+	await _frames(int((GunSmoke.KINDS["rifle"]["time"].y + GunSmoke.LIFE) * 60.0) + 30)
 	check(not fx.smoke.visible, "e somem")
 	var count := fx.find_children("*", "", true, false).size()
 	for i in 60:
@@ -144,14 +144,16 @@ func _check_smoke() -> void:
 
 ## Com o nó da boca, a fumaça sai de onde ele estiver quando ela começa.
 func _check_follows_muzzle() -> void:
-	var muzzle := Node3D.new()
-	root.add_child(muzzle)
-	muzzle.global_position = Vector3(0, 1.3, 0)
+	var gun := Node3D.new()
+	root.add_child(gun)
+	gun.global_position = Vector3(0, 1.3, 0)
+	var muzzle := Node3D.new() # a boca, presa na arma
+	gun.add_child(muzzle)
 	fx.muzzle_flash(muzzle.global_transform, "rifle", muzzle)
-	muzzle.global_position = Vector3(4, 1.3, 0)
+	gun.global_position = Vector3(1, 1.3, 0)
 	await _frames(int(GunSmoke.QUIET_TIME * 60.0) + 2)
-	check(fx.smoke.last_origin.distance_to(Vector3(4, 1.3, 0)) < 0.05, "a fumaça sai do cano de agora (%s)" % fx.smoke.last_origin)
-	muzzle.queue_free()
+	check(fx.smoke.last_origin.distance_to(Vector3(1, 1.3, 0)) < 0.05, "a fumaça sai do cano de agora (%s)" % fx.smoke.last_origin)
+	gun.queue_free()
 	await _frames(120)
 
 ## No jogo, cada arma usa o clarão do seu tipo.
