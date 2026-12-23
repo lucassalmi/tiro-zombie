@@ -197,5 +197,5 @@ func _test_heli_pods() -> void:
 		await physics_frame
 	_steer(Vector2.ZERO)
 	var left := Vector2(p.global_position.x - door.x, p.global_position.z - door.z).length()
-	check(left < 0.3, "e chega na porta (a %.2f m)" % left)
+	check(left < RescueRules.REACH * 0.5, "e chega na porta (a %.2f m)" % left)
 	heli.free()
