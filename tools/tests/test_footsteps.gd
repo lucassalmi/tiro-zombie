@@ -21,6 +21,18 @@ var steps: Array = [] # {frame, time, name, foot, pos, db}
 var clock := 0.0
 var _foot := ""
 
+## Mede a sola depois do AnimationPlayer e do boneco: a pose que vai para a tela. (Lida no começo do quadro
+## seguinte, na troca de direção ela já traz o salto que o play() faz e que nunca é desenhado.)
+class Eye extends Node:
+	var look: Callable
+	func _init() -> void:
+		process_priority = 100
+	func _process(_delta: float) -> void:
+		look.call()
+
+var _drawn := {} # pé -> altura da sola no último quadro desenhado
+var _drawn_frame := 0
+
 func _initialize() -> void:
 	await process_frame
 	main = load("res://scenes/main.tscn").instantiate()
@@ -44,6 +56,12 @@ func _initialize() -> void:
 	p.rig.footstep.connect(p._on_footstep)
 	main.sfx.played.connect(_on_sound)
 
+	var eye := Eye.new()
+	eye.look = func() -> void:
+		_drawn = {"Left": _sole("Left"), "Right": _sole("Right")}
+		_drawn_frame = Engine.get_process_frames()
+	root.add_child(eye)
+
 	await _test_sync()
 	Engine.time_scale = 2.0
 	await _test_sync()
@@ -53,6 +71,10 @@ func _initialize() -> void:
 	await _test_silence()
 	await _test_direction_changes()
 	await _test_switch_sweep()
+	await _test_visible_steps()
+	Engine.time_scale = 2.0
+	await _test_visible_steps()
+	Engine.time_scale = 1.0
 	await _test_blocked_sprint()
 	await _test_own_players()
 	await _test_others()
@@ -451,16 +473,105 @@ func _test_switch_sweep() -> void:
 					var s: Dictionary = steps[i]
 					if s["time"] > switched:
 						after += 1
-					if s["height"] > HIGH or s["sole"] > SOLE_AIR:
-						air.append("%s %.1f cm" % [label, maxf(s["height"], s["sole"]) * 100.0])
-					if i > 0 and s["foot"] == steps[i - 1]["foot"] and s["time"] - steps[i - 1]["time"] < 0.25:
+					if s["sole"] > SOLE_AIR: # só a sola: na mistura o "chão" de cada animação não vale
+						air.append("%s %.1f cm" % [label, s["sole"] * 100.0])
+					if i > 0 and s["foot"] == steps[i - 1]["foot"] and s["time"] - steps[i - 1]["time"] < 0.12 - 0.001:
 						close.append("%s %.3f s" % [label, s["time"] - steps[i - 1]["time"]])
 				if after == 0:
 					mute.append(label)
 	print("  96 trocas de direção: %d passos, %d com o pé no ar, %d do mesmo pé dobrado" % [total, air.size(), close.size()])
 	check(air.is_empty(), "trocas de direção: nenhum som com o pé no ar (%d: %s)" % [air.size(), str(air.slice(0, 6))])
-	check(close.is_empty(), "trocas de direção: o mesmo pé não toca duas vezes em 0,25 s (%d: %s)" % [close.size(), str(close.slice(0, 6))])
+	check(close.is_empty(), "trocas de direção: o mesmo pé não toca duas vezes em 0,12 s (%d: %s)" % [close.size(), str(close.slice(0, 6))])
 	check(mute.is_empty(), "trocas de direção: a animação nova tem passo (%s)" % str(mute))
+	_release()
+
+## O som segue o pé que se vê, não a animação: toques curtos, troca de direção e mira tremendo (a animação
+## pula entre frente e lado). Toda pisada clara (sola sobe 2,2 cm e volta ao chão) tem som na hora, e
+## nenhum som sai de um pé que não levantou.
+func _test_visible_steps() -> void:
+	var fps := roundi(60.0 / Engine.time_scale)
+	var dirs := {"frente": "move_up", "trás": "move_down", "esquerda": "move_left", "direita": "move_right"}
+	for d: String in dirs:
+		var taps: Array = []
+		for held in [0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5, 0.33, 0.28]:
+			taps.append([[dirs[d]], held])
+			taps.append([[], 0.5])
+		await _visible("toques para %s a %d qps" % [d, fps], taps)
+	for pair in [["frente", "esquerda"], ["trás", "esquerda"], ["frente", "trás"], ["frente", "direita"]]:
+		for every in [0.1, 0.35, 0.6, 1.0]:
+			var seq: Array = []
+			for i in int(5.0 / every):
+				seq.append([[dirs[pair[i % 2]]], every])
+			await _visible("%s e %s a cada %.2f s a %d qps" % [pair[0], pair[1], every, fps], seq, 0.0, 0.0, 2 if every < 0.2 else 0)
+	for deg in [45.0, 135.0]:
+		for shake in [0.5, 2.0]:
+			await _visible("mira a %d graus tremendo %.1f a %d qps" % [deg, shake, fps], [[["move_up"], 6.0]], deg, shake, 2)
+
+## `spare`: pisadas que podem ficar mudas no caso caótico (troca a cada 0,1 s ou mira tremendo), em que as
+## pernas se embaralham e a sola só raspa o chão. Nos outros casos, nenhuma.
+func _visible(label: String, seq: Array, deg := 0.0, shake := 0.0, spare := 0) -> void:
+	_release()
+	p.cancel_reload()
+	for i in int(0.7 / p.get_process_delta_time()):
+		await _hold(GRASS_SPOT)
+	steps.clear()
+	seed(7)
+	var armed := {"Left": false, "Right": false}
+	var peak := {"Left": -INF, "Right": -INF} # o mais alto que a sola foi desde o último som do pé
+	var touches: Array = [] # {time, foot}
+	var still: Array = [] # sons de um pé que não levantou
+	var high: Array = [] # sons com o pé no ar
+	var heard := 0
+	var start := clock
+	var want := 0.0
+	for st in seq + [[[], 0.6]]:
+		_release()
+		for a in st[0]:
+			Input.action_press(a)
+		want += st[1]
+		while clock - start < want - 0.0001:
+			var ang := deg_to_rad(deg + (randf_range(-shake, shake) if shake > 0.0 else 0.0))
+			p.global_position = GRASS_SPOT
+			p.aim_point = GRASS_SPOT + Vector3(0, Player.GUN_HEIGHT, 0) + Vector3(0, 0, -8).rotated(Vector3.UP, ang)
+			p.stamina = 100.0
+			await process_frame
+			var before := clock # o relógio com que o som do quadro desenhado foi anotado
+			clock += p.get_process_delta_time()
+			var now := _drawn
+			for f in FEET:
+				peak[f] = maxf(peak[f], now[f])
+				if now[f] > SOLE_UP:
+					armed[f] = true
+				elif now[f] < SOLE_TOUCH and armed[f]:
+					armed[f] = false
+					touches.append({"time": before, "foot": f})
+			while heard < steps.size():
+				var s: Dictionary = steps[heard]
+				heard += 1
+				if peak[s["foot"]] < 0.012:
+					still.append("%.2f s %s %.1f cm" % [s["time"] - start, s["foot"], peak[s["foot"]] * 100.0])
+				if now[s["foot"]] > SOLE_AIR:
+					high.append("%.2f s %.1f cm" % [s["time"] - start, now[s["foot"]] * 100.0])
+				peak[s["foot"]] = now[s["foot"]]
+	var matched := {}
+	var mute: Array = []
+	var worst := 0.0
+	for t in touches:
+		var best := -1
+		for i in steps.size():
+			if not matched.has(i) and steps[i]["foot"] == t["foot"] and (best < 0 or absf(steps[i]["time"] - t["time"]) < absf(steps[best]["time"] - t["time"])):
+				best = i
+		# "time" do som é o relógio no começo do quadro seguinte ao anotado em "before"
+		var off := INF if best < 0 else float(steps[best]["time"]) - float(t["time"])
+		if absf(off) > 0.051 and not steps.any(func(s: Dictionary) -> bool: return absf(float(s["time"]) - float(t["time"])) <= 0.051):
+			mute.append("%.2f s %s" % [t["time"] - start, t["foot"]])
+		elif absf(off) <= 0.051:
+			matched[best] = true
+			worst = maxf(worst, absf(off))
+	print("  %-44s %2d pisadas claras, %2d sons, %d mudas, pior %.0f ms" % [label, touches.size(), steps.size(), mute.size(), worst * 1000.0])
+	check(mute.size() <= spare, "%s: toda pisada clara tem som (%d de %d mudas: %s)" % [label, mute.size(), touches.size(), str(mute.slice(0, 6))])
+	check(still.is_empty(), "%s: nenhum som de pé que não levantou (%d: %s)" % [label, still.size(), str(still.slice(0, 6))])
+	check(high.is_empty(), "%s: nenhum som com o pé no ar (%d: %s)" % [label, high.size(), str(high.slice(0, 6))])
 	_release()
 
 ## Shift contra o muro: as pernas continuam correndo na tela, então cada pisada tem som.
@@ -495,11 +606,12 @@ func _test_own_players() -> void:
 	check(steps.size() >= 3 and main.sfx._next == before, "o passo não anda o rodízio dos tiros (%d passos, rodízio andou %d)" % [steps.size(), posmod(main.sfx._next - before, Sfx.POOL_SIZE)])
 	_release()
 
-## O atirador e o piloto usam o mesmo boneco (e a mesma biblioteca): a pista é uma só e eles não fazem som.
+## O atirador e o piloto usam o mesmo boneco: os pés deles avisam, mas ninguém ouve.
 func _test_others() -> void:
 	var other := SoldierRig.new()
 	main.world.add_child(other)
 	RescuePuppet.make(other)
+	await _frames(60) # o pé do soldado, que acabou de parar, ainda pousa
 	var told: Array = []
 	other.footstep.connect(func(f: String) -> void: told.append(f))
 	steps.clear()
@@ -507,15 +619,6 @@ func _test_others() -> void:
 	await _frames(100)
 	check(steps.is_empty(), "o boneco do atirador e do piloto não faz passo (%d)" % steps.size())
 	check(told.size() >= 3, "(a animação dele anda: %d avisos, ninguém ouvindo)" % told.size())
-	for n in ["Run", "Run_Back", "Run_Left", "Run_Right"]:
-		var a := other.anim.get_animation(other._an(n))
-		var tracks := 0
-		var keys := 0
-		for i in a.get_track_count():
-			if a.track_get_type(i) == Animation.TYPE_METHOD:
-				tracks += 1
-				keys += a.track_get_key_count(i)
-		check(tracks == 1 and keys == 2, "%s: uma pista de passo com 2 marcas, mesmo com vários bonecos (%d, %d)" % [n, tracks, keys])
 	other.queue_free()
 
 # ---------------- arquivos ----------------

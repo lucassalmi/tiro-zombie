@@ -4,12 +4,22 @@ extends Node3D
 ## Frente do rig = -Z. Estados: "aim" (mirando), "sprint" (arma pra cima),
 ## "slide" (deslizando), "reload", "throw" e "dead".
 
-## Um pé acabou de tocar o chão na animação de andar ou correr ("Left" ou "Right").
+## Um pé acabou de tocar o chão, andando, correndo ou ao parar ("Left" ou "Right").
 signal footstep(foot: String)
 
-## Animação -> segundo em que o pé esquerdo e o direito tocam o chão (medido na sola da bota; o teste confere).
+## Animação -> segundo em que o pé esquerdo e o direito tocam o chão. Serve para a troca de direção continuar
+## a passada; o som não sai daqui, sai do pé que se vê (_process).
 const FOOTSTEPS := {"Run": [0.183, 0.588], "Run_Back": [0.142, 0.404], "Run_Left": [0.188, 0.650], "Run_Right": [0.458, 0.975]}
 const STRIDE_KEEP := 0.25 # s parado em que a passada ainda continua de onde estava (meia-volta)
+const FOOT_UP := 0.015 # a sola tem de subir isto (m) para o próximo contato valer (o pé que menos sobe: 1,9 cm)
+const FOOT_TOUCH := 0.0072 # contato: a sola a menos disto do chão
+const FOOT_GAP := 0.12 # s entre dois contatos do mesmo pé (o mínimo do plano; o pé tremendo no chão não repete)
+# Quando a sola sobe pouco (o pé direito andando para a esquerda arrasta a ponta enquanto o calcanhar sobe),
+# encostar não basta: o tornozelo não pode estar subindo e a planta do pé tem de ter descido.
+const FOOT_CLEAR := 0.022 # sola que subiu isto deu uma passada clara: encostou, pisou
+const FOOT_RISING := 0.1 # m/s de tornozelo subindo: o pé está saindo do chão
+const FOOT_BALL := 0.03 # altura do osso dos dedos com a planta no chão
+const FOOT_LAND := 0.35 # s depois de parar em que o pé que ainda estava no ar pousa fazendo som
 
 ## Qual soldado o jogo usa. Para ter outro soldado: acrescentar um perfil em PROFILES e em SLIDE_POSES e trocar esta constante.
 const SOLDIER_PROFILE := "mixamo"
@@ -112,6 +122,15 @@ const PROFILES := {
 			"upper_leg_l": "mixamorig_LeftUpLeg", "lower_leg_l": "mixamorig_LeftLeg", "foot_l": "mixamorig_LeftFoot",
 			"toe_r": "mixamorig_RightToeBase", "toe_l": "mixamorig_LeftToeBase"},
 		"feet": [], # no esqueleto do Mixamo o pé já é filho da perna: gira junto
+		# pontos da sola da bota, no espaço de cada osso (ajustados aos vértices: erro médio de 0,5 mm)
+		"sole": {
+			"Left": [["mixamorig_LeftFoot", Vector3(-0.0149, 0.1561, -0.0431)], ["mixamorig_LeftFoot", Vector3(-0.0093, 0.019, -0.1303)],
+				["mixamorig_LeftToeBase", Vector3(-0.0545, 0.0557, -0.009)], ["mixamorig_LeftToeBase", Vector3(0.0195, 0.0864, 0.0077)],
+				["mixamorig_LeftToe_End", Vector3(-0.0698, -0.0733, -0.018)], ["mixamorig_LeftToe_End", Vector3(0.033, -0.0591, -0.0152)]],
+			"Right": [["mixamorig_RightFoot", Vector3(0.0192, 0.1539, -0.0444)], ["mixamorig_RightFoot", Vector3(0.0138, 0.0184, -0.1302)],
+				["mixamorig_RightToeBase", Vector3(-0.0178, 0.0033, -0.0166)], ["mixamorig_RightToeBase", Vector3(-0.0037, 0.0926, 0.0274)],
+				["mixamorig_RightToe_End", Vector3(-0.0217, 0.0015, -0.0003)], ["mixamorig_RightToe_End", Vector3(0.0666, -0.0583, -0.0163)]],
+		},
 	},
 }
 ## Animações do Mixamo (arquivo em ANIM_DIR) com o nome que o jogo usa.
@@ -210,6 +229,12 @@ var _left_reach: Node3D # alvo do punho esquerdo: na arma, na granada ou no cami
 var _cur_anim := ""
 var _kept_stride := -1.0 # onde a passada parou ao sair de uma animação de andar, e há quanto tempo
 var _kept_for := INF
+var _sole_points := {} # pé -> [[osso, ponto]]
+var _foot_up := {"Left": false, "Right": false}
+var _foot_peak := {"Left": 0.0, "Right": 0.0} # o mais alto que a sola foi nesta passada
+var _ankle := {"Left": 0.0, "Right": 0.0} # altura do tornozelo no quadro anterior
+var _foot_quiet := {"Left": 0.0, "Right": 0.0} # s que faltam para o pé poder soar de novo
+var _since_walk := INF
 var _pose_pos := Vector3.ZERO
 var _pose_rot := Vector3.ZERO
 var _slide_w := 0.0
@@ -237,6 +262,10 @@ func _ready() -> void:
 		if anim.has_animation(_an(n)):
 			anim.get_animation(_an(n)).loop_mode = Animation.LOOP_LINEAR
 	_chest = skel.find_bone(_bone("chest"))
+	var sole: Dictionary = prof.get("sole", {})
+	for f: String in sole:
+		_sole_points[f] = sole[f].map(func(e: Array) -> Array: return [skel.find_bone(e[0]), e[1]])
+	process_priority = 10 # depois do AnimationPlayer: lê a pose deste quadro
 	if model_override == null and prof["tint"] != Color.WHITE:
 		_tint(prof["tint"])
 
@@ -411,28 +440,50 @@ static func _get_mixamo_library() -> AnimationLibrary:
 		var src := sc.find_children("*", "AnimationPlayer", true, false)[0] as AnimationPlayer
 		var a := src.get_animation(MIXAMO_CLIP).duplicate() as Animation
 		sc.free()
-		if FOOTSTEPS.has(game_name):
-			_add_footsteps(a, game_name, FOOTSTEPS[game_name])
 		_mixamo_library.add_animation(game_name, a)
 	return _mixamo_library
 
-## Pista que chama _footstep no quadro do contato. O caminho ".." sai do modelo e chega no SoldierRig.
-static func _add_footsteps(a: Animation, game_name: String, times: Array) -> void:
-	var track := a.add_track(Animation.TYPE_METHOD)
-	a.track_set_path(track, NodePath(".."))
-	for i in times.size():
-		a.track_insert_key(track, times[i], {"method": &"_footstep", "args": [["Left", "Right"][i], game_name, times[i]]})
-
-## A pista chama também na animação que está saindo na mistura (pé no ar, passo dobrado, passo depois de parar):
-## só vale a chamada da animação atual, no quadro em que ela passa pela marca.
-func _footstep(foot: String, game_name: String, at: float) -> void:
-	var full := _an(game_name)
-	if anim.current_animation != full:
+## O passo sai do pé que se vê (a pose já misturada), não de um segundo da animação: assim o som acompanha
+## toque curto, troca de direção e meia-volta. Roda depois do AnimationPlayer (process_priority em _ready).
+func _process(delta: float) -> void:
+	for f in _foot_quiet:
+		_foot_quiet[f] -= delta
+	if footstep.get_connections().is_empty() or _sole_points.is_empty():
 		return
-	# a mesma animação pode estar saindo e entrando (ida e volta rápida): a marca tem de ter acabado de passar
-	var passed := fposmod(anim.current_animation_position - at + 0.001, anim.get_animation(full).length)
-	if passed <= get_process_delta_time() * absf(anim.speed_scale) + 0.002:
-		footstep.emit(foot)
+	var clip := anim.current_animation.trim_prefix(PROFILES[profile]["anim_prefix"])
+	_since_walk = 0.0 if FOOTSTEPS.has(clip) else _since_walk + delta
+	# parado, o pé ainda pousa; deslizando, morto ou subindo no helicóptero, não há passo
+	var on_foot := state != "slide" and state != "dead" and (_since_walk == 0.0 or (clip == "Idle_Gun" and _since_walk <= FOOT_LAND))
+	for f: String in _foot_up:
+		var ankle := _bone_height(_sole_points[f][0][0]) # o primeiro ponto da sola é do pé (tornozelo)
+		var rising: bool = ankle - _ankle[f] > FOOT_RISING * delta
+		_ankle[f] = ankle
+		if not on_foot:
+			_foot_up[f] = false
+			_foot_peak[f] = 0.0
+			continue
+		var height := sole_height(f)
+		_foot_peak[f] = maxf(_foot_peak[f], height)
+		var landed: bool = _foot_peak[f] > FOOT_CLEAR or (not rising and _bone_height(_sole_points[f][2][0]) < FOOT_BALL)
+		if height > FOOT_UP:
+			_foot_up[f] = true
+		elif height < FOOT_TOUCH and _foot_up[f] and landed:
+			_foot_up[f] = false
+			_foot_peak[f] = height
+			if _foot_quiet[f] <= 0.0:
+				_foot_quiet[f] = FOOT_GAP
+				footstep.emit(f)
+
+## Altura do ponto mais baixo da sola do pé, a partir do chão do soldado.
+func sole_height(foot: String) -> float:
+	var low := INF
+	var to_world := skel.global_transform
+	for point in _sole_points[foot]:
+		low = minf(low, (to_world * (skel.get_bone_global_pose(point[0]) * (point[1] as Vector3))).y)
+	return low - global_position.y
+
+func _bone_height(bone: int) -> float:
+	return (skel.global_transform * skel.get_bone_global_pose(bone).origin).y - global_position.y
 
 ## Onde está a ponta do pé (no mundo), para saber em que piso ele pisou.
 func foot_position(foot: String) -> Vector3:
@@ -492,7 +543,7 @@ func play(n: String, blend := 0.15, speed := 1.0) -> void:
 		anim.play(full, blend)
 		_cur_anim = full
 		if stride >= 0.0 and FOOTSTEPS.has(n):
-			anim.seek(_stride_time(n, stride), true) # já aplicado: senão a marca do 1º quadro se perde
+			anim.seek(_stride_time(n, stride), true) # já aplicado: a mistura começa do ponto certo
 	anim.speed_scale = speed
 
 ## Onde o soldado está na passada da animação de andar que toca: 0 = pé esquerdo no chão, 0,5 = direito.

@@ -29,7 +29,7 @@ const MAX_PRIMARIES := 2 # o segundo espaço se compra na loja
 const STEP_SPRINT_DB := -21.0 # passo correndo com Shift (baixo a pedido do dono: pico uns 20 dB abaixo da M4)
 const STEP_WALK_DB := -23.0 # passo andando
 const STEP_PITCH := 0.06 # variação de tom entre um passo e outro
-const STEP_MIN_GAP := 0.18 # s entre dois passos (na troca de direção duas animações se misturam); o passo mais rápido vem a cada 0,25 s
+const STEP_MIN_GAP := 0.04 # s: os dois pés pousando no mesmo instante fazem um som só
 
 const WEAPONS := Weapons.TABLE
 
@@ -132,7 +132,7 @@ func _process(delta: float) -> void:
 	_since_step += delta
 
 ## O pé tocou o chão: o som do piso debaixo dele. Também vale na corrida até o helicóptero (cena final).
-## Parado não há marca (a animação é outra); correndo contra o muro as pernas correm na tela, então soa.
+## Parado o pé não levanta; correndo contra o muro as pernas correm na tela, então soa.
 func _on_footstep(foot: String) -> void:
 	if dead or rig.state == "slide" or _since_step < STEP_MIN_GAP or not is_visible_in_tree():
 		return
