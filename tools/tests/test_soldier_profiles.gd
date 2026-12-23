@@ -11,6 +11,31 @@ func _height(n: Node3D) -> float:
 		hi = maxf(hi, b.end.y)
 	return hi - lo
 
+## Farda de selva: o pano camuflado, o equipamento verde-oliva, sem a tinta azul nem brilho próprio azul.
+func _check_uniform(rig: SoldierRig) -> void:
+	var tinted := 0
+	for mi in rig.model.find_children("*", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D
+		for i in m.mesh.get_surface_count():
+			var mat := m.get_active_material(i) as BaseMaterial3D
+			if mat == null:
+				continue
+			var c := mat.albedo_color
+			var glow := mat.emission
+			if c.b > c.r + 0.05 or (mat.emission_enabled and glow.b > glow.r + 0.05):
+				tinted += 1
+	check(tinted == 0, "mixamo: sem tinta nem brilho azul (%d materiais)" % tinted)
+	var cloth := material_named(rig.model, "Ch15_body")
+	check_jungle_camo(cloth.albedo_texture if cloth != null else null, "farda")
+	var gear := material_named(rig.model, "Ch15_body1")
+	check(gear != null, "mixamo: tem o material do equipamento")
+	if gear != null:
+		var img := gear.albedo_texture.get_image()
+		if img.is_compressed():
+			img.decompress()
+		var mean := mean_color(img)
+		check(mean.g > mean.r and mean.r > mean.b, "mixamo: equipamento verde-oliva (média %.2f %.2f %.2f)" % [mean.r, mean.g, mean.b])
+
 func _initialize() -> void:
 	await process_frame
 	for prof in SoldierRig.PROFILES:
@@ -47,15 +72,8 @@ func _initialize() -> void:
 		rig.anim.advance(0.01)
 		var h := _height(rig.skel.get_parent() as Node3D)
 		check(h >= 1.7 and h <= 1.95, "%s: altura entre 1,7 e 1,95 m (%.2f)" % [prof, h])
-		var bright := 0
-		for mi in rig.model.find_children("*", "MeshInstance3D", true, false):
-			var mm := (mi as MeshInstance3D)
-			for i in mm.mesh.get_surface_count():
-				var mat := mm.get_surface_override_material(i) as StandardMaterial3D
-				if mat != null and mat.albedo_color.b > mat.albedo_color.r + 0.2:
-					bright += 1
 		if prof == "mixamo":
-			check(bright >= 2, "mixamo: uniforme azul escuro (%d materiais)" % bright)
+			_check_uniform(rig)
 		rig.free()
 	# no jogo, o soldado fica na camada de render do jogador
 	var main: Node = load("res://scenes/main.tscn").instantiate()
