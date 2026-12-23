@@ -23,7 +23,8 @@ const RIBBON_SEGMENTS := 40 # divisões ao longo da fita (o afinamento das ponta
 ## A fita é mais larga que o traço (`widen`) para caber o brilho; as larguras de STYLES são as do traço em si.
 const SHADER := """
 shader_type spatial;
-render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled;
+// sem neblina: somada na fita inteira (3x mais larga que o risco), ela desenhava uma faixa cinza em volta do tiro
+render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
 uniform float alpha = 1.0;
 uniform float taper = 1.0; // 1 = cabeça (afina nas duas pontas), 0 = rastro
 uniform float glow = 1.0;

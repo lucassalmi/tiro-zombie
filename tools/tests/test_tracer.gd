@@ -83,6 +83,9 @@ func _initialize() -> void:
 	var head_mat: ShaderMaterial = t._head_mat
 	var trail_mat: ShaderMaterial = t._trail_mat
 	check(head_mat.shader == trail_mat.shader, "cabeça e rastro usam o mesmo desenho")
+	# a fita é somada por cima da cena e é 3x mais larga que o risco: com a neblina aparecia uma faixa cinza em volta
+	var mode := head_mat.shader.code.get_slice("render_mode", 1).get_slice(";", 0)
+	check(mode.contains("fog_disabled"), "o traço não recebe a neblina do cenário (render_mode:%s)" % mode)
 	t.launch(Vector3.ZERO, Vector3(0, 0, -10), "rifle_big", false)
 	check(is_equal_approx(float(head_mat.get_shader_parameter("glow")), float(big["glow"])), "o brilho do estilo vai para a cabeça")
 
