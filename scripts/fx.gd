@@ -277,7 +277,7 @@ func _ensure_streak_mat() -> void:
 ## Faíscas quando a bala bate em metal/parede: leque de riscos finos laranja + ponto quente branco no impacto (estilo do print do usuário).
 func impact_sparks(pos: Vector3, normal: Vector3, surface := "metal", dir := Vector3.ZERO) -> void:
 	impact_spawned.emit(pos)
-	marks.hit(pos, normal, dir)
+	marks.ask(pos, normal, dir)
 	if surface == "stone":
 		_impact_stone(pos, normal)
 		return

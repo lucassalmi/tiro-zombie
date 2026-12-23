@@ -84,6 +84,7 @@ func _volley(target: Vector3, n: int) -> Dictionary:
 ## Um tiro que chega em `at` vindo na direção `dir`, na face `normal` da colisão.
 func _hit(at: Vector3, normal: Vector3, surface := "metal") -> void:
 	main.fx.impact_sparks(at, normal, surface, -normal)
+	marks.flush()
 
 ## Atira numa fileira de pontos da face e confere o tipo e se cada marca está apoiada. Devolve quantas saíram.
 func _row(label: String, type: String, center: Vector3, normal: Vector3, half: float, n: int, y := 1.35) -> int:
@@ -253,7 +254,7 @@ func _initialize() -> void:
 	z.global_position = Vector3(-10, 0, -24)
 	main.player.ammo[main.player.weapon] = 30
 	main.player._shoot()
-	await _frames(3)
+	await _frames(12)
 	check(marks.marks().is_empty(), "tiro no infectado não deixa marca")
 	z.queue_free()
 	await _frames(2)
@@ -269,6 +270,25 @@ func _initialize() -> void:
 	check(marks.marks().size() == 1 and marks.node.visible, "aos 4,8 s ainda está lá")
 	await _frames(20)
 	check(marks.marks().is_empty() and not marks.node.visible and not marks.is_processing(), "aos 5 s não existe mais")
+
+	# tiro de escopeta: 8 chumbos juntos não são feitos no mesmo quadro (travaria o jogo por uns 10 ms)
+	var before_ms := Time.get_ticks_usec()
+	for i in 8:
+		main.fx.marks.ask(Vector3(-10.0 + i * 0.3, 1.35, -28), Vector3.BACK, Vector3.FORWARD)
+	check(Time.get_ticks_usec() - before_ms < 1000 and marks.marks().is_empty(), "o tiro só põe as marcas na fila")
+	var at_once := 0
+	var took := 0
+	while marks.marks().size() < 8 and took < 20:
+		var had := marks.marks().size()
+		await process_frame
+		at_once = maxi(at_once, marks.marks().size() - had)
+		took += 1
+	check(marks.marks().size() == 8 and took <= 10, "as 8 aparecem em até 10 quadros (%d em %d)" % [marks.marks().size(), took])
+	check(at_once <= BulletMarks.PER_FRAME, "no máximo %d por quadro (%d)" % [BulletMarks.PER_FRAME, at_once])
+	main.fx.marks.ask(Vector3(-10, 1.35, -28), Vector3.BACK, Vector3.FORWARD)
+	marks.clear()
+	await _frames(3)
+	check(marks.marks().is_empty() and not marks.is_processing(), "limpar também esvazia a fila")
 
 	# pausa: o tempo da marca espera
 	_hit(Vector3(-10, 1.35, -28), Vector3.BACK)

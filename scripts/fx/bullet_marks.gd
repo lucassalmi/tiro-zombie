@@ -13,6 +13,8 @@ extends Node3D
 
 const GROUP := "marcavel"
 const SLOTS := 64
+const PER_FRAME := 1 # achar onde a marca cola custa perto de 1 ms: os 8 chumbos da escopeta num quadro só travariam o jogo
+const MAX_WAITING := 24
 const HOLD_TIME := 3.0 # s inteira
 const LIFE_TIME := 5.0 # s até sumir de vez
 const CONCRETE_SIZE := Vector2(0.16, 0.28) # m, do lado da marca: quase todas perto do menor
@@ -49,6 +51,7 @@ var _mm: MultiMesh
 var _mat: ShaderMaterial
 var _slots: Array[Dictionary] = [] # {"birth", "type", "transform"}
 var _next := 0
+var _waiting: Array[Array] = [] # tiros que ainda não viraram marca: [pos, normal, dir]
 var _clock := 0.0
 var _until := 0.0
 var _last_tile := [-1, -1]
@@ -98,6 +101,7 @@ func marks() -> Array[Dictionary]:
 	return out
 
 func clear() -> void:
+	_waiting.clear()
 	_next = 0
 	_until = 0.0
 	for i in SLOTS:
@@ -117,11 +121,27 @@ func _process(delta: float) -> void:
 	if get_tree().paused:
 		return
 	_clock += delta
-	if _clock >= _until:
+	for i in mini(PER_FRAME, _waiting.size()):
+		hit.callv(_waiting.pop_front())
+	if _clock >= _until and _waiting.is_empty():
 		clear()
 		return
 	_mat.set_shader_parameter("now", _clock)
 	_mat.set_shader_parameter("wall_tint", WallMaterial.tint)
+
+## Pede a marca de uma bala; ela sai num dos próximos quadros, ainda debaixo da poeira do tiro.
+func ask(pos: Vector3, normal: Vector3, dir := Vector3.ZERO) -> void:
+	if absf(normal.y) > 0.7:
+		return
+	if _waiting.size() >= MAX_WAITING:
+		_waiting.pop_front()
+	_waiting.append([pos, normal, dir])
+	set_process(true)
+
+## Põe já tudo o que está na fila (para testes).
+func flush() -> void:
+	while not _waiting.is_empty():
+		hit.callv(_waiting.pop_front())
 
 ## A bala chegou em `pos` (na colisão, face `normal`), voando na direção `dir`. Devolve se ficou marca.
 func hit(pos: Vector3, normal: Vector3, dir := Vector3.ZERO) -> bool:
