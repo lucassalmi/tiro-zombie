@@ -3,8 +3,17 @@ extends RefCounted
 ## Sangue seco no topo do muro, como se alguém tivesse tentado pular a cerca: poucas manchas, que dobram a quina e
 ## escorrem um pouco pela face de dentro. Os desenhos são feitos aqui (um atlas), e todas as manchas são uma malha só:
 ## uma chamada de desenho, sem sombra e sem colisão.
+## Na face de dentro, alguns fios escorridos ainda molhados (`build_drips`): a segunda e última chamada de desenho.
 
 const NODE_NAME := "WallBlood"
+const DRIPS_NAME := "WallDrips"
+const DRIPS_SHADER := "res://scripts/arena/wall_drips.gdshader"
+const DRIP_FROM := 0.44 # só os fios do desenho com pelo menos isto de comprimento continuam molhados...
+const DRIP_STRETCH := 1.5 # ...e descem mais que ele
+const DRIP_REACH := Vector2(0.6, 1.25) # m, do mais curto ao mais comprido (o muro tem 1,4)
+const DRIP_LIFT := 0.006 # à frente do sangue seco
+const DRIP_CELL := Vector2i(48, 256)
+const DRIP_SHAPES := 4
 const SHADER := "res://scripts/arena/wall_blood.gdshader"
 const CELL_WIDTH := 2.0 # metros que um desenho do atlas cobre ao longo do muro
 const CELL_HEIGHT := 1.75 # e através: 0,8 do topo (de fora para dentro) mais a face de dentro, para baixo
@@ -40,6 +49,7 @@ const SPOTS: Array = [
 const INWARD: Array[Vector3] = [Vector3(0, 0, 1), Vector3(0, 0, -1), Vector3(1, 0, 0), Vector3(-1, 0, 0)]
 
 static var _atlas: ImageTexture # feito uma vez só: sobrevive a recarregar a cena
+static var _drips_atlas: ImageTexture
 
 static func build() -> MeshInstance3D:
 	var vertices := PackedVector3Array()
@@ -77,13 +87,94 @@ static func build() -> MeshInstance3D:
 	var material := ShaderMaterial.new()
 	material.shader = load(SHADER)
 	material.set_shader_parameter("atlas", _atlas_texture())
-	material.render_priority = -2 # antes das marcas de tiro: o furo é mais novo que o sangue
+	material.render_priority = -3 # antes dos fios molhados e das marcas de tiro: o furo é mais novo que o sangue
 	var blood := MeshInstance3D.new()
 	blood.name = NODE_NAME
 	blood.mesh = mesh
 	blood.material_override = material
 	blood.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return blood
+
+# ---------------- os fios molhados ----------------
+
+static func build_drips() -> MeshInstance3D:
+	var vertices := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var indices := PackedInt32Array()
+	var shape := 0
+	for side in SPOTS.size():
+		var inward := INWARD[side]
+		var right := Vector3.UP.cross(inward)
+		for spot: Array in SPOTS[side]:
+			var size: float = spot[2]
+			for d: Array in DRAWINGS[int(spot[1])]["drips"]:
+				if d[2] < DRIP_FROM:
+					continue
+				var along: float = spot[0] + float(d[0]) * size * (-1.0 if spot[3] else 1.0)
+				var long := clampf(float(d[2]) * DRIP_STRETCH * size, DRIP_REACH.x, DRIP_REACH.y)
+				var wide: float = maxf(float(d[3]) * size * 3.8, 0.08)
+				var first := vertices.size()
+				for row in 2:
+					for end in 2:
+						vertices.append(-inward * (ArenaLayout.HALF_SIZE - DRIP_LIFT) + right * (along + (end - 0.5) * wide)
+								+ Vector3.UP * (ArenaLayout.WALL_HEIGHT - long * row))
+						normals.append(inward)
+						uvs.append(Vector2((shape % DRIP_SHAPES + end) / float(DRIP_SHAPES), row))
+				indices.append_array([first, first + 1, first + 3, first, first + 3, first + 2])
+				shape += 1
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
+	arrays[Mesh.ARRAY_INDEX] = indices
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var material := ShaderMaterial.new()
+	material.shader = load(DRIPS_SHADER)
+	material.set_shader_parameter("atlas", _drips_texture())
+	material.set_shader_parameter("shine_tight", 14.0)
+	material.set_shader_parameter("shine_power", 0.45)
+	material.render_priority = -2
+	var drips := MeshInstance3D.new()
+	drips.name = DRIPS_NAME
+	drips.mesh = mesh
+	drips.material_override = material
+	drips.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return drips
+
+## r = onde há sangue, g e b = a curva do fio (para os lados e para baixo). O fio treme um pouco, afina e junta uma
+## gota na ponta.
+static func _drips_texture() -> ImageTexture:
+	if _drips_atlas != null:
+		return _drips_atlas
+	var atlas := Image.create_empty(DRIP_CELL.x * DRIP_SHAPES, DRIP_CELL.y, false, Image.FORMAT_RGB8)
+	atlas.fill(Color(0.0, 0.5, 0.5))
+	var noise := FastNoiseLite.new()
+	noise.seed = 812
+	noise.frequency = 1.0
+	for shape in DRIP_SHAPES:
+		for y in DRIP_CELL.y:
+			var v := (y + 0.5) / DRIP_CELL.y
+			var centre := 0.5 + noise.get_noise_2d(v * 6.0, shape * 17.0) * 0.16
+			var half := 0.17 * (1.0 - 0.4 * v) * (1.0 + noise.get_noise_2d(v * 19.0, shape * 31.0) * 0.45)
+			# a gota na ponta: um oval que passa da largura do fio
+			var bead := Vector2(0.0, (v - 0.945) / 0.045)
+			for x in DRIP_CELL.x:
+				var u := (x + 0.5) / DRIP_CELL.x
+				var off := Vector2((u - centre) / half, 0.0) if v < 0.945 else Vector2(1e3, 0.0)
+				bead.x = (u - centre) / 0.27
+				if bead.length() < off.length():
+					off = bead
+				var cover := clampf((1.0 - off.length()) * 2.5 + 0.5, 0.0, 1.0)
+				if cover <= 0.0:
+					continue
+				var curve := off.limit_length(1.0)
+				atlas.set_pixel(shape * DRIP_CELL.x + x, y, Color(cover, curve.x * 0.5 + 0.5, curve.y * 0.5 + 0.5))
+	atlas.generate_mipmaps()
+	_drips_atlas = ImageTexture.create_from_image(atlas)
+	return _drips_atlas
 
 # ---------------- os desenhos ----------------
 

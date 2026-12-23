@@ -1,5 +1,5 @@
 extends "res://tools/tests/test_base.gd"
-## Sangue líquido: gotas que voam esticadas, manchas que se espalham e secam, poça na morte. A chuva
+## Sangue líquido: gotas que voam esticadas, manchas que se espalham e secam, poça na morte, fios no muro. A chuva
 ## não muda nada disso.
 ## Rodar com: --fixed-fps 60
 
@@ -20,6 +20,7 @@ func _initialize() -> void:
 	_test_edges()
 	fx.queue_free()
 	await process_frame
+	_test_wall()
 	_test_no_rain_code()
 	await _test_game()
 	finish()
@@ -162,10 +163,31 @@ func _test_edges() -> void:
 	check(_shown(0).size() == 41 * 41, "no chão livre o quadrado fica inteiro")
 	fx.pools.clear()
 
+# ---------------- muro ----------------
+
+func _test_wall() -> void:
+	var drips := WallBlood.build_drips()
+	check(drips.mesh.get_surface_count() == 1 and drips.material_override != null, "fios: uma chamada de desenho a mais")
+	check(drips.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "fios sem sombra")
+	var half := ArenaLayout.HALF_SIZE
+	var low := 9.0
+	var off := 0
+	for v: Vector3 in drips.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+		var face := half - maxf(absf(v.x), absf(v.z)) # quanto está para dentro da face
+		off += int(face <= 0.0 or face > 0.01 or v.y > ArenaLayout.WALL_HEIGHT or v.y < 0.1)
+		low = minf(low, v.y)
+	check(off == 0, "fios só na face de dentro, acima de 0,1 m (%d pontos fora)" % off)
+	check(low < 0.4, "alguns bem compridos (o mais baixo a %.2f m)" % low)
+	var m := drips.material_override as ShaderMaterial
+	check(not m.shader.code.contains("unshaded") and not m.shader.code.contains("EMISSION") and not m.shader.code.contains("TIME"), "molhados pela luz, sem acender e sem se mexer")
+	check((m.get_shader_parameter("atlas") as ImageTexture).get_image().has_mipmaps(), "fios com mipmaps")
+	drips.free()
+
 # ---------------- chuva ----------------
 
 func _test_no_rain_code() -> void:
-	for path in ["res://scripts/fx/blood_pools.gd", "res://scripts/fx/blood_pools.gdshader", "res://scripts/fx/blood_light.gdshaderinc"]:
+	for path in ["res://scripts/fx/blood_pools.gd", "res://scripts/fx/blood_pools.gdshader", "res://scripts/fx/blood_light.gdshaderinc",
+			"res://scripts/arena/wall_drips.gdshader"]:
 		var text := FileAccess.get_file_as_string(path)
 		var reads := RegEx.create_from_string("Rain|rain|\\.wet\\b|wetness").search(text)
 		check(text != "" and reads == null, "%s não lê a chuva" % path)

@@ -23,6 +23,7 @@ func build() -> void:
 	ground.build()
 	_build_walls()
 	add_child(WallBlood.build()) # o sangue seco no topo (uma chamada de desenho, sem sombra nem colisão)
+	add_child(WallBlood.build_drips()) # os fios ainda molhados na face de dentro (mais uma)
 	_build_obstacles()
 	_build_decor()
 	_build_vegetation()
