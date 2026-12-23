@@ -79,5 +79,5 @@ func _test_tracer() -> void:
 	if Tracer.STYLES.has("cine"):
 		var s: Dictionary = Tracer.STYLES["cine"]
 		check(is_equal_approx(s["speed"], 170.0) and is_equal_approx(s["bolt_len"], 6.4) \
-			and is_equal_approx(s["bolt_width"], 0.22) and is_equal_approx(s["trail_width"], 0.065) \
-			and is_equal_approx(s["glow"], 1.5), "os números do estilo cine")
+			and is_equal_approx(s["bolt_width"], 0.10) and is_equal_approx(s["trail_width"], 0.029) \
+			and is_equal_approx(s["glow"], 1.0), "os números do estilo cine")

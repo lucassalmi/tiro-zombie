@@ -21,8 +21,11 @@ func _initialize() -> void:
 	t.advance(0.06)
 	check(_calls == 1, "callback chamado uma vez na chegada")
 	check(is_equal_approx(t.head_distance(), 22.0), "cabeça parou no alvo")
-	t.advance(0.2)
-	check(not t.is_active(), "traço inativo depois do rastro sumir")
+	# o rastro da brasa dura 0,28 s depois de chegar (chegou há ~0,01 s)
+	t.advance(0.19)
+	check(t.is_active(), "rastro ainda aceso aos 0,2 s")
+	t.advance(0.1)
+	check(not t.is_active(), "traço inativo depois do rastro sumir (0,3 s)")
 	check(not t.visible, "traço invisível depois de acabar")
 	check(_calls == 1, "callback continua com 1 chamada")
 
@@ -55,27 +58,36 @@ func _initialize() -> void:
 	t.launch(Vector3.ZERO, Vector3(0, 0, -10), "rifle", true)
 	check(t.has_light(), "use_light verdadeiro: com luz")
 
-	# estilo do vídeo: risco reto, fino, comprido, creme-pêssego
+	# fino, estilo brasa (pedido do Lucas, 23/12); a pistola fica abaixo da escopeta por escolha dele, não pelo calibre
 	var rs: Dictionary = Tracer.STYLES["rifle"]
 	var ps: Dictionary = Tracer.STYLES["pistol"]
 	check(float(rs["bolt_len"]) / float(rs["bolt_width"]) >= 60.0, "M4: traço bem mais comprido que largo")
 	check(float(ps["bolt_len"]) / float(ps["bolt_width"]) >= 40.0, "pistola: traço bem mais comprido que largo")
-	check(float(rs["bolt_width"]) <= 0.055 and float(rs["bolt_width"]) >= 0.04 and float(rs["bolt_len"]) >= 4.0, "M4: traço fino com cauda longa (pedido do Lucas, 20/12)")
-	check(float(ps["bolt_width"]) >= 0.035 and float(ps["bolt_width"]) < float(Tracer.STYLES["pellet"]["bolt_width"]) and float(ps["trail_width"]) <= float(Tracer.STYLES["pellet"]["trail_width"]), "pistola: mais fina que a escopeta (pedido do Lucas, 20/12)")
-	# a AK é mais grossa que a M4; a pistola fica abaixo da escopeta por escolha do Lucas (não segue o calibre)
+	var order: Array = ["pistol", "pellet", "rifle", "rifle_762", "rifle_big"]
+	for i in order.size() - 1:
+		check(float(Tracer.STYLES[order[i]]["bolt_width"]) < float(Tracer.STYLES[order[i + 1]]["bolt_width"]), "%s mais fino que %s" % [order[i], order[i + 1]])
+	check(float(ps["trail_width"]) <= float(Tracer.STYLES["pellet"]["trail_width"]), "pistola: rastro não passa o da escopeta")
+	check(float(rs["bolt_width"]) >= 0.028 and float(rs["bolt_width"]) <= 0.036 and float(rs["bolt_len"]) >= 4.0, "M4: traço fino com cauda longa")
+	check(float(Tracer.STYLES["cine"]["bolt_width"]) <= 0.11, "cinemática: fino também")
+	for s in Tracer.STYLES:
+		check(float(Tracer.STYLES[s]["trail_width"]) < float(Tracer.STYLES[s]["bolt_width"]), "rastro mais fino que a cabeça (%s)" % s)
 	check(Weapons.TABLE["ak"]["tracer"] == "rifle_762", "AK tem o traço do 7,62")
-	var w762: float = Tracer.STYLES.get("rifle_762", {}).get("bolt_width", 0.0)
-	check(w762 > float(rs["bolt_width"]), "AK mais grossa que a M4")
 	check(Weapons.TABLE["bullpup"]["tracer"] == "rifle_762" and Weapons.TABLE["bullpup"]["sound"] == "bullpup", "Bullpup normal: traço da AK, som próprio (pedido do Lucas, 20/12)")
-	check(float(Tracer.STYLES["pellet"]["bolt_width"]) >= 0.045 and float(Tracer.STYLES["pellet"]["bolt_width"]) <= 0.05, "escopeta: ~14 cm na tela (pedido do Lucas, 20/12)")
 	# a Bullpup Grande é a arma mais forte: o traço dela é o maior de todos os da mão do soldado (pedido do usuário)
 	check(Weapons.TABLE["bullpup_big"]["tracer"] == "rifle_big", "Bullpup Grande tem o traço próprio")
-	var big: Dictionary = Tracer.STYLES.get("rifle_big", {})
+	var big: Dictionary = Tracer.STYLES["rifle_big"]
 	for other_style in ["rifle", "rifle_762", "pistol", "pellet"]:
-		var o: Dictionary = Tracer.STYLES[other_style]
-		check(float(big.get("bolt_width", 0.0)) > float(o["bolt_width"]) and float(big.get("bolt_len", 0.0)) > float(o["bolt_len"]), "maior que o traço " + other_style)
-	check(float(big.get("bolt_width", 0.0)) <= 0.085, "Bullpup Grande: maior, mas não grossa")
-	check(Tracer.HEAD_EDGE.g >= 0.6 * Tracer.HEAD_EDGE.r, "borda pêssego, não vermelho fogo")
+		check(float(big["bolt_len"]) > float(Tracer.STYLES[other_style]["bolt_len"]), "mais comprido que o traço " + other_style)
+	check(float(big["bolt_width"]) <= 0.055, "Bullpup Grande: maior, mas não grossa")
+	# a brasa: um desenho só para os dois, e o brilho do estilo multiplica a cabeça
+	var head_mat: ShaderMaterial = t._head_mat
+	var trail_mat: ShaderMaterial = t._trail_mat
+	check(head_mat.shader == trail_mat.shader, "cabeça e rastro usam o mesmo desenho")
+	t.launch(Vector3.ZERO, Vector3(0, 0, -10), "rifle_big", false)
+	check(is_equal_approx(float(head_mat.get_shader_parameter("glow")), float(big["glow"])), "o brilho do estilo vai para a cabeça")
+
+	t.launch(Vector3.ZERO, Vector3(0, 0, -10), "cine", true)
+	check(is_equal_approx(t._light.light_energy, 3.0), "cinemática: a luz do tiro continua como era")
 
 	t.queue_free()
 	other.queue_free()

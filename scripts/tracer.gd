@@ -3,64 +3,65 @@ extends Node3D
 ## Traço de fogo de um tiro: cabeça brilhante que viaja, rastro que some e uma luz que acompanha.
 ## É só visual: o acerto do tiro continua instantâneo (ver Player._shoot).
 
-## Estilo copiado do vídeo de cinema: risco reto, fino e comprido, creme com ponta pêssego (sem ondulação, escolha do usuário).
+## Risco reto, fino e comprido (sem ondulação, escolha do usuário), no estilo "brasa": ponta branca que esfria para
+## laranja, com rastro que se quebra em brasinhas. glow = brilho da cabeça; a luz segue o glow, salvo se houver "light".
 const STYLES := {
-	# fino de propósito (pedido do Lucas, 20/12); a pistola fica abaixo da escopeta por escolha dele, não pelo calibre
-	"rifle": {"speed": 220.0, "bolt_len": 5.2, "bolt_width": 0.049, "trail_width": 0.014, "glow": 1.0}, # 5,56
-	"rifle_762": {"speed": 220.0, "bolt_len": 5.8, "bolt_width": 0.059, "trail_width": 0.02, "glow": 1.1}, # 7,62 (AK)
-	"rifle_big": {"speed": 220.0, "bolt_len": 7.0, "bolt_width": 0.075, "trail_width": 0.027, "glow": 1.4}, # Bullpup Grande: a mais forte, o maior traço
-	"pistol": {"speed": 200.0, "bolt_len": 3.8, "bolt_width": 0.044, "trail_width": 0.014, "glow": 1.2}, # 9 mm
-	"pellet": {"speed": 180.0, "bolt_len": 1.8, "bolt_width": 0.047, "trail_width": 0.015, "glow": 0.8}, # chumbo da 12
+	# fino de propósito (pedido do Lucas, 23/12); a pistola fica abaixo da escopeta por escolha dele, não pelo calibre
+	"rifle": {"speed": 220.0, "bolt_len": 5.2, "bolt_width": 0.032, "trail_width": 0.0126, "glow": 1.0}, # 5,56
+	"rifle_762": {"speed": 220.0, "bolt_len": 5.8, "bolt_width": 0.038, "trail_width": 0.018, "glow": 1.1}, # 7,62 (AK)
+	"rifle_big": {"speed": 220.0, "bolt_len": 7.0, "bolt_width": 0.049, "trail_width": 0.024, "glow": 1.4}, # Bullpup Grande: a mais forte, o maior traço
+	"pistol": {"speed": 200.0, "bolt_len": 3.8, "bolt_width": 0.029, "trail_width": 0.0126, "glow": 1.2}, # 9 mm
+	"pellet": {"speed": 180.0, "bolt_len": 1.8, "bolt_width": 0.031, "trail_width": 0.0135, "glow": 0.8}, # chumbo da 12
 	# cena final: a câmera fica longe e de lado; o traço é mais grosso e vira de frente para ela
-	"cine": {"speed": 170.0, "bolt_len": 6.4, "bolt_width": 0.22, "trail_width": 0.065, "glow": 1.5},
+	"cine": {"speed": 170.0, "bolt_len": 6.4, "bolt_width": 0.10, "trail_width": 0.029, "glow": 1.0, "light": 1.5},
 }
-const TRAIL_FADE := 0.15
+const TRAIL_FADE := 0.28
 const CLOSE_STREAK := 0.3 # alvo mais perto que o cano: o traço vira um risco curto até o alvo, nunca para trás
-const HEAD_CORE := Color(6.2, 5.9, 5.0) # branco-quente
-const HEAD_EDGE := Color(3.4, 2.1, 0.8) # pêssego (escolha do Lucas)
-const HALO_COLOR := Color(1.5, 0.55, 0.12) # o brilho laranja macio em volta
-const TRAIL_COLOR := Color(1.3, 0.72, 0.34) # laranja apagado
 const LIGHT_COLOR := Color(1.0, 0.78, 0.55)
 const RIBBON_SEGMENTS := 40 # divisões ao longo da fita (o afinamento das pontas precisa de vértices)
-const TIP_WIDTH := 0.2 # largura relativa do bico, bem na frente (fecha em ponta)
 
-## A fita é mais larga que o traço (`widen`) para caber o halo; as larguras de STYLES são as do traço em si.
+## A fita é mais larga que o traço (`widen`) para caber o brilho; as larguras de STYLES são as do traço em si.
 const SHADER := """
 shader_type spatial;
 render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled;
-uniform vec3 core_color = vec3(6.2, 5.9, 5.0);
-uniform vec3 edge_color = vec3(3.4, 2.1, 0.8);
-uniform vec3 halo_color = vec3(1.5, 0.55, 0.12);
 uniform float alpha = 1.0;
 uniform float taper = 1.0; // 1 = cabeça (afina nas duas pontas), 0 = rastro
-uniform float tip_width = 0.2;
-uniform float widen = 3.0;
+uniform float glow = 1.0;
+const float widen = 3.0;
+varying float len;
+varying float thin;
+float h1(float x) { return fract(sin(x * 91.17) * 4371.3); }
+float noise1(float x) { float i = floor(x); return mix(h1(i), h1(i + 1.0), smoothstep(0.0, 1.0, x - i)); }
 void vertex() {
-	VERTEX.x *= widen;
+	len = length(MODEL_MATRIX[2].xyz);
+	float w = length(MODEL_MATRIX[0].xyz);
+	float z = -(MODELVIEW_MATRIX * vec4(0.0, 0.0, VERTEX.z, 1.0)).z;
+	float px = w * abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y * 0.5 / max(z, 0.1);
+	float grow = max(1.0, 1.1 / max(px, 0.001)); // nunca mais fino que ~1 pixel: vira risco apagado, não pontinhos
+	thin = 1.0 / grow;
+	VERTEX.x *= widen * grow;
 	if (taper > 0.5) {
-		float along_v = 1.0 - UV.y;
-		float bullet = (along_v - 0.94) / 0.045; // o projétil: um bojo perto da frente, que fecha em bico
-		VERTEX.x *= smoothstep(0.0, 0.7, along_v) * (1.0 + 0.6 * exp(-bullet * bullet)) * mix(1.0, tip_width, smoothstep(0.95, 1.0, along_v));
+		float a = 1.0 - UV.y;
+		VERTEX.x *= smoothstep(0.0, 0.85, a) * mix(1.0, 0.15, smoothstep(0.96, 1.0, a));
 	}
 }
 void fragment() {
 	float across = abs(UV.x - 0.5) * 2.0 * widen; // 1 = a beirada do traço
 	float along = clamp(1.0 - UV.y, 0.0, 1.0); // 0 na cauda, 1 na cabeça
-	float edge = exp(-across * across * 5.0);
-	float core = exp(-across * across * 45.0); // miolo mais cheio
-	float halo = exp(-across * across * 0.7) * max(1.0 - across / widen, 0.0);
-	float shape;
-	float fade;
+	vec3 c;
 	if (taper > 0.5) {
-		shape = pow(smoothstep(0.0, 1.0, along), 1.5);
-		fade = alpha;
+		// esfria da ponta para trás: branco, amarelo, laranja, vermelho
+		vec3 heat = mix(vec3(1.6, 0.16, 0.03), vec3(3.6, 1.05, 0.16), smoothstep(0.0, 0.45, along));
+		heat = mix(heat, vec3(5.0, 3.0, 0.9), smoothstep(0.4, 0.78, along));
+		heat = mix(heat, vec3(6.6, 6.2, 5.2), smoothstep(0.74, 0.95, along));
+		c = heat * glow * (exp(-across * across * 7.0) + 0.12 * exp(-across * across * 0.9)) * smoothstep(0.0, 0.25, along);
 	} else {
-		shape = mix(0.12, 1.0, along * along); // some em curva na direção do cano
-		fade = alpha * alpha; // e apaga em curva no tempo
+		float m = along * len; // metros desde o cano: as brasas ficam presas no chão, não escorregam com a bala
+		float n = noise1(m * 5.0) * 0.6 + noise1(m * 17.0) * 0.4;
+		float live = smoothstep(1.0 - alpha * 1.25, 1.15 - alpha * 1.1, n); // vai se partindo em brasas
+		c = mix(vec3(0.9, 0.10, 0.02), vec3(2.4, 0.8, 0.14), alpha * n) * exp(-across * across * 4.0) * live * mix(0.25, 1.0, along);
 	}
-	float ahead = (along - 0.94) / 0.045;
-	float tip = taper * exp(-ahead * ahead) * exp(-across * across * 1.6);
-	ALBEDO = (edge_color * edge + core_color * core + halo_color * halo * 0.45) * shape * fade + core_color * tip * 0.9 * fade;
+	ALBEDO = c * thin;
 }
 """
 
@@ -88,11 +89,7 @@ func _ready() -> void:
 	_head_mat.shader = shader
 	_trail_mat = ShaderMaterial.new()
 	_trail_mat.shader = shader
-	_trail_mat.set_shader_parameter("core_color", Vector3(TRAIL_COLOR.r, TRAIL_COLOR.g, TRAIL_COLOR.b))
-	_trail_mat.set_shader_parameter("edge_color", Vector3(TRAIL_COLOR.r, TRAIL_COLOR.g, TRAIL_COLOR.b) * 0.6)
 	_trail_mat.set_shader_parameter("taper", 0.0)
-	_head_mat.set_shader_parameter("tip_width", TIP_WIDTH)
-	_trail_mat.set_shader_parameter("halo_color", Vector3(TRAIL_COLOR.r, TRAIL_COLOR.g, TRAIL_COLOR.b) * 0.35)
 	_head_mi = _make_ribbon(_head_mat)
 	_trail_mi = _make_ribbon(_trail_mat)
 	_light = OmniLight3D.new()
@@ -132,10 +129,8 @@ func launch(from: Vector3, to: Vector3, p_style: String, use_light: bool, on_arr
 	_head_mi.visible = true
 	_light.visible = use_light
 	var glow: float = STYLES[style]["glow"]
-	_light.light_energy = 2.0 * glow
-	_head_mat.set_shader_parameter("core_color", Vector3(HEAD_CORE.r, HEAD_CORE.g, HEAD_CORE.b) * glow)
-	_head_mat.set_shader_parameter("edge_color", Vector3(HEAD_EDGE.r, HEAD_EDGE.g, HEAD_EDGE.b) * glow)
-	_head_mat.set_shader_parameter("halo_color", Vector3(HALO_COLOR.r, HALO_COLOR.g, HALO_COLOR.b) * glow)
+	_light.light_energy = 2.0 * float(STYLES[style].get("light", glow)) # a luz não mudou com a brasa
+	_head_mat.set_shader_parameter("glow", glow)
 	_trail_mat.set_shader_parameter("alpha", 0.8)
 	_update_visual()
 
