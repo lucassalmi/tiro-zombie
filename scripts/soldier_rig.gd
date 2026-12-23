@@ -114,7 +114,7 @@ const KICK_FREE := 0.12
 const PROFILES := {
 	"mixamo": {
 		"model": "res://assets/models/soldier2/soldado.glb", "anim_prefix": "m/", "library": true,
-		"drop_bone": "mixamorig_Hips", "tint": Color(0.14, 0.2, 0.42), # uniforme azul-marinho escuro (pedido do usuário)
+		"drop_bone": "mixamorig_Hips",
 		"bones": {"hips": "mixamorig_Hips", "spine0": "mixamorig_Spine", "spine1": "mixamorig_Spine1", "chest": "mixamorig_Spine2", "head": "mixamorig_Head",
 			"shoulder_l": "mixamorig_LeftShoulder", "upper_arm_r": "mixamorig_RightArm", "lower_arm_r": "mixamorig_RightForeArm", "hand_r": "mixamorig_RightHand",
 			"upper_arm_l": "mixamorig_LeftArm", "lower_arm_l": "mixamorig_LeftForeArm", "hand_l": "mixamorig_LeftHand",
@@ -134,7 +134,6 @@ const PROFILES := {
 	},
 }
 ## Animações do Mixamo (arquivo em ANIM_DIR) com o nome que o jogo usa.
-const TINT_EMISSION := 0.03 # brilho próprio mínimo da textura (aparece mesmo fora da luz)
 const MIXAMO_ANIMS := {"Idle_Gun": "idle", "Run": "run", "Run_Back": "run_back", "Run_Left": "run_left", "Run_Right": "run_right", "Death": "death"}
 const MIXAMO_ANIM_DIR := "res://assets/models/soldier2/anims/"
 const MIXAMO_LIB := "m"
@@ -266,8 +265,6 @@ func _ready() -> void:
 	for f: String in sole:
 		_sole_points[f] = sole[f].map(func(e: Array) -> Array: return [skel.find_bone(e[0]), e[1]])
 	process_priority = 10 # depois do AnimationPlayer: lê a pose deste quadro
-	if model_override == null and prof["tint"] != Color.WHITE:
-		_tint(prof["tint"])
 
 	# Arma (pivot = ponto da empunhadura, -Z = cano)
 	gun_pivot = Node3D.new()
@@ -400,21 +397,6 @@ static func _butt_of(holder: Node3D) -> Vector3:
 			sum += v
 			count += 1
 	return sum / count
-
-## Clareia o material do modelo (multiplica a cor da textura e dá um brilho próprio pequeno).
-func _tint(c: Color) -> void:
-	for mi in model.find_children("*", "MeshInstance3D", true, false):
-		var m := mi as MeshInstance3D
-		for i in m.mesh.get_surface_count():
-			var mat := m.mesh.surface_get_material(i)
-			if mat is StandardMaterial3D:
-				var nm: StandardMaterial3D = mat.duplicate()
-				nm.albedo_color = c
-				nm.emission_enabled = true
-				nm.emission = Color(0.3, 0.45, 1.0)
-				nm.emission_texture = nm.albedo_texture
-				nm.emission_energy_multiplier = TINT_EMISSION
-				m.set_surface_override_material(i, nm)
 
 func _an(n: String) -> String:
 	return PROFILES[profile]["anim_prefix"] + n
