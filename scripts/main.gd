@@ -58,6 +58,8 @@ var _intro_end_frame := -1
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	Engine.time_scale = 1.0 # a câmera lenta da cena final nunca passa para a partida seguinte
+	GraphicsSettings.detect() # antes de preparar qualquer efeito
+	GraphicsSettings.tell_project()
 	BombFx.prepare()
 	GameInput.setup()
 	randomize()

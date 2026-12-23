@@ -8,21 +8,24 @@ enum Quality { ALTA, MEDIA, BAIXA }
 const FPS_GAME := 60
 const FPS_PAUSED := 30
 
+## AMD RX 400/500 e irmãs (Polaris): em Vulkan o MSAA do Godot estraga a imagem (godotengine/godot#65987).
+const POLARIS := "(?i)(RX ?|Radeon ?)(460|470|480|540|550|560|570|580|590|630|640)X?(?![0-9])"
+
 const TABLE := {
 	Quality.ALTA: {
-		"msaa": Viewport.MSAA_4X, "fxaa": false,
+		"msaa": Viewport.MSAA_4X, "aa": Viewport.SCREEN_SPACE_AA_DISABLED,
 		"ssao": true, "ssao_quality": RenderingServer.ENV_SSAO_QUALITY_MEDIUM, "ssao_half": true,
 		"sun_mode": DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS, "sun_distance": 45.0,
 		"flashlight_shadow": true, "glow": true,
 	},
 	Quality.MEDIA: {
-		"msaa": Viewport.MSAA_2X, "fxaa": false,
+		"msaa": Viewport.MSAA_2X, "aa": Viewport.SCREEN_SPACE_AA_DISABLED,
 		"ssao": true, "ssao_quality": RenderingServer.ENV_SSAO_QUALITY_LOW, "ssao_half": true,
 		"sun_mode": DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS, "sun_distance": 45.0,
 		"flashlight_shadow": true, "glow": true,
 	},
 	Quality.BAIXA: {
-		"msaa": Viewport.MSAA_DISABLED, "fxaa": true,
+		"msaa": Viewport.MSAA_DISABLED, "aa": Viewport.SCREEN_SPACE_AA_FXAA,
 		"ssao": false, "ssao_quality": RenderingServer.ENV_SSAO_QUALITY_LOW, "ssao_half": true,
 		"sun_mode": DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS, "sun_distance": 35.0,
 		"flashlight_shadow": false, "glow": true,
@@ -31,9 +34,32 @@ const TABLE := {
 
 static var current := Quality.ALTA ## sobrevive ao reload_current_scene
 static var capped := true ## o medidor e os testes soltam a trava
+static var msaa_broken := false ## a placa daqui estraga o MSAA (detect)
 
+## A qualidade atual já ajustada para a placa (é uma cópia).
 static func settings() -> Dictionary:
-	return TABLE[current]
+	var s: Dictionary = TABLE[current].duplicate()
+	if msaa_broken and s["msaa"] != Viewport.MSAA_DISABLED:
+		s["msaa"] = Viewport.MSAA_DISABLED
+		s["aa"] = Viewport.SCREEN_SPACE_AA_SMAA # suaviza as bordas no lugar do MSAA
+	return s
+
+static func msaa_is_broken(card: String, vendor: String, driver: String) -> bool:
+	return vendor == "AMD" and driver == "vulkan" and RegEx.create_from_string(POLARIS).search(card) != null
+
+## Olha a placa de vídeo e anota no registro o que vai usar.
+static func detect() -> void:
+	var card := RenderingServer.get_video_adapter_name()
+	var driver := RenderingServer.get_current_rendering_driver_name()
+	msaa_broken = msaa_is_broken(card, RenderingServer.get_video_adapter_vendor(), driver)
+	var s := settings()
+	var aa := "SMAA" if s["aa"] == Viewport.SCREEN_SPACE_AA_SMAA else "FXAA" if s["aa"] == Viewport.SCREEN_SPACE_AA_FXAA else "MSAA %dx" % (1 << int(s["msaa"]))
+	print("Placa de vídeo: %s (%s), suavização: %s" % [card, driver, aa])
+
+## O Godot prepara os desenhos com antecedência pela opção do projeto: sem o valor certo, engasga na primeira vez
+## que mostra cada coisa. Fica só na memória (nunca salvar).
+static func tell_project() -> void:
+	ProjectSettings.set_setting("rendering/anti_aliasing/quality/msaa_3d", settings()["msaa"])
 
 ## Quantos quadros por segundo no máximo agora (0 = sem trava).
 static func fps_limit(paused: bool) -> int:
@@ -46,7 +72,8 @@ static func apply(quality: Quality, viewport: Viewport, lighting: ArenaLighting,
 	current = quality
 	var s := settings()
 	viewport.msaa_3d = s["msaa"]
-	viewport.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if s["fxaa"] else Viewport.SCREEN_SPACE_AA_DISABLED
+	viewport.screen_space_aa = s["aa"]
+	tell_project()
 	# os últimos números são os padrões do Godot para a sombra de canto (alvo adaptativo, borrões e onde ela some)
 	RenderingServer.environment_set_ssao_quality(s["ssao_quality"], s["ssao_half"], 0.5, 2, 50.0, 300.0)
 	lighting.apply_quality(s)

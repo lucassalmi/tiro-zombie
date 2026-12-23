@@ -1,22 +1,27 @@
 extends "res://tools/tests/test_base.gd"
 ## Qualidade gráfica num lugar só: a ALTA é exatamente o visual de hoje, a MÉDIA e a BAIXA tiram peso, e o jogo trava
-## em 60 quadros (30 na pausa).
+## em 60 quadros (30 na pausa). Na RX 400/500 em Vulkan o MSAA sai e entra o SMAA.
 ## Rodar com: --fixed-fps 60
 
 const SSAO := "rendering/environment/ssao/"
+const MSAA := "rendering/anti_aliasing/quality/msaa_3d"
 
 var main: Node
 var lighting: ArenaLighting
 
 func _initialize() -> void:
 	await process_frame
+	_test_cards()
+	GraphicsSettings.msaa_broken = true # o jogo tem que olhar a placa de novo ao abrir
 	main = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	await process_frame
 	await process_frame
+	check(not GraphicsSettings.msaa_broken, "ao abrir, o jogo confere a placa (sem janela não há RX)")
 	lighting = main.arena.lighting
 	_test_high()
 	_test_lower()
+	_test_broken_msaa()
 	await _test_cap()
 	main.queue_free()
 	await process_frame
@@ -24,7 +29,11 @@ func _initialize() -> void:
 
 func _check_screen(msaa: int, fxaa: bool, ssao: bool, sun_mode: int, sun_distance: float, lantern: bool, name: String) -> void:
 	var aa := Viewport.SCREEN_SPACE_AA_FXAA if fxaa else Viewport.SCREEN_SPACE_AA_DISABLED
-	check(root.msaa_3d == msaa and root.screen_space_aa == aa, "%s: serrilhado (%d, %d)" % [name, root.msaa_3d, root.screen_space_aa])
+	_check_aa(msaa, aa, name)
+	_check_looks(ssao, sun_mode, sun_distance, lantern, name)
+
+## Tudo que não é serrilhado.
+func _check_looks(ssao: bool, sun_mode: int, sun_distance: float, lantern: bool, name: String) -> void:
 	check(lighting.env.ssao_enabled == ssao, "%s: sombra de canto %s" % [name, lighting.env.ssao_enabled])
 	check(lighting.sun.directional_shadow_mode == sun_mode, "%s: camadas da sombra do sol" % name)
 	check(is_equal_approx(lighting.sun.directional_shadow_max_distance, sun_distance), "%s: alcance da sombra do sol (%.0f)" % [name, lighting.sun.directional_shadow_max_distance])
@@ -49,6 +58,36 @@ func _test_lower() -> void:
 	_check_screen(Viewport.MSAA_DISABLED, true, false, DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS, 35.0, false, "BAIXA")
 	_apply(GraphicsSettings.Quality.ALTA)
 	_check_screen(Viewport.MSAA_4X, false, true, DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS, 45.0, true, "de volta à ALTA")
+
+## Só as AMD RX 400/500 (e irmãs) em Vulkan têm o MSAA estragado.
+func _test_cards() -> void:
+	for card in ["AMD Radeon RX 580 2048SP", "Radeon RX 580 Series", "Radeon RX 570 Series", "Radeon RX550/550 Series",
+			"Radeon (TM) RX 480 Graphics", "Radeon 540X Series"]:
+		check(GraphicsSettings.msaa_is_broken(card, "AMD", "vulkan"), "troca o MSAA: %s" % card)
+	for card in ["AMD Radeon RX 6600", "AMD Radeon RX 5500 XT", "AMD Radeon RX 5700 XT", "AMD Radeon RX 6400",
+			"Radeon RX Vega 56", "AMD Radeon(TM) Graphics", ""]:
+		check(not GraphicsSettings.msaa_is_broken(card, "AMD", "vulkan"), "fica como está: '%s'" % card)
+	check(not GraphicsSettings.msaa_is_broken("NVIDIA GeForce GTX 580", "NVIDIA", "vulkan"), "fica como está: GTX 580")
+	for driver in ["d3d12", "opengl3"]:
+		check(not GraphicsSettings.msaa_is_broken("AMD Radeon RX 580 2048SP", "AMD", driver), "fica como está: RX 580 em %s" % driver)
+
+func _test_broken_msaa() -> void:
+	GraphicsSettings.msaa_broken = true
+	_apply(GraphicsSettings.Quality.ALTA)
+	_check_aa(Viewport.MSAA_DISABLED, Viewport.SCREEN_SPACE_AA_SMAA, "RX 580 na ALTA")
+	_check_looks(true, DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS, 45.0, true, "RX 580 na ALTA")
+	_apply(GraphicsSettings.Quality.MEDIA)
+	_check_aa(Viewport.MSAA_DISABLED, Viewport.SCREEN_SPACE_AA_SMAA, "RX 580 na MÉDIA")
+	_apply(GraphicsSettings.Quality.BAIXA)
+	_check_aa(Viewport.MSAA_DISABLED, Viewport.SCREEN_SPACE_AA_FXAA, "RX 580 na BAIXA")
+	GraphicsSettings.msaa_broken = false
+	_apply(GraphicsSettings.Quality.ALTA)
+	_check_aa(Viewport.MSAA_4X, Viewport.SCREEN_SPACE_AA_DISABLED, "outra placa na ALTA")
+
+## O serrilhado na tela e a opção do projeto (o Godot prepara os desenhos por ela).
+func _check_aa(msaa: int, aa: int, name: String) -> void:
+	check(root.msaa_3d == msaa and root.screen_space_aa == aa, "%s: serrilhado (%d, %d)" % [name, root.msaa_3d, root.screen_space_aa])
+	check(ProjectSettings.get_setting(MSAA) == msaa, "%s: opção do projeto (%d)" % [name, ProjectSettings.get_setting(MSAA)])
 
 func _test_cap() -> void:
 	GraphicsSettings.capped = true
