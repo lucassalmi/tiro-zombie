@@ -62,10 +62,22 @@ func _test_lower() -> void:
 ## Só as AMD RX 400/500 (e irmãs) em Vulkan têm o MSAA estragado.
 func _test_cards() -> void:
 	for card in ["AMD Radeon RX 580 2048SP", "Radeon RX 580 Series", "Radeon RX 570 Series", "Radeon RX550/550 Series",
-			"Radeon (TM) RX 480 Graphics", "Radeon 540X Series"]:
+			"Radeon (TM) RX 480 Graphics", "Radeon 540X Series", "Radeon RX 640",
+			"Radeon (TM) Pro WX 2100", "Radeon Pro WX 3100 Graphics", "AMD Radeon Pro WX 4100", "Radeon Pro WX 5100 Graphics",
+			"Radeon (TM) Pro WX 7100 Graphics", "AMD Radeon Pro 450", "AMD Radeon Pro 455", "AMD Radeon Pro 460",
+			"AMD Radeon Pro 555", "AMD Radeon Pro 555X", "AMD Radeon Pro 560X", "AMD Radeon Pro 570", "Radeon Pro 575X",
+			"AMD Radeon Pro 580X", "AMD Radeon (RADV POLARIS10)", "AMD POLARIS11", "AMD Radeon Graphics (polaris12)",
+			"Radeon Pro WX 3200 Series", "Radeon (TM) Pro WX 4130 Graphics", "Radeon Pro WX 4150", "Radeon Pro WX 4170",
+			"Radeon Pro WX 7130", "Radeon (TM) Pro Duo", "AMD Radeon E9550", "AMD Embedded Radeon E9260", "AMD Radeon(TM) 540X",
+			"AMD Radeon (TM) 540", "AMD Radeon(TM) RX 580", "Radeon RX Vega M GH Graphics", "Radeon RX Vega M GL Graphics",
+			"AMD Radeon Graphics (RADV VEGAM)"]:
 		check(GraphicsSettings.msaa_is_broken(card, "AMD", "vulkan"), "troca o MSAA: %s" % card)
 	for card in ["AMD Radeon RX 6600", "AMD Radeon RX 5500 XT", "AMD Radeon RX 5700 XT", "AMD Radeon RX 6400",
-			"Radeon RX Vega 56", "AMD Radeon(TM) Graphics", ""]:
+			"Radeon RX Vega 56", "AMD Radeon(TM) Graphics", "", "AMD Radeon 640M", "AMD Radeon(TM) 640M Graphics",
+			"AMD Radeon 780M Graphics", "AMD Radeon Pro 5500M", "AMD Radeon Pro 5600M", "AMD Radeon Pro W5500",
+			"AMD Radeon Pro W6600", "AMD Radeon Pro WX 8200", "AMD Radeon Pro WX 9100", "AMD Radeon Pro Vega 56",
+			"AMD Radeon(TM) 610M", "AMD Radeon (TM) 660M", "AMD Radeon(TM) RX Vega 11 Graphics", "AMD Radeon RX Vega MGPU",
+			"AMD Radeon E8860", "AMD Radeon(TM) 530"]:
 		check(not GraphicsSettings.msaa_is_broken(card, "AMD", "vulkan"), "fica como está: '%s'" % card)
 	check(not GraphicsSettings.msaa_is_broken("NVIDIA GeForce GTX 580", "NVIDIA", "vulkan"), "fica como está: GTX 580")
 	for driver in ["d3d12", "opengl3"]:

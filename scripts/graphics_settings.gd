@@ -10,8 +10,15 @@ const FPS_GAME := 60
 const FPS_PAUSED := 30
 const CONFIG_PATH := "user://graficos.cfg" ## a escolha do menu
 
-## AMD RX 400/500 e irmãs (Polaris): em Vulkan o MSAA do Godot estraga a imagem (godotengine/godot#65987).
-const POLARIS := "(?i)(RX ?|Radeon ?)(460|470|480|540|550|560|570|580|590|630|640)X?(?![0-9])"
+## AMD RX 400/500 e irmãs (Polaris): em Vulkan o MSAA do Godot estraga a imagem. O relato principal é o
+## godotengine/godot#61415 (sem conserto no motor); o #65987 mostra o MSAA como o gatilho.
+## Pega as RX e Radeon de número Polaris, com ou sem "(TM)" no meio (a "640M", mais nova, não é), as Radeon Pro WX,
+## Pro 4xx/5xx e Pro Duo (a "Pro 5500M" e a "Pro W5500" não são), as embutidas E9000, a Vega M e os nomes com o código
+## do chip (POLARIS10, 11 e 12, VEGAM). "Pro Duo" também é o nome de uma placa mais antiga (Fiji): ela só perde o MSAA.
+const POLARIS := "(?i)((RX ?|Radeon ?(\\(TM\\) ?)?)(460|470|480|540|550|560|570|580|590|630|640(?!M))X?(?![0-9])" \
+	+ "|Pro (WX ?(2100|3100|3200|4100|4130|4150|4170|5100|7100|7130)|(450|455|460|555|560|570|575|580)X?)(?![0-9])" \
+	+ "|Pro Duo|Radeon ?E9(17[0-5]|260|390|550|560)(?![0-9])" \
+	+ "|Vega ?M G[HL](?![A-Z])|VEGAM|POLARIS ?1[012])"
 
 const TABLE := {
 	Quality.ALTA: {

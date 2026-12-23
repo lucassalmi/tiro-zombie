@@ -19,7 +19,7 @@ Campanha de 7 fases: cada fase tem um total de infectados, e **cada um que você
 - Os `.bat` acham o Godot sozinhos (`tools/achar-godot.bat`): procuram a instalação do winget, as pastas Downloads, Desktop e Documentos (e as do OneDrive), `C:\Godot`, `Arquivos de Programas\Godot` e o PATH.
   Se não acharem, pedem para você **arrastar o `.exe` do Godot para a janela** e apertar Enter; o caminho fica guardado em `godot-caminho.txt` (só neste PC, não vai para o GitHub) e não pergunta de novo.
   Se quiser mudar de Godot, apague o `godot-caminho.txt` ou crie a variável de ambiente `GODOT_EXE` com o caminho do `.exe`.
-- Na primeira vez, o `Jogar.bat` prepara o jogo (converte modelos e sons) antes de abrir; leva um pouco, e só acontece uma vez.
+- Na primeira vez, e de novo quando os arquivos do jogo mudam (por exemplo, uma versão nova copiada por cima da pasta antiga), o `Jogar.bat` prepara o jogo (converte modelos e sons) antes de abrir; leva um pouco. Sem mudança, abre direto.
 
 | Tecla | Ação |
 |---|---|
