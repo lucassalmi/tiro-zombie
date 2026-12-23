@@ -100,7 +100,7 @@ func _test_top_up() -> void:
 	p.health = p.max_health
 
 func _test_wind_zombie() -> void:
-	var z := await _zombie_at(Vector3(-8, 0, -8))
+	var z := await _zombie_at(Vector3(-8, 0, -1)) # 7 m de chão livre para o lado
 	var x0 := z.global_position.x
 	for i in 60:
 		z.wind(Vector3(7, 3, 0))

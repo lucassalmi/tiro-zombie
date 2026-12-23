@@ -93,13 +93,52 @@ func _build_obstacles() -> void:
 		if o.has("surface"):
 			body.set_meta("surface", o["surface"])
 		add_child(body)
-		_add_collision(body, o["shape"], o["size"], ArenaLayout.collision_height(o))
+		if o.has("boxes"):
+			for part in o["boxes"]:
+				var box := _add_collision(body, "box", part["size"], ArenaLayout.collision_height(o))
+				box.position += part["pos"]
+				box.rotation_degrees.y = part["rot_y"]
+		else:
+			_add_collision(body, o["shape"], o["size"], ArenaLayout.collision_height(o))
 		for part in o.get("tall_parts", []):
 			var top := _add_collision(body, "box", part["size"], ArenaLayout.TALL_HEIGHT)
 			top.position += part["pos"]
 			top.rotation_degrees.y = part["rot_y"]
-		for at in [o.get("at", Vector3.ZERO)] + o["extras"]:
-			_add_model(body, o, at, o.get("piece_rot", 0.0), o["scale"])
+		if o.has("looks"):
+			for look in o["looks"]:
+				_add_look(body, look)
+		else:
+			for at in [o.get("at", Vector3.ZERO)] + o["extras"]:
+				_add_model(body, o, at, o.get("piece_rot", 0.0), o["scale"])
+
+## As cópias de um item de "looks"; com "merge", todas numa malha só, um pedaço por material (um desenho cada).
+func _add_look(body: Node3D, look: Dictionary) -> void:
+	var scale: float = look.get("scale", 1.0)
+	if not look.has("merge"):
+		for copy in look["copies"]:
+			_add_model(body, look, copy[0], copy[1], scale)
+		return
+	var source := _instance(look)
+	var tools := {} # material -> SurfaceTool
+	for node in source.find_children("*", "MeshInstance3D", true, false):
+		var mi := node as MeshInstance3D
+		var inside := PostoKit._transform_in(mi, source)
+		for copy in look["copies"]:
+			var at := Transform3D(Basis(Vector3.UP, deg_to_rad(copy[1])).scaled(Vector3.ONE * scale), copy[0])
+			for i in mi.mesh.get_surface_count():
+				var mat := mi.get_active_material(i)
+				if not tools.has(mat):
+					tools[mat] = SurfaceTool.new()
+				(tools[mat] as SurfaceTool).append_from(mi.mesh, i, at * inside)
+	source.free()
+	var mesh := ArrayMesh.new()
+	for mat in tools:
+		(tools[mat] as SurfaceTool).commit(mesh)
+		mesh.surface_set_material(mesh.get_surface_count() - 1, mat)
+	var merged := MeshInstance3D.new()
+	merged.name = look["merge"]
+	merged.mesh = mesh
+	body.add_child(merged)
 
 func _add_collision(body: StaticBody3D, shape: String, size: Vector3, height: float) -> CollisionShape3D:
 	var cs := CollisionShape3D.new()

@@ -12,6 +12,7 @@ const CAMO_MAX_SPREAD := 0.1 # e sem exagero
 const CAMO_MIN_BLUE := 0.07 # quanto o azul passa do vermelho
 const BULLET_HEIGHT := 1.35 # altura do tiro
 const SAMPLE_STEP := 0.1
+const MAX_EDGE_SHARE := 0.03
 const SAMPLE_REACH := 2 # passos de folga (0,2 m) entre onde se vê e onde o tiro bate
 
 ## A lataria da caminhonete usa um camuflado azul-noturno: escuro, azulado e discreto.
@@ -63,6 +64,84 @@ func _material(body: Node3D, wanted: String) -> BaseMaterial3D:
 			if mat != null and mat.resource_name == wanted:
 				return mat
 	return null
+
+## Nas peças novas, a colisão acompanha o que se vê, ponto a ponto, na planta: nem parede invisível (no vão do L), nem
+## buraco que se veja e se atravesse.
+func _check_footprint_matches_seen(main: Node, o: Dictionary) -> void:
+	var body: Node3D = main.arena.get_node(String(o["id"]))
+	var seen := {}
+	for node in body.find_children("*", "MeshInstance3D", true, false):
+		var mi := node as MeshInstance3D
+		var faces: PackedVector3Array = (body.global_transform.affine_inverse() * mi.global_transform) * mi.mesh.get_faces()
+		for i in range(0, faces.size(), 3):
+			var a := Vector2(faces[i].x, faces[i].z) / SAMPLE_STEP
+			var b := Vector2(faces[i + 1].x, faces[i + 1].z) / SAMPLE_STEP
+			var c := Vector2(faces[i + 2].x, faces[i + 2].z) / SAMPLE_STEP
+			for x in range(floori(minf(a.x, minf(b.x, c.x))), ceili(maxf(a.x, maxf(b.x, c.x))) + 1):
+				for z in range(floori(minf(a.y, minf(b.y, c.y))), ceili(maxf(a.y, maxf(b.y, c.y))) + 1):
+					if Geometry2D.point_is_inside_triangle(Vector2(x, z), a, b, c):
+						seen[Vector2i(x, z)] = true
+	var space: PhysicsDirectSpaceState3D = main.get_world_3d().direct_space_state
+	var solid := {}
+	var reach_x := ceili((o["size"].x / 2.0 + 0.3) / SAMPLE_STEP)
+	var reach_z := ceili((o["size"].z / 2.0 + 0.3) / SAMPLE_STEP)
+	for i in range(-reach_x, reach_x + 1):
+		for k in range(-reach_z, reach_z + 1):
+			var query := PhysicsPointQueryParameters3D.new()
+			query.position = body.global_transform * Vector3(i * SAMPLE_STEP, 0.5, k * SAMPLE_STEP)
+			query.collision_mask = 1
+			if not space.intersect_point(query).is_empty():
+				solid[Vector2i(i, k)] = true
+	var invisible := _lonely(solid, seen)
+	var through := _lonely(seen, solid)
+	# as beiradas arredondadas (pneus, cones, retrovisores) deixam passar uns poucos pontos
+	check(not seen.is_empty() and invisible <= solid.size() * MAX_EDGE_SHARE, "%s: sem parede invisível na planta (%d de %d)" % [o["id"], invisible, solid.size()])
+	check(through <= seen.size() * MAX_EDGE_SHARE, "%s: nada à vista que se atravesse (%d de %d)" % [o["id"], through, seen.size()])
+
+## O que é de cada peça nova: a forma, os materiais, os vãos fechados e os enfeites fora de baixo.
+func _check_new_pieces(main: Node) -> void:
+	var by_id := {}
+	for o in ArenaLayout.OBSTACLES:
+		by_id[o["id"]] = o
+	for id in ["caminhao", "trincheira", "bloqueio", "pneus"]:
+		if not by_id.has(id):
+			check(false, "existe a peça " + id)
+			return
+	check(ArenaLayout.boxes(by_id["trincheira"]).size() == 2, "trincheira: duas caixas, não uma caixa cheia")
+	check(ArenaLayout.boxes(by_id["bloqueio"]).size() == 3, "bloqueio: os dois blocos e o vão dos cones")
+	var shapes := func(id: String) -> int: return main.arena.get_node(id).find_children("*", "CollisionShape3D", false, false).size()
+	check(shapes.call("trincheira") == 2 and shapes.call("bloqueio") == 3, "a colisão tem as mesmas caixas")
+	var caminhao: Node3D = main.arena.get_node("caminhao")
+	check(by_id["caminhao"]["height"] == "tall" and caminhao.get_meta("mark", "") == "metal", "caminhão: alto, com marca de metal")
+	var bloqueio: Node3D = main.arena.get_node("bloqueio")
+	check(bloqueio.get_meta("mark", "") == "concrete" and bloqueio.get_meta("surface", "") == "stone", "bloqueio: marca de concreto e poeira")
+	# o L por dentro é livre; a quina e os vãos do bloqueio são fechados
+	var tr: Dictionary = by_id["trincheira"]
+	var at := func(o: Dictionary, x: float, z: float) -> Vector3: return (o["pos"] as Vector3) + Vector3(x, 0, z).rotated(Vector3.UP, deg_to_rad(o["rot_y"]))
+	check(not ArenaLayout.is_blocked(at.call(tr, 0.0, 0.0), 0.3), "trincheira: o lado de dentro do L é chão livre")
+	check(ArenaLayout.is_blocked(at.call(tr, 1.9, 1.9), 0.0), "trincheira: a quina é fechada")
+	var open := 0
+	for i in range(-52, 53):
+		var x := i * 0.05
+		var found := false
+		for k in range(-6, 7):
+			found = found or ArenaLayout.is_blocked(at.call(by_id["bloqueio"], x, k * 0.05), 0.0)
+		open += 0 if found else 1
+	check(open == 0, "bloqueio: nenhuma fresta de ponta a ponta (%d)" % open)
+	# poucas chamadas de desenho: as pilhas e os cones são uma malha só
+	check(main.arena.get_node("pneus").find_children("*", "MeshInstance3D", true, false).size() == 1, "pneus: as 7 pilhas num desenho só")
+	check(main.arena.get_node("bloqueio").find_children("Cones*", "MeshInstance3D", true, false).size() == 1, "bloqueio: os 3 cones num desenho só")
+	var rain_mat: ShaderMaterial = (main.arena.find_child("Splashes", true, false) as MultiMeshInstance3D).multimesh.mesh.material
+	var count := ArenaLayout.TUNNELS.size()
+	for o in ArenaLayout.OBSTACLES:
+		count += ArenaLayout.boxes(o).size()
+	check(rain_mat.get_shader_parameter("block_count") == count and count <= Rain.MAX_BLOCKS, "chuva: conhece as %d caixas (cabem %d)" % [count, Rain.MAX_BLOCKS])
+	check(rain_mat.shader.code.contains("blocks[%d]" % Rain.MAX_BLOCKS), "o desenho do respingo tem o mesmo tamanho")
+	var under := 0
+	for d in ArenaLayout.INSIDE_DECOR:
+		for o in ArenaLayout.OBSTACLES.slice(6):
+			under += int(ArenaLayout.in_footprint(o, d["pos"], 0.3))
+	check(under == 0, "nenhum enfeite do chão embaixo das peças novas (%d)" % under)
 
 ## A colisão é do tamanho do que se vê (nas coordenadas do próprio obstáculo, sem o giro).
 func _check_collision_matches_model(body: Node3D, o: Dictionary) -> void:
@@ -158,11 +237,11 @@ func _initialize() -> void:
 	await physics_frame
 	await physics_frame
 	var obs: Array = ArenaLayout.OBSTACLES
-	check(obs.size() == 6, "6 obstáculos na tabela (tem %d)" % obs.size())
-	check(obs.filter(func(o: Dictionary) -> bool: return o["height"] == "tall").size() == 4, "4 obstáculos altos")
-	check(obs.filter(func(o: Dictionary) -> bool: return o["height"] == "low").size() == 2, "2 obstáculos baixos")
+	check(obs.size() == 10, "10 obstáculos na tabela (tem %d)" % obs.size())
+	check(obs.filter(func(o: Dictionary) -> bool: return o["height"] == "tall").size() == 5, "5 obstáculos altos")
+	check(obs.filter(func(o: Dictionary) -> bool: return o["height"] == "low").size() == 5, "5 obstáculos baixos")
 	var ids: Array = obs.map(func(o: Dictionary) -> String: return o["id"])
-	check(ids == ["carro", "barris", "container", "sacos", "barreira", "caixotes"], "os obstáculos do posto (%s)" % str(ids))
+	check(ids == ["carro", "barris", "container", "sacos", "barreira", "caixotes", "caminhao", "trincheira", "bloqueio", "pneus"], "os obstáculos do posto (%s)" % str(ids))
 	check(obs[0]["pos"] == Vector3(5, 0, -18) and obs[2]["pos"] == Vector3(-5, 0, 18), "caminhonete e container nos lugares de sempre")
 	var car: Node3D = main.arena.get_node("carro")
 	_check_navy_camo(car)
@@ -171,6 +250,9 @@ func _initialize() -> void:
 
 	for o in obs:
 		_check_collision_matches_model(main.arena.get_node(String(o["id"])), o)
+	for o in obs.slice(6):
+		_check_footprint_matches_seen(main, o)
+	_check_new_pieces(main)
 
 	# folgas
 	for i in obs.size():

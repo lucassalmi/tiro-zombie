@@ -9,8 +9,8 @@ uniform vec2 center;
 uniform float opacity = 0.5;
 uniform vec3 rain_color = vec3(0.6, 0.65, 0.75);
 // onde não há chão: centro (x, z) e meio lado (x, z), com o giro de cada um (cos, sen)
-uniform vec4 blocks[16];
-uniform vec2 turns[16];
+uniform vec4 blocks[24];
+uniform vec2 turns[24];
 uniform int block_count;
 uniform float half_size = 28.0;
 

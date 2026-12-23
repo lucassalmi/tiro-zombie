@@ -175,8 +175,8 @@ func _test_rules() -> void:
 	check(s.in_fog(Vector3.ZERO, Vector3(2.9, 5.0, 0)) and not s.in_fog(Vector3.ZERO, Vector3(3.1, 0, 0)), "a névoa é de 3 m na horizontal, qualquer altura")
 	var none: Array[Vector3] = []
 	check(s.cloud_ok(Vector3(5, 0, 5), none) and not s.cloud_ok(Vector3(27.5, 0, 0), none), "a nuvem fica a 2,5 m do muro")
-	var others: Array[Vector3] = [Vector3(5, 0, 5)]
-	check(not s.cloud_ok(Vector3(5.5, 0, 5), others) and s.cloud_ok(Vector3(7, 0, 5), others), "e a 1,5 m das outras nuvens")
+	var others: Array[Vector3] = [Vector3(5, 0, -3)] # chão livre, longe das peças
+	check(not s.cloud_ok(Vector3(5.5, 0, -3), others) and s.cloud_ok(Vector3(7, 0, -3), others), "e a 1,5 m das outras nuvens")
 	var car: Dictionary = ArenaLayout.OBSTACLES[0]
 	check(not s.cloud_ok(car["pos"], none), "nunca dentro de um obstáculo")
 	_test_spit_avoids_mouths(s)

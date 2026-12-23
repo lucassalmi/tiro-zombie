@@ -210,12 +210,13 @@ func _test_wind() -> void:
 	var near: Zombie = main._make_zombie(rest.origin + out * 4.0)
 	near.global_position = rest.origin + out * 4.0
 	near.speed = 0.0
-	var far: Zombie = main._make_zombie(rest.origin + out * 15.0)
-	far.global_position = rest.origin + out * 15.0
+	var clear := out.rotated(Vector3.UP, deg_to_rad(-15.0)) # a 15 m bem em frente à porta fica a trincheira
+	var far: Zombie = main._make_zombie(rest.origin + clear * 15.0)
+	far.global_position = rest.origin + clear * 15.0
 	far.speed = 0.0
 	await _frames(90) # os dois saem do chão
 	near.global_position = rest.origin + out * 4.0
-	far.global_position = rest.origin + out * 15.0
+	far.global_position = rest.origin + clear * 15.0
 	var far_start := far.global_position
 	var near_start := near.global_position
 	_left(3.9)

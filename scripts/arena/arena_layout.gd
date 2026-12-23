@@ -24,6 +24,9 @@ const SPAWN_OBSTACLE_MARGIN := 1.0 # zumbi não nasce a menos disso de um obstá
 ## "mark": leva marca de tiro ("concrete" ou "metal"); "mark_only": só nestes materiais. "surface" "stone": solta poeira.
 ## "tall_parts": peça alta só em parte (a pilha de caixotes): a pegada é uma base baixa e, onde há caixote em
 ## cima, uma caixa alta do tamanho dele. Assim o tiro passa onde se vê passagem.
+## "boxes": peça que não é uma caixa só (o L da trincheira, o bloqueio): a colisão e a pegada são estas caixas, no
+## espaço da peça, e "size" é só o retângulo que envolve todas. "looks": o que se vê nela, cada item uma peça ou modelo
+## com as suas cópias [lugar, giro]; com "merge" as cópias viram uma malha só (um desenho), com esse nome.
 const OBSTACLES: Array[Dictionary] = [
 	{"id": "carro", "mark": "metal", "model": "res://assets/models/arena/Vehicle_Pickup.glb", "pos": Vector3(5, 0, -18), "rot_y": 20.0, "scale": 1.0, "height": "tall", "shape": "box", "size": Vector3(2.3, 0, 5.2), "extras": [], "overgrowth": {"ring": 22, "top": 0}},
 	{"id": "barris", "mark": "metal", "mark_only": ["Barrel"], "piece": "barris_rede", "pos": Vector3(18, 0, 5), "rot_y": 0.0, "scale": 1.0, "height": "low", "shape": "box", "size": Vector3(2.3, 0, 2.2), "extras": [], "overgrowth": {"ring": 14, "top": 0}},
@@ -33,6 +36,32 @@ const OBSTACLES: Array[Dictionary] = [
 	{"id": "caixotes", "piece": "pilha_caixotes", "pos": Vector3(-8, 0, 9), "rot_y": 25.0, "scale": 1.0, "height": "tall", "shape": "box", "size": Vector3(2.3, 0, 2.4), "extras": [], "overgrowth": {"ring": 14, "top": 0}, "tall_parts": [
 		{"pos": Vector3(-0.53, 0, 0.04), "size": Vector3(0.96, 0, 0.96), "rot_y": 12.0},
 		{"pos": Vector3(0.54, 0, 0.27), "size": Vector3(0.96, 0, 0.96), "rot_y": -8.0},
+	]},
+	{"id": "caminhao", "mark": "metal", "model": "res://assets/models/arena/caminhao_militar.glb", "pos": Vector3(-5, 0, -9), "rot_y": 28.0, "scale": 1.0, "height": "tall", "shape": "box", "size": Vector3(3.0, 0, 5.6), "at": Vector3(0, 0, 0.27), "extras": [], "overgrowth": {"ring": 22, "top": 0}},
+	{"id": "trincheira", "pos": Vector3(6, 0, 8.3), "rot_y": 12.0, "height": "low", "shape": "box", "size": Vector3(5.4, 0, 4.6), "overgrowth": {"ring": 14, "top": 0}, "boxes": [
+		{"pos": Vector3(-0.37, 0, 1.9), "size": Vector3(4.6, 0, 0.8), "rot_y": 0.0},
+		{"pos": Vector3(2.3, 0, 0), "size": Vector3(4.6, 0, 0.8), "rot_y": 90.0},
+	], "looks": [
+		{"piece": "sacos", "copies": [[Vector3(-0.37, 0, 1.9), 0.0], [Vector3(2.3, 0, 0), 90.0]]},
+	]},
+	{"id": "bloqueio", "mark": "concrete", "mark_only": ["lambert1", "pasted__lambert12"], "surface": "stone", "pos": Vector3(18, 0, -5.5), "rot_y": 90.0, "height": "low", "shape": "box", "size": Vector3(5.5, 0, 0.9), "overgrowth": {"ring": 10, "top": 0}, "boxes": [
+		{"pos": Vector3(-1.75, 0, 0), "size": Vector3(2.0, 0, 0.36), "rot_y": -10.0},
+		{"pos": Vector3(0, 0, 0.17), "size": Vector3(1.58, 0, 0.52), "rot_y": 0.0},
+		{"pos": Vector3(1.75, 0, 0), "size": Vector3(2.0, 0, 0.36), "rot_y": 10.0},
+	], "looks": [
+		{"piece": "concreto", "copies": [[Vector3(-1.75, 0, 0), -10.0], [Vector3(1.75, 0, 0), 10.0]]},
+		{"model": "res://assets/models/arena/TrafficCone_1.gltf", "merge": "Cones", "copies": [[Vector3(-0.52, 0, 0.17), 0.0], [Vector3(0, 0, 0.17), 0.0], [Vector3(0.52, 0, 0.17), 0.0]]},
+	]},
+	{"id": "pneus", "pos": Vector3(-16, 0, 6.3), "rot_y": 67.4, "height": "low", "shape": "box", "size": Vector3(5.35, 0, 0.8), "overgrowth": {"ring": 14, "top": 0}, "looks": [
+		{"model": "res://assets/models/arena/Wheels_Stack.gltf", "merge": "Pneus", "scale": 1.25, "copies": [
+			[Vector3(-2.28, 0, 0), 0.0],
+			[Vector3(-1.52, 0, 0), 50.0],
+			[Vector3(-0.76, 0, 0), 100.0],
+			[Vector3(0.00, 0, 0), 150.0],
+			[Vector3(0.76, 0, 0), 200.0],
+			[Vector3(1.52, 0, 0), 250.0],
+			[Vector3(2.28, 0, 0), 300.0],
+		]},
 	]},
 ]
 
@@ -147,7 +176,7 @@ const INSIDE_DECOR: Array[Dictionary] = [
 	{"model": "res://assets/models/arena/CinderBlock.gltf", "pos": Vector3(13.8, 0, 18.8), "rot_y": 193, "scale": 1.00},
 	{"model": "res://assets/models/arena/TrashBag_2.gltf", "pos": Vector3(11.1, 0, -23.5), "rot_y": 113, "scale": 0.50},
 	{"model": "res://assets/models/arena/RockPath_Square_Wide.gltf", "pos": Vector3(-17.8, 0, -23.6), "rot_y": 42, "scale": 1.00},
-	{"model": "res://assets/models/arena/Pebble_Square_1.gltf", "pos": Vector3(8.4, 0, 10.2), "rot_y": 303, "scale": 1.00},
+	{"model": "res://assets/models/arena/Pebble_Square_1.gltf", "pos": Vector3(9.6, 0, 10.9), "rot_y": 303, "scale": 1.00},
 	{"model": "res://assets/models/arena/Pallet_Broken.gltf", "pos": Vector3(-21.8, 0, -9.9), "rot_y": 192, "scale": 1.00},
 	{"model": "res://assets/models/arena/CinderBlock.gltf", "pos": Vector3(5, 0, -12.6), "rot_y": 38, "scale": 1.00},
 	{"model": "res://assets/models/arena/TrashBag_2.gltf", "pos": Vector3(-8.7, 0, -19.6), "rot_y": 301, "scale": 0.50},
@@ -214,6 +243,13 @@ static func collision_height(o: Dictionary) -> float:
 
 ## Raio do círculo que cobre a pegada (conservador, usado nas folgas).
 static func footprint_radius(o: Dictionary) -> float:
+	if o.has("boxes"):
+		var far := 0.0
+		for b in o["boxes"]:
+			var half := Vector3(b["size"].x, 0, b["size"].z) / 2.0
+			for corner in [half, -half, half * Vector3(-1, 0, 1), half * Vector3(1, 0, -1)]:
+				far = maxf(far, ((b["pos"] as Vector3) + corner.rotated(Vector3.UP, deg_to_rad(b["rot_y"]))).length())
+		return far
 	var s: Vector3 = o["size"]
 	if o["shape"] == "cylinder":
 		return s.x / 2.0
@@ -256,8 +292,24 @@ static func is_blocked(pos: Vector3, margin: float) -> bool:
 			return true
 	return in_any_tunnel(pos, margin) or in_temp_block(pos, margin)
 
+## As caixas (ou o cilindro) que formam a pegada de uma linha, no mundo: a própria linha, menos nas de "boxes".
+static func boxes(o: Dictionary) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if not o.has("boxes"):
+		out.append(o)
+		return out
+	var turn := Basis(Vector3.UP, deg_to_rad(o["rot_y"]))
+	for b in o["boxes"]:
+		out.append({"pos": (o["pos"] as Vector3) + turn * (b["pos"] as Vector3), "rot_y": o["rot_y"] + b["rot_y"], "shape": "box", "size": b["size"]})
+	return out
+
 ## Verdadeiro se o ponto está dentro da pegada deste obstáculo aumentada de "margin".
 static func in_footprint(o: Dictionary, pos: Vector3, margin: float) -> bool:
+	if o.has("boxes"):
+		for part in boxes(o):
+			if in_footprint(part, pos, margin):
+				return true
+		return false
 	var c: Vector3 = o["pos"]
 	var s: Vector3 = o["size"]
 	if o["shape"] == "cylinder":

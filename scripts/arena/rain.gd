@@ -18,7 +18,7 @@ const LENGTH := Vector2(0.28, 0.75) # comprimento do risco, da força 0 à 1
 const OPACITY := Vector2(0.28, 0.37)
 const SPLASH_OPACITY := Vector2(0.36, 0.46)
 const BLOCK_MARGIN := 0.12 # o respingo não nasce a menos disto de um obstáculo
-const MAX_BLOCKS := 16 # o rain_splash.gdshader tem este tamanho
+const MAX_BLOCKS := 24 # o rain_splash.gdshader tem este tamanho
 const SEED := 91
 const ROLLOVER := 3600.0 # s: o mesmo dos shaders
 const HIDDEN := 0.001 # abaixo disto não se desenha nada
@@ -138,7 +138,8 @@ func _part(label: String, shader: Shader, mesh: PrimitiveMesh, count: int, rng: 
 ## Onde não há chão para respingar: os obstáculos e as bocas dos túneis (o poço é aberto).
 func _set_blocks(mat: ShaderMaterial) -> void:
 	var list: Array[Dictionary] = []
-	list.append_array(ArenaLayout.OBSTACLES)
+	for o in ArenaLayout.OBSTACLES:
+		list.append_array(ArenaLayout.boxes(o)) # o L e o bloqueio são mais de uma caixa
 	for t in ArenaLayout.TUNNELS:
 		list.append(ArenaLayout.tunnel_footprint(t))
 	assert(list.size() <= MAX_BLOCKS)
