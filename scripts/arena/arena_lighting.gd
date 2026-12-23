@@ -143,7 +143,7 @@ func apply(h: Dictionary) -> void:
 	sun.light_energy = h["sun_energy"]
 	sun.rotation_degrees = h["sun_rot"]
 	if wall_material != null:
-		wall_material.set_shader_parameter("tint", h["wall_tint"])
+		WallMaterial.set_tint(wall_material, h["wall_tint"])
 	for l in center_lights:
 		l.light_energy = LAMP_ENERGY * lamps
 		l.visible = lamps > LAMP_OFF

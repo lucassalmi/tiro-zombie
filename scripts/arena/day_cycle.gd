@@ -20,22 +20,22 @@ const HOURS: Array[Dictionary] = [
 	{ # 3: anoitecendo
 		"sky": Color(0.14, 0.12, 0.19), "ambient": Color(0.60, 0.54, 0.70), "ambient_energy": 0.72,
 		"sun_color": Color(0.80, 0.62, 0.80), "sun_energy": 0.7, "sun_rot": Vector3(-40, -20, 0),
-		"fog": Color(0.15, 0.12, 0.18), "fog_density": 0.008, "lamps": 1.0, "wall_tint": Color(1.0, 1.03, 1.12), "flashlight": true,
+		"fog": Color(0.15, 0.12, 0.18), "fog_density": 0.008, "lamps": 1.0, "wall_tint": Color(0.74, 0.76, 0.83), "flashlight": true,
 	},
 	{ # 4: noite (a de sempre)
 		"sky": Color(0.02, 0.025, 0.035), "ambient": Color(0.38, 0.44, 0.58), "ambient_energy": 0.46,
 		"sun_color": Color(0.62, 0.72, 0.95), "sun_energy": 0.5, "sun_rot": Vector3(-58, -35, 0),
-		"fog": Color(0.045, 0.060, 0.085), "fog_density": 0.008, "lamps": 1.0, "wall_tint": Color(1.0, 1.05, 1.2), "flashlight": true,
+		"fog": Color(0.045, 0.060, 0.085), "fog_density": 0.008, "lamps": 1.0, "wall_tint": Color(0.68, 0.71, 0.82), "flashlight": true,
 	},
 	{ # 5: noite alta
 		"sky": Color(0.02, 0.025, 0.035), "ambient": Color(0.38, 0.44, 0.58), "ambient_energy": 0.42,
 		"sun_color": Color(0.62, 0.72, 0.95), "sun_energy": 0.42, "sun_rot": Vector3(-58, -35, 0),
-		"fog": Color(0.045, 0.060, 0.085), "fog_density": 0.009, "lamps": 1.0, "wall_tint": Color(1.0, 1.05, 1.2), "flashlight": true,
+		"fog": Color(0.045, 0.060, 0.085), "fog_density": 0.009, "lamps": 1.0, "wall_tint": Color(0.68, 0.71, 0.82), "flashlight": true,
 	},
 	{ # 6: noite fechada
 		"sky": Color(0.012, 0.015, 0.022), "ambient": Color(0.38, 0.44, 0.58), "ambient_energy": 0.36,
 		"sun_color": Color(0.62, 0.72, 0.95), "sun_energy": 0.30, "sun_rot": Vector3(-58, -35, 0),
-		"fog": Color(0.03, 0.04, 0.06), "fog_density": 0.011, "lamps": 1.0, "wall_tint": Color(1.0, 1.05, 1.2), "flashlight": true,
+		"fog": Color(0.03, 0.04, 0.06), "fog_density": 0.011, "lamps": 1.0, "wall_tint": Color(0.68, 0.71, 0.82), "flashlight": true,
 	},
 	{ # 7: amanhecer
 		"sky": Color(0.40, 0.42, 0.50), "ambient": Color(0.62, 0.62, 0.70), "ambient_energy": 0.60,

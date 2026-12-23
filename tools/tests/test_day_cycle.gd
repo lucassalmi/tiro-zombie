@@ -27,7 +27,7 @@ func _initialize() -> void:
 	var night := {
 		"sky": Color(0.02, 0.025, 0.035), "ambient": Color(0.38, 0.44, 0.58), "ambient_energy": 0.46,
 		"sun_color": Color(0.62, 0.72, 0.95), "sun_energy": 0.5, "sun_rot": Vector3(-58, -35, 0),
-		"fog": Color(0.045, 0.060, 0.085), "fog_density": 0.008, "lamps": 1.0, "wall_tint": Color(1.0, 1.05, 1.2), "flashlight": true,
+		"fog": Color(0.045, 0.060, 0.085), "fog_density": 0.008, "lamps": 1.0, "wall_tint": Color(0.68, 0.71, 0.82), "flashlight": true,
 	}
 	for k in KEYS:
 		check(_same(hours[3][k], night[k]), "fase 4, %s como a noite de hoje (%s)" % [k, str(hours[3][k])])

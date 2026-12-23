@@ -11,10 +11,9 @@ const HOT_SPOT_GLOW := 3.3 # o ponto quente do impacto
 const HOT_SPOT_METAL := 0.38 # lado, em metros
 const HOT_SPOT_STONE := 0.2
 const STONE_LIGHT := Color(1.0, 0.95, 0.88) # no muro o clarão é quase branco, nada de laranja
-# As cores do que sai do muro: tiradas do concreto dele (assets/textures/wall/color.jpg), já no tom em que o muro aparece
-const CONCRETE := Color(0.45, 0.43, 0.40)
-const CHIP_TONES: Array[Color] = [Color(0.32, 0.31, 0.29), Color(0.45, 0.43, 0.40), Color(0.58, 0.56, 0.53)]
-const GRAIN_TONES: Array[Color] = [Color(0.47, 0.45, 0.43), Color(0.57, 0.55, 0.52), Color(0.67, 0.65, 0.62)]
+# O que sai do muro: tons em volta da cor média dele (WallMaterial.MEAN), pintados com a hora do dia na batida
+const CHIP_TONES: Array[float] = [0.78, 1.0, 1.22]
+const GRAIN_TONES: Array[float] = [1.05, 1.22, 1.4]
 const WARM_AT := Vector3(0.0, -8.0, 0.0)
 const WARM_TIME := 0.5
 const POOL_MAX := 32 # de cada tipo de efeito guardado; acima disso o mais antigo é reaproveitado
@@ -33,10 +32,10 @@ var _flash_mat: StandardMaterial3D
 var _blood_mat: StandardMaterial3D
 var _streak_mat: StandardMaterial3D
 var _streak_ramp: Gradient
-var _dust_mat: StandardMaterial3D
+var _dust_mat: ShaderMaterial
 var _dust_ramp: Gradient
 var _dust_grow: Curve
-var _chip_mat: StandardMaterial3D
+var _chip_mat: ShaderMaterial
 var _chip_ramp: Gradient
 var _grain_ramp: Gradient
 var _stone_flash_mat: StandardMaterial3D
@@ -201,11 +200,12 @@ func _make_flash(size: float, material: Material) -> MeshInstance3D:
 	return q
 
 ## Solta de novo um emissor guardado.
-func _burst(kind: String, make: Callable, pos: Vector3, life: float, direction: Vector3) -> void:
+func _burst(kind: String, make: Callable, pos: Vector3, life: float, direction: Vector3) -> CPUParticles3D:
 	var p := _take(kind, make, pos, life).node as CPUParticles3D
 	p.direction = direction
 	p.restart()
 	p.emitting = true
+	return p
 
 ## A base de todo emissor. A quantidade não muda depois: mudar mount refaz a memória e traz o defeito do Vulkan.
 func _emitter(mesh_kind: String, size: Vector3, material: Material, amount: int, lifetime: float) -> CPUParticles3D:
@@ -295,9 +295,15 @@ func _impact_stone(pos: Vector3, normal: Vector3) -> void:
 ## Os três emissores da batida no muro (o `_ready` também os solta uma vez debaixo do chão).
 func _stone_debris(pos: Vector3, normal: Vector3) -> void:
 	var dir := (normal + Vector3(0, 0.1, 0)).normalized()
-	_burst("sparks_stone", _make_stone_grains, pos, 0.6, dir) # grãos finos e rápidos
-	_burst("dust", _make_dust, pos + normal * 0.05, 1.0, normal) # poeira que incha e some
-	_burst("chips", _make_chips, pos, 0.9, dir) # lascas
+	var parts := [
+		_burst("sparks_stone", _make_stone_grains, pos, 0.6, dir), # grãos finos e rápidos
+		_burst("dust", _make_dust, pos + normal * 0.05, 1.0, normal), # poeira que incha e some
+		_burst("chips", _make_chips, pos, 0.9, dir), # lascas
+	]
+	for p: CPUParticles3D in parts:
+		p.set_instance_shader_parameter("wall_normal", normal) # recebem a luz como a face do muro
+	for m: ShaderMaterial in [_chip_mat, _dust_mat]:
+		m.set_shader_parameter("tint", WallMaterial.tint) # a mesma cor que multiplica o muro agora (de noite ele escurece)
 
 func _make_stone_grains() -> CPUParticles3D:
 	_ensure_chip_mat()
@@ -315,28 +321,26 @@ func _make_stone_grains() -> CPUParticles3D:
 func _ensure_chip_mat() -> void:
 	if _chip_mat != null:
 		return
-	_chip_mat = StandardMaterial3D.new()
-	_chip_mat.vertex_color_use_as_albedo = true
-	_chip_mat.vertex_color_is_srgb = true
-	_chip_mat.roughness = 1.0
+	_chip_mat = ShaderMaterial.new()
+	_chip_mat.shader = preload("res://scripts/fx/wall_chips.gdshader")
+	_chip_mat.set_shader_parameter("color", Color.WHITE)
 	_chip_ramp = _tones(CHIP_TONES)
 	_grain_ramp = _tones(GRAIN_TONES)
 
-func _tones(colors: Array[Color]) -> Gradient:
+func _tones(shades: Array[float]) -> Gradient:
 	var g := Gradient.new()
 	g.offsets = PackedFloat32Array([0.0, 0.5, 1.0])
-	g.colors = PackedColorArray(colors)
+	g.colors = PackedColorArray(shades.map(func(k: float) -> Color:
+		var c := WallMaterial.MEAN
+		return Color(c.r * k, c.g * k, c.b * k)))
 	return g
 
 func _make_dust() -> CPUParticles3D:
 	if _dust_mat == null:
-		_dust_mat = StandardMaterial3D.new()
-		_dust_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		_dust_mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-		_dust_mat.vertex_color_use_as_albedo = true
-		_dust_mat.albedo_texture = _soft_tex
-		_dust_mat.albedo_color = CONCRETE
-		_dust_mat.roughness = 1.0
+		_dust_mat = ShaderMaterial.new()
+		_dust_mat.shader = preload("res://scripts/fx/wall_dust.gdshader")
+		_dust_mat.set_shader_parameter("color", WallMaterial.MEAN)
+		_dust_mat.set_shader_parameter("soft_tex", _soft_tex)
 		_dust_ramp = Gradient.new()
 		_dust_ramp.offsets = PackedFloat32Array([0.0, 1.0])
 		_dust_ramp.colors = PackedColorArray([Color(1, 1, 1, 0.6), Color(1, 1, 1, 0.0)])
