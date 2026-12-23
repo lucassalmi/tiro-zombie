@@ -4,6 +4,17 @@ extends "res://tools/tests/test_base.gd"
 
 var fx: Fx
 
+## Mede depois do `_process` de todo mundo (o `await process_frame` volta antes dele).
+class Probe extends Node:
+	var measure := Callable()
+	func _init() -> void:
+		process_priority = 1000
+	func _process(_delta: float) -> void:
+		if measure.is_valid():
+			var m := measure
+			measure = Callable()
+			m.call()
+
 func _frames(n: int) -> void:
 	for i in n:
 		await process_frame
@@ -26,10 +37,53 @@ func _initialize() -> void:
 	await _check_smoke()
 	await _check_follows_muzzle()
 	await _check_muzzle_leaves()
+	await _check_flash_follows()
 	fx.queue_free()
 	await process_frame
 	await _check_game()
 	finish()
+
+## Clarão e luz andam com a boca enquanto acesos; o giro continua o do tiro.
+func _check_flash_follows() -> void:
+	var tip := Node3D.new()
+	root.add_child(tip)
+	tip.position = Vector3(2, 1.3, 2)
+	await _frames(10)
+	fx.muzzle_flash(_at(tip.position, 1.2), "rifle", tip)
+	var flash: Node3D = _flashes()[0]
+	var light: OmniLight3D = fx._pools["light_muzzle"].filter(func(k: Fx.Kept) -> bool: return k.left > 0.0)[0].node
+	var basis := flash.basis
+	tip.position = Vector3(2.3, 1.35, 1.8)
+	await _frames(1)
+	check(flash.visible and flash.global_position.distance_to(tip.position) < 0.01, "o clarão segue a boca (%.2f m)" % flash.global_position.distance_to(tip.position))
+	check(light.visible and light.global_position.distance_to(tip.position) < 0.01, "a luz segue a boca (%.2f m)" % light.global_position.distance_to(tip.position))
+	check(flash.basis.is_equal_approx(basis), "o giro continua o do tiro")
+	await _frames(10)
+	# a boca sai da árvore, e depois é liberada, com o clarão aceso: ele fica onde está
+	for release in [false, true]:
+		tip.position = Vector3(3, 1.3, 3)
+		fx.muzzle_flash(_at(tip.position), "rifle", tip)
+		flash = _flashes()[0]
+		if release:
+			tip.free()
+		else:
+			root.remove_child(tip)
+		await _frames(1)
+		check(flash.visible and flash.position.is_equal_approx(Vector3(3, 1.3, 3)), "boca %s: o clarão fica onde estava" % ("liberada" if release else "fora da árvore"))
+		if not release:
+			root.add_child(tip)
+		await _frames(10)
+	# reaproveitado sem boca, não segue a antiga
+	var other := Node3D.new()
+	root.add_child(other)
+	fx.muzzle_flash(_at(Vector3.ZERO), "rifle", other)
+	await _frames(10)
+	fx.muzzle_flash(_at(Vector3(1, 1, 1)), "rifle")
+	other.position = Vector3(5, 5, 5)
+	await _frames(1)
+	check(_flashes()[0].position.is_equal_approx(Vector3(1, 1, 1)), "clarão reaproveitado sem boca fica no ponto do tiro")
+	other.free()
+	await _frames(120)
 
 ## A arma sai de cena antes de a fumaça sair (o atirador é tirado no fim do resgate): fica o ponto do tiro.
 func _check_muzzle_leaves() -> void:
@@ -43,6 +97,10 @@ func _check_muzzle_leaves() -> void:
 	tip.free()
 
 func _check_shapes() -> void:
+	# somado por cima da cena: com a neblina a chapa inteira virava um quadrado cinza
+	var code: String = load("res://scripts/fx/muzzle_flash.gdshader").code
+	var mode := code.get_slice("render_mode", 1).get_slice(";", 0)
+	check(mode.contains("fog_disabled"), "o clarão não recebe a neblina do cenário (render_mode:%s)" % mode)
 	var size := {}
 	for kind: String in ["pistol", "rifle", "shotgun"]:
 		size[kind] = MuzzleShapes.build(kind).get_aabb().size
@@ -115,5 +173,37 @@ func _check_game() -> void:
 		var on := _flashes()
 		check(on.size() == 1 and on[0].get_meta("muzzle") == Weapons.TABLE[id]["kind"], "%s no jogo: clarão de %s" % [id, Weapons.TABLE[id]["kind"]])
 		await _frames(10)
+	await _check_walking(main, p)
 	main.queue_free()
 	await process_frame
+
+## Atirando andando: o clarão fica na boca da arma e aponta para onde a bala vai.
+func _check_walking(main: Node, p: Player) -> void:
+	var probe := Probe.new()
+	root.add_child(probe)
+	Input.action_press("move_right")
+	for id: String in ["rifle", "shotgun"]:
+		p.give_primary(id)
+		p.global_position = Vector3.ZERO
+		await _frames(30)
+		check(p.velocity.length() > 3.0, "%s: está andando" % id)
+		for t: Tracer in fx._tracers:
+			t._active = false
+		p._shoot()
+		var flash: Node3D = _flashes()[0]
+		var t: Tracer = fx._tracers.filter(func(o: Tracer) -> bool: return o.is_active())[0]
+		if id == "rifle":
+			var deg := rad_to_deg((-flash.basis.z).normalized().angle_to(t._dir))
+			check(deg < 1.0, "fuzil: o clarão segue a linha da bala (%.1f°)" % deg)
+		var seen := [0.0, 0]
+		for i in 2:
+			probe.measure = func() -> void:
+				if flash.visible:
+					seen[0] = maxf(seen[0], flash.global_position.distance_to(p.rig.muzzle.global_position))
+					seen[1] += 1
+			await _frames(1)
+		await _frames(1)
+		check(seen[1] >= 1 and seen[0] < 0.03, "%s andando: o clarão fica na boca (%.1f cm em %d quadros)" % [id, seen[0] * 100.0, seen[1]])
+		await _frames(30)
+	Input.action_release("move_right")
+	probe.free()

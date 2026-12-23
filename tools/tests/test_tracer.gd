@@ -92,7 +92,74 @@ func _initialize() -> void:
 	t.launch(Vector3.ZERO, Vector3(0, 0, -10), "cine", true)
 	check(is_equal_approx(t._light.light_energy, 3.0), "cinemática: a luz do tiro continua como era")
 
+	_test_follow(t)
 	t.queue_free()
 	other.queue_free()
 	await process_frame
 	finish()
+
+## Nos primeiros FOLLOW_TIME s o começo do traço anda com a boca da arma; o ponto de chegada não muda.
+func _test_follow(t: Tracer) -> void:
+	var tip := Node3D.new()
+	get_root().add_child(tip)
+	var start := Vector3(0, 1.35, 0)
+	var goal := Vector3(0, 1.35, -22)
+	tip.position = start
+	_calls = 0
+	t.launch(start, goal, "rifle", true, _on_arrive, tip)
+	tip.position = Vector3(0.2, 1.3, 0.1)
+	t.advance(0.01)
+	check(t._from.distance_to(tip.position) < 0.001, "o começo do traço segue a boca")
+	check((t._from + t._dir * t._dist).distance_to(goal) < 0.001, "a ponta final não muda")
+	tip.position = Vector3(0.3, 1.3, 0.2)
+	t.advance(0.02)
+	check(t._from.distance_to(tip.position) < 0.001, "ainda segue aos 0,03 s")
+	var last := tip.position
+	tip.position = Vector3(2, 1.3, 2)
+	t.advance(0.02)
+	check(t._from.distance_to(last) < 0.001, "depois de 0,04 s para de seguir")
+	t.advance(0.2)
+	t.advance(0.01)
+	check(_calls == 1 and is_equal_approx(t.head_distance(), t._dist), "chega uma vez só, no alvo (%d)" % _calls)
+	t.advance(1.0)
+
+	# alvo perto: chega no primeiro avanço e o rastro ainda acompanha a boca
+	tip.position = start
+	_calls = 0
+	t.launch(start, Vector3(0, 1.35, -1), "rifle", false, _on_arrive, tip)
+	t.advance(0.01)
+	tip.position = Vector3(0, 1.35, 0.3)
+	t.advance(0.01)
+	check(t._from.distance_to(tip.position) < 0.001 and is_equal_approx(t.head_distance(), 1.3), "rastro já chegado: começo na boca, ponta no alvo")
+	check(_calls == 1, "e a chegada não é chamada de novo")
+	tip.position = Vector3(0, 1.35, -0.9) # o cano passou do ponto em que sobraria um risco
+	t.advance(0.01)
+	check(t._from.distance_to(Vector3(0, 1.35, 0.3)) < 0.001, "boca colada no alvo: o começo fica onde estava")
+	t.advance(1.0)
+
+	# safe_start escolheu outro ponto: não segue
+	tip.position = start
+	var other_start := Vector3(0, 1.35, -0.5)
+	t.launch(other_start, goal, "rifle", true, Callable(), tip)
+	tip.position = Vector3(1, 1.35, 0)
+	t.advance(0.01)
+	check(t._from == other_start, "traço que não nasceu na boca não segue")
+
+	# reaproveitado sem nó, não segue o antigo
+	tip.position = start
+	t.launch(start, goal, "rifle", true, Callable(), tip)
+	t.launch(start, goal, "rifle", true)
+	tip.position = Vector3(1, 1.35, 0)
+	t.advance(0.01)
+	check(t._from == start, "reuso sem nó não segue o antigo")
+
+	# nó tirado da árvore ou liberado no meio
+	tip.position = start
+	t.launch(start, goal, "rifle", true, Callable(), tip)
+	get_root().remove_child(tip)
+	t.advance(0.01)
+	check(t._from == start, "boca fora da árvore: fica onde está")
+	tip.free()
+	t.advance(0.01)
+	check(t._from == start and t.is_active(), "boca liberada: fica onde está")
+	t.advance(1.0)

@@ -212,8 +212,7 @@ static func shoot(main: Node, muzzle: Vector3, target: Zombie, ground: Vector3, 
 	if to == Vector3.ZERO:
 		return false
 	var dir := (to - muzzle).normalized()
-	var aim := Basis.looking_at(dir) if gun == Transform3D.IDENTITY else gun.basis
-	main.fx.muzzle_flash(Transform3D(aim, muzzle), "rifle", muzzle_node)
+	main.fx.muzzle_flash(Transform3D(Tracer.aim_basis(dir), muzzle), "rifle", muzzle_node) # na linha do risco, não da arma
 	if gun != Transform3D.IDENTITY:
 		main.fx.casings.eject("rifle", gun)
 	if positional:
@@ -221,9 +220,9 @@ static func shoot(main: Node, muzzle: Vector3, target: Zombie, ground: Vector3, 
 	else:
 		main.sfx.play("rifle", volume_db)
 	if target == null:
-		main.fx.tracer(Tracer.safe_start(muzzle, to, dir), to, style, Vector3.UP, "stone")
+		main.fx.tracer(Tracer.safe_start(muzzle, to, dir), to, style, Vector3.UP, "stone", muzzle_node)
 		return false
-	main.fx.tracer(Tracer.safe_start(muzzle, to, dir), to, style)
+	main.fx.tracer(Tracer.safe_start(muzzle, to, dir), to, style, Vector3.ZERO, "metal", muzzle_node)
 	var was_alive := target.state != "dead"
 	target.take_damage(damage, dir, to, 1.6, SOURCE)
 	return was_alive and target.state == "dead"

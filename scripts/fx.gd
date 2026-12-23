@@ -46,6 +46,7 @@ class Kept:
 	var left := 0.0
 	var life := 0.0
 	var fade := 0.0 # luz que vai apagando: a energia do começo (0 = apaga de uma vez)
+	var follow: Node3D # enquanto aceso, anda com este nó (só a posição)
 
 func _ready() -> void:
 	for i in TRACER_POOL:
@@ -136,7 +137,10 @@ func _process(delta: float) -> void:
 			k.left -= delta
 			if k.left <= 0.0:
 				k.node.visible = false # parada e à vista, a partícula desenharia lixo no Vulkan
-			elif k.fade > 0.0:
+				continue
+			if is_instance_valid(k.follow) and k.follow.is_inside_tree():
+				k.node.position = k.follow.global_position
+			if k.fade > 0.0:
 				(k.node as OmniLight3D).light_energy = k.fade * k.left / k.life
 
 ## Um efeito parado deste tipo (ou o mais antigo, ou um novo), já em pos, visível e marcado por life segundos.
@@ -159,9 +163,10 @@ func _take(kind: String, make: Callable, pos: Vector3, life: float) -> Kept:
 	pick.node.visible = true
 	pick.left = life
 	pick.life = life
+	pick.follow = null
 	return pick
 
-func _light(kind: String, pos: Vector3, color: Color, energy: float, reach: float, life: float, fades: bool) -> void:
+func _light(kind: String, pos: Vector3, color: Color, energy: float, reach: float, life: float, fades: bool) -> Kept:
 	var k := _take(kind, OmniLight3D.new, pos, life)
 	var l := k.node as OmniLight3D
 	l.light_color = color
@@ -169,6 +174,7 @@ func _light(kind: String, pos: Vector3, color: Color, energy: float, reach: floa
 	l.omni_range = reach
 	l.shadow_enabled = false
 	k.fade = energy if fades else 0.0
+	return k
 
 func _flash(kind: String, pos: Vector3, size: float, life: float) -> void:
 	var q := _take(kind, _make_flash.bind(size), pos, life).node
@@ -209,7 +215,8 @@ func _emitter(mesh_kind: String, size: Vector3, material: Material, amount: int,
 
 # ---------- tiro ----------
 
-func tracer(from: Vector3, to: Vector3, style: String, wall_normal := Vector3.ZERO, surface := "metal") -> void:
+## Com `muzzle` (o nó da boca), o começo do traço anda com ela no primeiro instante.
+func tracer(from: Vector3, to: Vector3, style: String, wall_normal := Vector3.ZERO, surface := "metal", muzzle: Node3D = null) -> void:
 	var t := _free_tracer()
 	var lit := 0
 	for o in _tracers:
@@ -218,7 +225,7 @@ func tracer(from: Vector3, to: Vector3, style: String, wall_normal := Vector3.ZE
 	var cb := Callable()
 	if wall_normal != Vector3.ZERO:
 		cb = impact_sparks.bind(to, wall_normal, surface)
-	t.launch(from, to, style, lit < MAX_TRACER_LIGHTS, cb)
+	t.launch(from, to, style, lit < MAX_TRACER_LIGHTS, cb, muzzle)
 
 ## Pega um traço parado; se todos estiverem em uso, reaproveita o mais antigo.
 func _free_tracer() -> Tracer:
@@ -335,10 +342,13 @@ func _make_chips() -> CPUParticles3D:
 	chips.scale_amount_max = 1.4
 	return chips
 ## `t` é a boca do cano (-Z = para onde ele aponta); `kind` é o da arma ("pistol", "rifle" ou "shotgun").
-## Com `muzzle`, a fumacinha do fim da rajada sai de onde a boca estiver.
+## Com `muzzle`, o clarão e a luz andam com a boca enquanto acesos (o giro fica o do tiro) e a fumacinha do fim
+## da rajada sai de onde ela estiver.
 func muzzle_flash(t: Transform3D, kind: String, muzzle: Node3D = null) -> void:
-	_light("light_muzzle", t.origin, Color(1.0, 0.7, 0.35), 3.5, 5.0, 0.05, false)
-	var flash := _take("muzzle_" + kind, _make_muzzle.bind(kind), t.origin, MUZZLE_TIME).node as Node3D
+	_light("light_muzzle", t.origin, Color(1.0, 0.7, 0.35), 3.5, 5.0, 0.05, false).follow = muzzle
+	var k := _take("muzzle_" + kind, _make_muzzle.bind(kind), t.origin, MUZZLE_TIME)
+	k.follow = muzzle
+	var flash := k.node as Node3D
 	var roll := Basis(Vector3.BACK, randf_range(-0.35, 0.35)) # cada tiro sai um pouco diferente
 	flash.transform = Transform3D(t.basis.orthonormalized() * roll * Basis.from_scale(Vector3.ONE * randf_range(0.85, 1.15)), t.origin)
 	smoke.shot(t.origin, muzzle)

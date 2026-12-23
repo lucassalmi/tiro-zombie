@@ -55,6 +55,7 @@ func _initialize() -> void:
 	_test_pick_target()
 	await _test_damage()
 	_test_scene_shot()
+	await _test_flash_aim()
 	await _test_smoke_follows_gun()
 	await _test_modes()
 	await _test_in_game()
@@ -171,6 +172,20 @@ func _test_scene_shot() -> void:
 	check(not DoorGunner.shoot(main, muzzle, z, Vector3.ZERO, 20.0, "cine"), "um tiro que não mata devolve false")
 	check(DoorGunner.shoot(main, muzzle, z, Vector3.ZERO, z.hp + 1.0, "cine") and z.state == "dead", "com z.hp + 1 de dano devolve true e ele cai")
 	_clear_zombies()
+
+## O clarão aponta para onde o risco vai, mesmo com a base da arma torta.
+func _test_flash_aim() -> void:
+	_clear_zombies()
+	await _frames(60)
+	var muzzle := gun.mount.muzzle()
+	var ground := muzzle + Vector3(8, -2, 1)
+	var crooked := Transform3D(Basis(Vector3.UP, 0.4) * Basis(Vector3.RIGHT, 0.3), muzzle)
+	DoorGunner.shoot(main, muzzle, null, ground, 1.0, "cine", -10.0, false, crooked)
+	var flash: Node3D = main.fx.get_children().filter(func(c: Node) -> bool: return c is MeshInstance3D and c.visible and c.has_meta("muzzle"))[0]
+	var tracer: Tracer = main.fx._tracers.filter(func(t: Tracer) -> bool: return t.is_active())[0]
+	var deg := rad_to_deg((-flash.basis.z).normalized().angle_to(tracer._dir))
+	check(deg < 1.0, "o clarão sai na direção do traço (%.1f°)" % deg)
+	await _frames(60)
 
 ## A fumacinha do fim da rajada sai de onde a arma dele está nessa hora, não de onde estava no último tiro.
 func _test_smoke_follows_gun() -> void:

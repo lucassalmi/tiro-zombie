@@ -1,7 +1,8 @@
 // O clarão do cano: miolo branco-quente e borda laranja. COLOR.r = 1 é uma estrela de u_spikes pontas;
 // 0 é uma labareda que sai da boca (UV.x = 0): cone estreito (u_fan = 0) ou leque que abre (u_fan = 1).
 shader_type spatial;
-render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled;
+// sem neblina: somada na chapa inteira, ela pintava um quadrado cinza em volta do clarão
+render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
 
 uniform float u_spikes = 4.0;
 uniform float u_fan = 0.0;

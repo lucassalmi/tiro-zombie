@@ -377,8 +377,8 @@ func _shoot() -> void:
 	_fire_cd = w["rate"]
 	ammo[weapon] -= 1
 	var muzzle := rig.get_muzzle_transform()
-	_fire_pellets(w, muzzle.origin)
-	main.fx.muzzle_flash(muzzle, w["kind"], rig.muzzle)
+	var flash_dir := _fire_pellets(w, muzzle.origin)
+	main.fx.muzzle_flash(Transform3D(Tracer.aim_basis(flash_dir), muzzle.origin), w["kind"], rig.muzzle)
 	main.sfx.play(w["sound"], w["volume"])
 	main.shake(w["shake"])
 	if not w["pump_after_shot"]: # na de bomba o cartucho só sai na bombada
@@ -394,23 +394,27 @@ func _shoot() -> void:
 		_pump_sounded = false
 
 ## Um projétil, ou o leque de bagos da escopeta. Cada infectado leva um golpe só, com a soma.
-func _fire_pellets(w: Dictionary, muzzle: Vector3) -> void:
+## Devolve a direção do clarão: da boca para onde os projéteis foram (alvo colado: a da mira).
+func _fire_pellets(w: Dictionary, muzzle: Vector3) -> Vector3:
 	var origin := global_position + Vector3(0, GUN_HEIGHT, 0)
 	var aim := _aimed_dir(origin, w["spread"])
 	var pellets: int = w["pellets"]
 	var hits := {} # infectado -> {dmg, dir, at}
+	var ends := Vector3.ZERO
 	for i in pellets:
 		var dir := aim
 		if pellets > 1:
 			var fan: float = w["pellet_spread"]
 			var deg := lerpf(-fan, fan, float(i) / (pellets - 1)) + randf_range(-PELLET_JITTER, PELLET_JITTER)
 			dir = aim.rotated(Vector3.UP, deg_to_rad(deg))
-		_cast(w, origin, dir, muzzle, pellets == 1 or i in TRACED_PELLETS, hits)
+		ends += _cast(w, origin, dir, muzzle, pellets == 1 or i in TRACED_PELLETS, hits)
 	for body in hits:
 		var h: Dictionary = hits[body]
 		body.take_damage(h["dmg"], h["dir"], h["at"], w["knock"])
 	if not hits.is_empty():
 		hit_enemy.emit()
+	var line := ends / pellets - muzzle
+	return line.normalized() if line.dot(aim) >= Tracer.CLOSE_STREAK else aim
 
 ## Para a mira, com a dispersão da arma (maior andando e atirando em rajada).
 func _aimed_dir(origin: Vector3, spread: float) -> Vector3:
@@ -422,8 +426,8 @@ func _aimed_dir(origin: Vector3, spread: float) -> Vector3:
 	spread_bonus = min(spread_bonus + 0.8, 5.0)
 	return dir.rotated(Vector3.UP, deg_to_rad(randf_range(-spread_deg, spread_deg)))
 
-## Acha o que o projétil acerta: soma o dano no infectado; a parede ganha faísca.
-func _cast(w: Dictionary, origin: Vector3, dir: Vector3, muzzle: Vector3, traced: bool, hits: Dictionary) -> void:
+## Acha o que o projétil acerta: soma o dano no infectado; a parede ganha faísca. Devolve onde ele parou.
+func _cast(w: Dictionary, origin: Vector3, dir: Vector3, muzzle: Vector3, traced: bool, hits: Dictionary) -> Vector3:
 	var end := origin + dir * SHOT_RANGE
 	var q := PhysicsRayQueryParameters3D.create(origin, end, 1 | 4)
 	q.exclude = [get_rid()]
@@ -443,7 +447,8 @@ func _cast(w: Dictionary, origin: Vector3, dir: Vector3, muzzle: Vector3, traced
 			if col and col.has_meta("surface"):
 				surface = col.get_meta("surface")
 	if traced:
-		main.fx.tracer(Tracer.safe_start(muzzle, end, dir), end, w["tracer"], wall_normal, surface)
+		main.fx.tracer(Tracer.safe_start(muzzle, end, dir), end, w["tracer"], wall_normal, surface, rig.muzzle)
+	return end
 
 func pump_progress() -> float:
 	return 0.0 if _pump_t <= 0.0 else 1.0 - _pump_t / PUMP_ANIM

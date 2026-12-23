@@ -17,6 +17,7 @@ const STYLES := {
 }
 const TRAIL_FADE := 0.28
 const CLOSE_STREAK := 0.3 # alvo mais perto que o cano: o traço vira um risco curto até o alvo, nunca para trás
+const FOLLOW_TIME := 0.04 # s em que o começo do traço ainda anda com a boca (a arma recua e o soldado anda)
 const LIGHT_COLOR := Color(1.0, 0.78, 0.55)
 const RIBBON_SEGMENTS := 40 # divisões ao longo da fita (o afinamento das pontas precisa de vértices)
 
@@ -70,6 +71,9 @@ void fragment() {
 var style := "rifle"
 
 var _from := Vector3.ZERO
+var _to := Vector3.ZERO
+var _muzzle: Node3D # a boca que o começo segue (null = não segue)
+var _age := 0.0
 var _dir := Vector3.FORWARD
 var _dist := 0.0
 var _head := 0.0
@@ -115,12 +119,16 @@ func _make_ribbon(mat: ShaderMaterial) -> MeshInstance3D:
 	add_child(mi)
 	return mi
 
-func launch(from: Vector3, to: Vector3, p_style: String, use_light: bool, on_arrive := Callable()) -> void:
+## Com `muzzle`, e se o traço nasce nela, o começo a acompanha por FOLLOW_TIME (a chegada continua em `to`).
+func launch(from: Vector3, to: Vector3, p_style: String, use_light: bool, on_arrive := Callable(), muzzle: Node3D = null) -> void:
 	assert(STYLES.has(p_style), "estilo de traço desconhecido: " + p_style)
 	style = p_style
-	_from = from
-	_dist = from.distance_to(to)
-	_dir = (to - from) / _dist if _dist > 0.0001 else Vector3.FORWARD
+	_to = to
+	_aim_from(from)
+	_muzzle = null
+	if muzzle != null and muzzle.is_inside_tree() and from.distance_to(muzzle.global_position) <= 0.01:
+		_muzzle = muzzle
+	_age = 0.0
 	_head = 0.0
 	_fade = 0.0
 	_arrived = false
@@ -136,12 +144,31 @@ func launch(from: Vector3, to: Vector3, p_style: String, use_light: bool, on_arr
 	_trail_mat.set_shader_parameter("alpha", 0.8)
 	_update_visual()
 
+func _aim_from(from: Vector3) -> void:
+	_from = from
+	_dist = from.distance_to(_to)
+	_dir = (_to - from) / _dist if _dist > 0.0001 else Vector3.FORWARD
+
+## Leva o começo para onde a boca está; se ela passou do alvo, fica onde estava.
+func _follow() -> void:
+	if not is_instance_valid(_muzzle) or not _muzzle.is_inside_tree():
+		return
+	var at := _muzzle.global_position
+	if (_to - at).dot(_dir) < CLOSE_STREAK:
+		return
+	_aim_from(at)
+	if _arrived:
+		_head = _dist
+
 func _process(delta: float) -> void:
 	advance(delta)
 
 func advance(delta: float) -> void:
 	if not _active:
 		return
+	_age += delta
+	if _age < FOLLOW_TIME:
+		_follow()
 	if not _arrived:
 		_head = minf(_dist, _head + float(STYLES[style]["speed"]) * delta)
 		if _head >= _dist:
@@ -162,7 +189,7 @@ func advance(delta: float) -> void:
 
 func _update_visual() -> void:
 	var st: Dictionary = STYLES[style]
-	var up := Vector3.UP if absf(_dir.y) < 0.99 else Vector3.RIGHT
+	var basis := aim_basis(_dir)
 	if style == "cine":
 		# a fita é chata: de lado (câmera baixa) ela sumia. Aqui ela fica de frente para a câmera
 		var cam := get_viewport().get_camera_3d()
@@ -170,8 +197,7 @@ func _update_visual() -> void:
 			var to_cam := cam.global_position - (_from + _dir * (_head * 0.5))
 			var n := to_cam - _dir * to_cam.dot(_dir)
 			if n.length() > 0.01:
-				up = n.normalized()
-	var basis := Basis.looking_at(_dir, up)
+				basis = Basis.looking_at(_dir, n.normalized())
 	var tail := tail_distance()
 	_place(_head_mi, basis, tail, _head, st["bolt_width"])
 	_place(_trail_mi, basis, 0.0, _head, st["trail_width"])
@@ -197,6 +223,10 @@ func tail_distance() -> float:
 
 func has_light() -> bool:
 	return _light_on
+
+## Base com -Z em `dir` (serve também quando ele é quase vertical).
+static func aim_basis(dir: Vector3) -> Basis:
+	return Basis.looking_at(dir, Vector3.UP if absf(dir.y) < 0.99 else Vector3.RIGHT)
 
 ## De onde o traço deve sair. Normalmente do cano; se o ponto atingido está colado (zumbi encostado,
 ## parede junto do soldado), o cano já passou dele e o traço andaria para trás: aí vira um risco curto até o alvo.
