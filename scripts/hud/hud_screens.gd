@@ -10,7 +10,7 @@ const CONTROLS := [
 	["SHIFT", "CORRER (ARMA PRA CIMA, NÃO ATIRA)"],
 	["C / CTRL / ESPAÇO", "DESLIZAR (CORRENDO)"],
 	["R", "RECARREGAR"],
-	["1 / 2", "PISTOLA / ARMA PRINCIPAL"],
+	["1 / 2 / 3", "PISTOLA / ARMAS PRINCIPAIS"],
 	["G / BOTÃO DIR", "GRANADA"],
 	["ESC", "PAUSA"],
 ]
