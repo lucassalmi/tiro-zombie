@@ -10,6 +10,7 @@ const CRAWL_SPEED := 0.6 # m/s
 const CRAWL_TUNNEL_MARGIN := 0.2 # a metade rastejando não passa para cima da boca de um túnel: para a esta folga da beira
 const CRAWL_BODY_REACH := 1.3 # o corpo deitado vai até tanto à frente do quadril (cabeça ~0,6 m, mãos até ~1,3 m)
 const CRAWL_SINK_TIME := 1.5 # depois de parar, afunda no chão e some
+const DEATH_POOL_TIME := 3.5 # s para a poça debaixo do corpo terminar de crescer
 const CRAWL_BLOOD_HEIGHT := 0.9 # altura do jato de sangue na cintura
 const RISE_DEPTH := 1.9 # começa tanto abaixo do chão e sobe
 const RUN_ANIM_SPEED := 3.0 # velocidade (m/s) em que a animação de correr não escorrega os pés, no zumbi de referência; o _stride corrige para cada modelo
@@ -294,9 +295,9 @@ func _die(dir: Vector3, by_grenade: bool) -> void:
 	collision_layer = 0
 	collision_mask = 0
 	remove_from_group("zombies")
-	main.fx.blood_decal(global_position + dir * 0.6, randf_range(1.4, 2.2))
 	main.sfx.play_at("zombie_death", global_position, -4.0)
 	if by_grenade and get_tree().get_nodes_in_group("crawlers").size() < MAX_CRAWLERS and not _body_over_tunnel(global_position, 0.0):
+		main.fx.blood_decal(global_position + dir * 0.6, randf_range(1.4, 2.2))
 		# a explosão leva as pernas: a metade de cima rasteja uns segundos e some
 		state = "crawl"
 		add_to_group("crawlers")
@@ -304,6 +305,7 @@ func _die(dir: Vector3, by_grenade: bool) -> void:
 		anim.speed_scale = 1.0
 		main.fx.blood_hit(global_position + Vector3(0, CRAWL_BLOOD_HEIGHT, 0), dir, 20)
 	else:
+		main.fx.blood_pool(global_transform * ZombieLook.TORSO, randf_range(1.4, 2.2), DEATH_POOL_TIME) # debaixo do corpo
 		play_anim("Death", 0.1)
 		anim.speed_scale = 1.0
 		ZombieEyeBeam.set_on(model, false)

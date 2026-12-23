@@ -17,6 +17,8 @@ const MODELS := {
 const RUNNER_MODEL := "magro" # quem corre
 const WALKER_MODELS := ["homem", "mulher", "hazmat"]
 const TARGET_HEIGHT := 1.85
+## Onde o tronco fica deitado no fim da morte, no espaço do zumbi (cai de costas). A poça nasce ali.
+const TORSO := Vector3(0.0, 0.0, 1.15)
 const LIB := "z"
 const ANIMS := {"Walk": "walk", "Run": "run", "Idle": "idle", "Punch": "punch", "HitReact": "hit", "Death": "death", "Crawl": "crawl"}
 const LOOPED := ["Walk", "Run", "Idle", "Crawl", "CrawlHalf"]

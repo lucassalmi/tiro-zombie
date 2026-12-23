@@ -2,7 +2,7 @@ class_name Fx
 extends Node3D
 ## Efeitos visuais: traçante, clarão do cano, sangue, poças, explosão.
 
-const MAX_DECALS := 160
+const MAX_DECALS := 160 # manchas de sangue (BloodPools) e, à parte, queimaduras de granada
 const TRACER_POOL := 24
 const MAX_TRACER_LIGHTS := 6
 const MUZZLE_TIME := 0.04 # s: um ou dois quadros
@@ -23,12 +23,12 @@ const POOL_MAX := 32 # de cada tipo de efeito guardado; acima disso o mais antig
 signal impact_spawned(pos: Vector3)
 
 var _decals: Array[Node3D] = []
-var _blood_tex: Array[Texture2D] = []
 var _scorch_tex: Texture2D
 var blasts: BlastCloud # as explosões de granada
 var casings: ShellCasings # os estojos vazios das armas
 var smoke: GunSmoke # a fumacinha do cano
 var marks: BulletMarks # as marcas de tiro no concreto e no metal
+var pools: BloodPools # as manchas e poças de sangue no chão
 var _muzzle_looks := {} # tipo de arma -> [malha, material]
 var _flash_mat: StandardMaterial3D
 var _blood_mat: StandardMaterial3D
@@ -62,14 +62,12 @@ func _ready() -> void:
 		var t := Tracer.new()
 		add_child(t)
 		_tracers.append(t)
-	for i in 4:
-		_blood_tex.append(_make_splat_texture(Color(0.42, 0.0, 0.02), i * 17 + 3, 9))
 	_scorch_tex = _make_splat_texture(Color(0.02, 0.02, 0.02), 99, 5)
 	_flash_mat = _unshaded(Color(1.0, 0.75, 0.3), HOT_SPOT_GLOW)
 	_flash_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 	_blood_mat = StandardMaterial3D.new()
-	_blood_mat.albedo_color = Color(0.5, 0.0, 0.02)
-	_blood_mat.roughness = 0.4
+	_blood_mat.albedo_color = Color(0.4, 0.008, 0.018)
+	_blood_mat.roughness = 0.25
 	_soft_tex = shared_soft_texture()
 	_flash_mat.albedo_texture = _soft_tex
 	_flash_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -87,6 +85,9 @@ func _ready() -> void:
 	marks = BulletMarks.new()
 	marks.name = "Marks"
 	add_child(marks)
+	pools = BloodPools.new()
+	pools.name = "BloodPools"
+	add_child(pools)
 	for kind in MuzzleShapes.KINDS:
 		_muzzle_looks[kind] = [MuzzleShapes.build(kind), MuzzleShapes.material(kind)]
 		_take("muzzle_" + kind, _make_muzzle.bind(kind), WARM_AT, WARM_TIME) # ensaio debaixo do chão
@@ -433,38 +434,64 @@ func _make_muzzle(kind: String) -> MeshInstance3D:
 func blood_hit(pos: Vector3, dir: Vector3, amount := 14) -> void:
 	_burst("blood_%d" % amount, _make_blood.bind(amount), pos, 1.0, (dir + Vector3(0, 0.6, 0)).normalized())
 	if randf() < 0.55:
-		blood_decal(pos + dir * randf_range(0.6, 1.6) + Vector3(randf_range(-0.3, 0.3), 0, randf_range(-0.3, 0.3)), randf_range(0.6, 1.2))
+		var at := pos + dir * randf_range(0.6, 1.6) + Vector3(randf_range(-0.3, 0.3), 0, randf_range(-0.3, 0.3))
+		pools.add(at, randf_range(0.6, 1.2), BloodPools.SPLASH_TIME, atan2(-dir.z, dir.x)) # o respingo aponta para onde voou
 
 func _make_blood(amount: int) -> CPUParticles3D:
-	var p := _emitter("gota", Vector3(0.06, 0.06, 0.06), _blood_mat, amount, 0.6)
+	if not _meshes.has("gota"):
+		_meshes["gota"] = _drop_mesh()
+	var p := _emitter("gota", Vector3.ONE, _blood_mat, amount, 0.6)
 	p.explosiveness = 0.95
 	p.spread = 35.0
 	p.initial_velocity_min = 2.0
 	p.initial_velocity_max = 5.5
 	p.gravity = Vector3(0, -14, 0)
-	p.scale_amount_min = 0.6
-	p.scale_amount_max = 1.4
+	p.scale_amount_min = 0.5
+	p.scale_amount_max = 1.5
+	p.particle_flag_align_y = true # a ponta fica para trás: a gota estica na direção do voo
 	return p
+
+## Uma gota de 12 cm: cabeça redonda na frente (+Y, que acompanha o voo) e cauda afinando atrás.
+func _drop_mesh() -> ArrayMesh:
+	var rings := [[0.035, 0.0], [0.028, 0.015], [0.008, 0.021], [-0.022, 0.012], [-0.085, 0.0]] # [altura, raio]
+	var sides := 5
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for ring: Array in rings:
+		for k in sides:
+			var a := k * TAU / sides
+			st.add_vertex(Vector3(cos(a) * ring[1], ring[0], sin(a) * ring[1]))
+	for r in rings.size() - 1:
+		for k in sides:
+			var top := r * sides + k
+			var next := r * sides + (k + 1) % sides
+			for i in [top, next, next + sides, top, next + sides, top + sides]:
+				st.add_index(i)
+	st.generate_normals()
+	return st.commit()
+
+## Um respingo no chão.
 func blood_decal(pos: Vector3, size := 1.0) -> void:
-	_decal(_blood_tex[randi() % _blood_tex.size()], Vector3(size, 1.0, size), Color.WHITE, pos)
+	pools.add(pos, size, BloodPools.SPLASH_TIME, randf() * TAU)
+
+## A poça que cresce devagar debaixo do corpo, em `seconds` segundos.
+func blood_pool(pos: Vector3, size: float, seconds: float) -> void:
+	pools.add(pos, size, seconds, randf() * TAU)
 
 func scorch(pos: Vector3) -> void:
-	_decal(_scorch_tex, Vector3(4.5, 1.0, 4.5), Color(1, 1, 1, 0.85), pos)
-
-## Com o limite cheio, a mancha mais velha muda de lugar em vez de ser apagada e criada de novo.
-func _decal(texture: Texture2D, size: Vector3, tint: Color, pos: Vector3) -> void:
 	var d: Decal
+	# com o limite cheio, a mais velha muda de lugar em vez de ser apagada e criada de novo
 	if _decals.size() >= MAX_DECALS:
 		d = _decals.pop_front() as Decal
 	else:
 		d = Decal.new()
 		d.cull_mask = 1
 		add_child(d)
-	d.texture_albedo = texture
-	d.size = size
-	d.modulate = tint
-	d.upper_fade = 0.1 if texture != _scorch_tex else 0.3
-	d.lower_fade = 0.1 if texture != _scorch_tex else 0.3
+	d.texture_albedo = _scorch_tex
+	d.size = Vector3(4.5, 1.0, 4.5)
+	d.modulate = Color(1, 1, 1, 0.85)
+	d.upper_fade = 0.3
+	d.lower_fade = 0.3
 	d.global_position = Vector3(pos.x, 0.0, pos.z)
 	d.rotation.y = randf() * TAU
 	_decals.append(d)

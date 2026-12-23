@@ -13,6 +13,7 @@ var two_guns_share := 0.0 # com duas principais: a parte do dano das duas cheias
 var height := 0.0 # altura no jogo, em metros
 var capsule_radius := 0.0
 var capsule_height := 0.0
+var lie_at := Vector3.ZERO # onde o tronco fica deitado no fim da morte, no espaço do boss (a poça nasce ali)
 var rise_depth := 0.0 # quanto ele está enterrado antes de sair do chão
 var arrival_sound := ""
 var pain_sound := ""

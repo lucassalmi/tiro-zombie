@@ -21,9 +21,6 @@ func _volley() -> void:
 func _kept() -> Array:
 	return fx.get_children().filter(func(c: Node) -> bool: return c is CPUParticles3D or c is MeshInstance3D or c is OmniLight3D)
 
-func _decals() -> Array:
-	return fx.get_children().filter(func(c: Node) -> bool: return c is Decal)
-
 func _initialize() -> void:
 	await process_frame
 	seed(3)
@@ -33,7 +30,7 @@ func _initialize() -> void:
 	for i in Fx.MAX_DECALS + 10:
 		fx.blood_decal(Vector3(i % 13, 0, i % 7))
 	await _frames(2)
-	check(_decals().size() == Fx.MAX_DECALS, "no máximo %d manchas (%d)" % [Fx.MAX_DECALS, _decals().size()])
+	check(fx.pools.count() == Fx.MAX_DECALS, "no máximo %d manchas (%d)" % [Fx.MAX_DECALS, fx.pools.count()])
 	await _volley()
 	var warm := {}
 	for c in fx.get_children():
