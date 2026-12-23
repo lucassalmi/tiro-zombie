@@ -47,8 +47,8 @@ func _process(delta: float) -> void:
 			main.notify(Weapons.drop_text(gun, player.add_primary_ammo()))
 			main.sfx.play("ammo_pickup", AMMO_SOUND_DB)
 		else:
-			if main.boss_fight != null and main.boss_fight.store_grenade():
-				main.notify("+1 GRANADA GUARDADA")
+			if main.boss_fight != null and main.boss_fight.holds_grenades():
+				main.notify("+1 GRANADA GUARDADA" if main.boss_fight.store_grenade() else "GRANADAS CHEIAS")
 			else:
 				player.grenades = min(player.grenades + 1, Player.MAX_GRENADES)
 				main.notify("+1 GRANADA")

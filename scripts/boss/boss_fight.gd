@@ -190,11 +190,15 @@ func bar_name() -> String:
 func health_ratio() -> float:
 	return _ratio
 
-## Granada pega do chão com o chefe de pé: vai para a guarda (as duas juntas até o máximo). Falso fora da luta.
+## Com o chefe de pé, a granada pega do chão vai para a guarda, não para a mão.
+func holds_grenades() -> bool:
+	return _holding
+
+## Guarda uma. Falso se a mão e a guarda juntas já estão no máximo.
 func store_grenade() -> bool:
-	if not _holding:
+	if _main.player.grenades + _stored >= Player.MAX_GRENADES:
 		return false
-	_stored = mini(_stored + 1, Player.MAX_GRENADES - _main.player.grenades)
+	_stored += 1
 	return true
 
 ## Devolve as guardadas, uma vez só. Verdadeiro se havia alguma.

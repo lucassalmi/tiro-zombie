@@ -143,6 +143,7 @@ func _test_pickup(n: int) -> void:
 	# sem espaço: 3 na mão e 3 guardadas
 	b = await _fight(n, 6)
 	await _pick_one()
+	check(_message() == "GRANADAS CHEIAS", "fase %d: sem espaço não diz que guardou (%s)" % [n, _message()])
 	_spend(3)
 	_kill_boss(b)
 	check(p.grenades == 3, "fase %d: sem espaço a guarda não passa de 6 no total (%d)" % [n, p.grenades])
