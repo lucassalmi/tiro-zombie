@@ -11,6 +11,7 @@ const THREAT_UNTIL := FinalScene.THREAT_UNTIL # a conta da cena: até os pés pa
 var main: Node
 var p: Player
 var scene: FinalScene
+var _step_times: Array = [] # segundos da cena em que saiu passo
 
 func _frames(n: int) -> void:
 	for i in n:
@@ -90,6 +91,10 @@ func _initialize() -> void:
 	finish()
 
 func _test_entry() -> void:
+	var note := func(n: String, _positional: bool) -> void:
+		if n.begins_with("step_") and main.final_scene != null:
+			_step_times.append(main.final_scene.t)
+	main.sfx.played.connect(note)
 	await _begin(0)
 	check(main.in_ending and scene != null, "a cena começou")
 	check(main.campaign.state == "ending", "a campanha está em 'ending' (%s)" % main.campaign.state)
@@ -125,6 +130,9 @@ func _test_horde_and_shots() -> void:
 	check(main.pending == 0, "as mortes da cena não chamam mais infectados")
 	await _run_to(FinalScene.GSUB + 7.0)
 	check(main.final_scene._climbing, "o soldado subiu")
+	var running := _step_times.filter(func(at: float) -> bool: return at <= FinalScene.CLIMB + 0.3)
+	check(running.size() >= 3, "a corrida até o helicóptero tem passo (%d)" % running.size())
+	check(_step_times.size() == running.size(), "subindo, sentado, nenhum passo (%s)" % str(_step_times))
 	check(_dead_in_horde() >= 3, "o atirador sentado também derruba (%d)" % _dead_in_horde())
 
 func _test_takeoff() -> void:

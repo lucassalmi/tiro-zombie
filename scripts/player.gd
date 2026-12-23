@@ -26,6 +26,11 @@ const PUMP_VOLUME := -4.0
 const RELOAD_VOLUME := -4.0
 const DRY_FIRE_DB := -9.0 # gatilho com o pente vazio
 const MAX_PRIMARIES := 2 # o segundo espaço se compra na loja
+const STEP_SPRINT_DB := -21.0 # passo correndo com Shift (baixo a pedido do dono: pico uns 20 dB abaixo da M4)
+const STEP_WALK_DB := -23.0 # passo andando
+const STEP_PITCH := 0.06 # variação de tom entre um passo e outro
+const STEP_MIN_GAP := 0.18 # s entre dois passos (na troca de direção duas animações se misturam); o passo mais rápido vem a cada 0,25 s
+const STEP_MIN_SPEED := 0.4 # abaixo disto o boneco está parado
 
 const WEAPONS := Weapons.TABLE
 
@@ -70,6 +75,7 @@ var _throw_t := 0.0
 var _threw := false
 var _sprint_lock := false
 var _since_hurt := 99.0
+var _since_step := 99.0
 var _since_feedback := 99.0 # desde o último aviso de dor (de tiro ou de queimadura)
 var _burned := 0.0 # o que queimou desde o último aviso
 var spread_bonus := 0.0
@@ -91,6 +97,7 @@ func _ready() -> void:
 	rig = SoldierRig.new()
 	rig.weapon = weapon
 	add_child(rig)
+	rig.footstep.connect(_on_footstep)
 	for mi in rig.find_children("*", "MeshInstance3D", true, false):
 		(mi as MeshInstance3D).layers = PLAYER_RENDER_LAYER
 	# lanterna presa na arma + luz suave em volta do jogador
@@ -119,6 +126,17 @@ func _fill_arsenal() -> void:
 		ammo[id] = WEAPONS[id]["mag"]
 		reserve[id] = WEAPONS[id]["start_reserve"]
 		max_reserve[id] = WEAPONS[id]["max_reserve"]
+
+func _process(delta: float) -> void:
+	_since_step += delta
+
+## O pé tocou o chão: o som do piso debaixo dele. Também vale na corrida até o helicóptero (cena final).
+func _on_footstep(foot: String) -> void:
+	if dead or rig.state == "slide" or rig.move_speed < STEP_MIN_SPEED or _since_step < STEP_MIN_GAP or not is_visible_in_tree():
+		return
+	_since_step = 0.0
+	var ground := "step_grass" if ArenaLayout.grass_cover(rig.foot_position(foot)) else "step_concrete"
+	main.sfx.play(ground, STEP_SPRINT_DB if rig.state == "sprint" else STEP_WALK_DB, STEP_PITCH)
 
 func is_reloading() -> bool:
 	return reloader.active()

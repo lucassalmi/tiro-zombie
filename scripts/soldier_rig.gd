@@ -4,6 +4,12 @@ extends Node3D
 ## Frente do rig = -Z. Estados: "aim" (mirando), "sprint" (arma pra cima),
 ## "slide" (deslizando), "reload", "throw" e "dead".
 
+## Um pé acabou de tocar o chão na animação de andar ou correr ("Left" ou "Right").
+signal footstep(foot: String)
+
+## Animação -> segundo em que o pé esquerdo e o direito tocam o chão (medido no boneco; o teste confere nos ossos).
+const FOOTSTEPS := {"Run": [0.183, 0.588], "Run_Back": [0.158, 0.404], "Run_Left": [0.188, 0.650], "Run_Right": [0.350, 0.988]}
+
 ## Qual soldado o jogo usa. Para ter outro soldado: acrescentar um perfil em PROFILES e em SLIDE_POSES e trocar esta constante.
 const SOLDIER_PROFILE := "mixamo"
 ## Pegadas, no espaço do gun_pivot: para onde vão os dedos, para onde olha a palma, quanto cada dedo dobra,
@@ -102,7 +108,8 @@ const PROFILES := {
 			"shoulder_l": "mixamorig_LeftShoulder", "upper_arm_r": "mixamorig_RightArm", "lower_arm_r": "mixamorig_RightForeArm", "hand_r": "mixamorig_RightHand",
 			"upper_arm_l": "mixamorig_LeftArm", "lower_arm_l": "mixamorig_LeftForeArm", "hand_l": "mixamorig_LeftHand",
 			"upper_leg_r": "mixamorig_RightUpLeg", "lower_leg_r": "mixamorig_RightLeg", "foot_r": "mixamorig_RightFoot",
-			"upper_leg_l": "mixamorig_LeftUpLeg", "lower_leg_l": "mixamorig_LeftLeg", "foot_l": "mixamorig_LeftFoot"},
+			"upper_leg_l": "mixamorig_LeftUpLeg", "lower_leg_l": "mixamorig_LeftLeg", "foot_l": "mixamorig_LeftFoot",
+			"toe_r": "mixamorig_RightToeBase", "toe_l": "mixamorig_LeftToeBase"},
 		"feet": [], # no esqueleto do Mixamo o pé já é filho da perna: gira junto
 	},
 }
@@ -401,8 +408,25 @@ static func _get_mixamo_library() -> AnimationLibrary:
 		var src := sc.find_children("*", "AnimationPlayer", true, false)[0] as AnimationPlayer
 		var a := src.get_animation(MIXAMO_CLIP).duplicate() as Animation
 		sc.free()
+		if FOOTSTEPS.has(game_name):
+			_add_footsteps(a, FOOTSTEPS[game_name])
 		_mixamo_library.add_animation(game_name, a)
 	return _mixamo_library
+
+## Pista que chama _footstep no quadro do contato. O caminho ".." sai do modelo e chega no SoldierRig.
+static func _add_footsteps(a: Animation, times: Array) -> void:
+	var track := a.add_track(Animation.TYPE_METHOD)
+	a.track_set_path(track, NodePath(".."))
+	for i in times.size():
+		a.track_insert_key(track, times[i], {"method": &"_footstep", "args": [["Left", "Right"][i]]})
+
+func _footstep(foot: String) -> void:
+	footstep.emit(foot)
+
+## Onde está a ponta do pé (no mundo), para saber em que piso ele pisou.
+func foot_position(foot: String) -> Vector3:
+	var bone := skel.find_bone(_bone("toe_l" if foot == "Left" else "toe_r"))
+	return skel.global_transform * skel.get_bone_global_pose(bone).origin
 
 func set_weapon(w: String) -> void:
 	weapon = w
