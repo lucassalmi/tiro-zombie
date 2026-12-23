@@ -56,6 +56,8 @@ func _build_walls() -> void:
 		body.collision_layer = WALL_COLLISION_LAYER
 		body.set_meta("surface", "stone") # tiro no muro faz poeira e lascas; no resto (metal) só faíscas
 		body.position = w[0]
+		_takes_marks(body, "concrete")
+		body.set_meta("mark_wall", true) # a marca leva o tom da hora, como o muro
 		add_child(body)
 		var cs := CollisionShape3D.new()
 		var bs := BoxShape3D.new()
@@ -70,6 +72,11 @@ func _build_walls() -> void:
 		mi.material_override = wall_mat
 		body.add_child(mi)
 
+## Quem leva marca de tiro ("concrete" ou "metal"; ver BulletMarks).
+func _takes_marks(body: Node3D, mark: String) -> void:
+	body.set_meta("mark", mark)
+	body.add_to_group(BulletMarks.GROUP)
+
 const OBSTACLE_COLLISION_LAYER := 1
 
 func _build_obstacles() -> void:
@@ -79,6 +86,11 @@ func _build_obstacles() -> void:
 		body.collision_layer = OBSTACLE_COLLISION_LAYER
 		body.position = o["pos"]
 		body.rotation_degrees.y = o["rot_y"]
+		if o.has("mark"):
+			_takes_marks(body, o["mark"])
+			body.set_meta("mark_only", o.get("mark_only", []))
+		if o.has("surface"):
+			body.set_meta("surface", o["surface"])
 		add_child(body)
 		_add_collision(body, o["shape"], o["size"], ArenaLayout.collision_height(o))
 		for part in o.get("tall_parts", []):

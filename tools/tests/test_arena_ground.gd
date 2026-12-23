@@ -44,7 +44,7 @@ func _initialize() -> void:
 	var walls := 0
 	var striped := 0
 	for body in arena.get_children():
-		if body is StaticBody3D and body.get_meta("surface", "") == "stone":
+		if body is StaticBody3D and body.has_meta("mark_wall"):
 			walls += 1
 			var meshes := body.find_children("*", "MeshInstance3D", true, false)
 			if meshes.size() != 1:

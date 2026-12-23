@@ -28,6 +28,7 @@ var _scorch_tex: Texture2D
 var blasts: BlastCloud # as explosões de granada
 var casings: ShellCasings # os estojos vazios das armas
 var smoke: GunSmoke # a fumacinha do cano
+var marks: BulletMarks # as marcas de tiro no concreto e no metal
 var _muzzle_looks := {} # tipo de arma -> [malha, material]
 var _flash_mat: StandardMaterial3D
 var _blood_mat: StandardMaterial3D
@@ -83,6 +84,9 @@ func _ready() -> void:
 	smoke = GunSmoke.new()
 	smoke.name = "GunSmoke"
 	add_child(smoke)
+	marks = BulletMarks.new()
+	marks.name = "Marks"
+	add_child(marks)
 	for kind in MuzzleShapes.KINDS:
 		_muzzle_looks[kind] = [MuzzleShapes.build(kind), MuzzleShapes.material(kind)]
 		_take("muzzle_" + kind, _make_muzzle.bind(kind), WARM_AT, WARM_TIME) # ensaio debaixo do chão
@@ -243,7 +247,7 @@ func tracer(from: Vector3, to: Vector3, style: String, wall_normal := Vector3.ZE
 			lit += 1
 	var cb := Callable()
 	if wall_normal != Vector3.ZERO:
-		cb = impact_sparks.bind(to, wall_normal, surface)
+		cb = impact_sparks.bind(to, wall_normal, surface, to - from)
 	t.launch(from, to, style, lit < MAX_TRACER_LIGHTS, cb, muzzle)
 
 ## Pega um traço parado; se todos estiverem em uso, reaproveita o mais antigo.
@@ -271,8 +275,9 @@ func _ensure_streak_mat() -> void:
 	_streak_ramp.colors = PackedColorArray([Color(1, 1, 0.9, 1), Color(1, 0.55, 0.15, 0.9), Color(0.6, 0.12, 0.0, 0.0)])
 
 ## Faíscas quando a bala bate em metal/parede: leque de riscos finos laranja + ponto quente branco no impacto (estilo do print do usuário).
-func impact_sparks(pos: Vector3, normal: Vector3, surface := "metal") -> void:
+func impact_sparks(pos: Vector3, normal: Vector3, surface := "metal", dir := Vector3.ZERO) -> void:
 	impact_spawned.emit(pos)
+	marks.hit(pos, normal, dir)
 	if surface == "stone":
 		_impact_stone(pos, normal)
 		return

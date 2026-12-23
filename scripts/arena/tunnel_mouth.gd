@@ -98,6 +98,10 @@ func setup(p_row: Dictionary) -> void:
 	_merge_pieces(model)
 	add_child(model)
 	_build_collision()
+	body.set_meta("mark", "concrete") # só o concreto do painel leva marca de tiro
+	body.set_meta("mark_root", model)
+	body.set_meta("mark_only", ["Concreto"])
+	body.add_to_group(BulletMarks.GROUP)
 	for mi in model.find_children("*", "MeshInstance3D", true, false):
 		(mi as MeshInstance3D).layers |= MODEL_LIGHT_LAYER # segue na camada 1 e entra na da luz do corredor
 	entrance_light = _build_light(model, ENTRANCE_POINT, ENTRANCE_COLOR, ENTRANCE_ENERGY, ENTRANCE_RANGE)

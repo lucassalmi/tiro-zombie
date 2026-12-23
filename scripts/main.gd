@@ -289,6 +289,7 @@ static func wants_rescue_arg(args: PackedStringArray) -> bool:
 
 ## Só há vivos quando testes e ferramentas trocam de fase.
 func _clear_infected() -> void:
+	fx.marks.clear()
 	for z in get_tree().get_nodes_in_group("zombies"):
 		z.remove_from_group("zombies")
 		z.queue_free()
@@ -747,6 +748,7 @@ func _blast(body: Node3D, pos: Vector3) -> void:
 
 func _on_player_died() -> void:
 	fx.smoke.cut() # a arma do caído para de soltar fumaça
+	fx.marks.clear()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 # ---------------- recorde (fase mais longe) ----------------

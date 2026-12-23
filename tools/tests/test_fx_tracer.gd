@@ -55,8 +55,8 @@ func _initialize() -> void:
 	check(metal_n == 1, "metal: 1 emissor de faíscas (teve %d)" % metal_n)
 	check(stone_n == 3, "pedra: 3 emissores — faíscas, poeira e lascas (teve %d)" % stone_n)
 	# o tiro do soldado em parede de pedra avisa o tipo da superfície
-	var wall_bodies: Array = main.arena.get_children().filter(func(c: Node) -> bool: return c is StaticBody3D and c.has_meta("surface"))
-	check(wall_bodies.size() == 4 and wall_bodies.all(func(c: Node) -> bool: return c.get_meta("surface") == "stone"), "os 4 muros são de pedra (%d com marca)" % wall_bodies.size())
+	var wall_bodies: Array = main.arena.get_children().filter(func(c: Node) -> bool: return c is StaticBody3D and c.has_meta("mark_wall")) # a barreira também solta poeira, mas não é muro
+	check(wall_bodies.size() == 4 and wall_bodies.all(func(c: Node) -> bool: return c.get_meta("surface") == "stone"), "os 4 muros são de pedra (%d)" % wall_bodies.size())
 
 	# 3. pausa congela os traços ativos
 	fx.tracer(a, b, "rifle")
