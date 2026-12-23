@@ -13,6 +13,8 @@ const BEST_PATH := "user://recorde_fase.txt" # 0 = nenhum, 1 a 7 = fase alcança
 const START_BANNER_TIME := 3.0
 const CLOSE_LOCK := 0.4
 const SHOP_AFTER_FALL := 2.0 # o boss caiu: a loja abre depois disso (pedido do Lucas)
+const RAIN_HOLD_TIME := 20.0 # s de luta na última fase com a chuva forte (pedido do Lucas)
+const RAIN_FADE_TIME := 10.0 # s em que ela enfraquece até parar
 const BLAST_RADIUS := 5.5
 
 ## Fica verdadeiro depois da primeira abertura; sobrevive ao reload_current_scene.
@@ -40,6 +42,7 @@ var shop := Shop.new()
 var shop_open := false
 var shop_reward := 0 # quanto a última fase pagou (0 = loja aberta pelo teste)
 var _shop_wait := -1.0 # tempo desde o fim da fase; negativo = não está esperando a loja
+var _rain_t := 0.0 # s de luta na última fase, até a chuva começar a parar
 var best_phase := 0 # recorde lido ao abrir a cena; não muda durante a partida
 var best_path := BEST_PATH # os testes trocam o caminho
 var _spawn_rng := RandomNumberGenerator.new() # os sorteios de onde o infectado nasce
@@ -299,6 +302,7 @@ func start_phase(n: int) -> void:
 	_clear_infected()
 	_end_boss_fight()
 	campaign.start(n)
+	_rain_t = 0.0
 	arena.lighting.set_hour(n)
 	_set_flashlight(n)
 	pending = campaign.take(campaign.stats()["start"])
@@ -363,6 +367,7 @@ func start_boss_test(n: int, two_guns := false) -> void:
 ## "7r" no Jogar fase.bat: a fase 7 com a horda vencida, direto no resgate, com a bullpup grande e a pistola nível 2.
 func start_rescue_test(corner := -1) -> void:
 	start_phase(Phases.count())
+	arena.lighting.apply(_dry_dawn()) # no jogo a chuva já parou há muito quando o resgate chega
 	campaign.skip_to_rescue()
 	shop.owned.assign(["rifle", ReiDosEsporos.TEST_WEAPON])
 	player.give_primary(ReiDosEsporos.TEST_WEAPON)
@@ -388,7 +393,7 @@ func _start_rescue(corner := -1) -> void:
 	player.top_up(RescueRules.MIN_GRENADES)
 	player.sprint_speed = RescueRules.SPRINT
 	_set_flashlight(Phases.count()) # o resgate amanhece: apagada
-	var h := DayCycle.hour(Phases.count()).duplicate() # a tabela do DayCycle é const: só se escreve numa cópia
+	var h := _dry_dawn()
 	h["lamps"] = 0.0
 	arena.lighting.go_to(h, RescueRules.LIGHTS_OFF_TIME)
 	hud.notify(RescueRules.START_MESSAGE, RescueRules.START_MESSAGE_TIME)
@@ -400,6 +405,21 @@ func _start_rescue(corner := -1) -> void:
 	world.add_child(rescue)
 	rescue.start(self, corner)
 	rescue.door_reached.connect(start_ending)
+
+## A hora da última fase sem chuva. A tabela do DayCycle é const: só se escreve numa cópia.
+func _dry_dawn() -> Dictionary:
+	var h := DayCycle.hour(Phases.count()).duplicate()
+	h["rain"] = 0.0
+	return h
+
+## Na luta da última fase a chuva começa forte e, passado um tempo de jogo, enfraquece até parar.
+func _tick_rain(delta: float) -> void:
+	if campaign.phase != Phases.count() or campaign.state != "fight" or _rain_t >= RAIN_HOLD_TIME:
+		return
+	_rain_t += delta
+	if _rain_t >= RAIN_HOLD_TIME:
+		arena.lighting.rain.sound.drain(RAIN_FADE_TIME)
+		arena.lighting.go_to(_dry_dawn(), RAIN_FADE_TIME)
 
 ## Desfaz o que o resgate mudou; toda troca de fase chama isto primeiro.
 func _end_rescue() -> void:
@@ -419,6 +439,7 @@ func start_ending() -> void:
 		return
 	campaign.start_ending()
 	in_ending = true
+	arena.lighting.rain.sound.reset() # a cena final não tem chuva nem gotejar
 	hud.visible = false
 	player.controls_locked = true
 	player.untouchable = true
@@ -465,6 +486,7 @@ func close_shop() -> void:
 	if not shop_open:
 		return
 	shop_open = false
+	_rain_t = 0.0
 	get_tree().paused = false
 	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
 	campaign.leave_shop()
@@ -586,6 +608,7 @@ func _process(delta: float) -> void:
 			pending = campaign.take(campaign.stats()["start"])
 			_spawn_cd = 0.5
 		_tick_shop_wait(delta)
+		_tick_rain(delta)
 
 	# mira: projeta o mouse num plano na altura da arma
 	if auto_aim != null:
@@ -749,6 +772,7 @@ func _blast(body: Node3D, pos: Vector3) -> void:
 func _on_player_died() -> void:
 	fx.smoke.cut() # a arma do caído para de soltar fumaça
 	fx.marks.clear()
+	arena.lighting.rain.sound.hush()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 # ---------------- recorde (fase mais longe) ----------------
