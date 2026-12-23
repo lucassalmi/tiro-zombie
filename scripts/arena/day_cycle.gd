@@ -5,7 +5,7 @@ extends RefCounted
 
 const DEFAULT_PHASE := 4 # a hora que a arena tem até alguém pedir outra
 
-## "lamps": 0 = luzes e postes apagados. "wall_tint": a cor da pedra do muro. "flashlight": a lanterna do soldado (só à noite).
+## "lamps": 0 = luzes e postes apagados. "wall_tint": a cor que multiplica o concreto do muro. "flashlight": a lanterna do soldado (só à noite).
 const HOURS: Array[Dictionary] = [
 	{ # 1: fim de tarde
 		"sky": Color(0.55, 0.45, 0.35), "ambient": Color(0.75, 0.68, 0.60), "ambient_energy": 0.70,

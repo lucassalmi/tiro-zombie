@@ -73,9 +73,9 @@ func _check_hours(arena: Arena) -> void:
 	check(absf(env.ambient_light_energy - before) < 0.02, "troca no meio de outra: sem pulo (%.3f para %.3f)" % [before, env.ambient_light_energy])
 
 	light.set_hour(1)
-	check(light.wall_material.albedo_color.is_equal_approx(DayCycle.hour(1)["wall_tint"]), "o muro clareia de dia")
+	check((light.wall_material.get_shader_parameter("tint") as Color).is_equal_approx(DayCycle.hour(1)["wall_tint"]), "o muro clareia de dia")
 	light.set_hour(4)
-	check(light.wall_material.albedo_color.is_equal_approx(DayCycle.hour(4)["wall_tint"]), "e escurece de noite")
+	check((light.wall_material.get_shader_parameter("tint") as Color).is_equal_approx(DayCycle.hour(4)["wall_tint"]), "e escurece de noite")
 
 func _initialize() -> void:
 	await process_frame

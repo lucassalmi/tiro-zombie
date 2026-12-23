@@ -17,6 +17,16 @@ func check(cond: bool, msg: String) -> void:
 		_failures.append(msg)
 		printerr("FALHOU: " + msg)
 
+## A cor média de uma imagem (um ponto a cada 4).
+func mean_color(img: Image) -> Color:
+	var sum := Color(0, 0, 0, 0)
+	var n := 0
+	for y in range(0, img.get_height(), 4):
+		for x in range(0, img.get_width(), 4):
+			sum += img.get_pixel(x, y)
+			n += 1
+	return sum / float(n)
+
 func finish() -> void:
 	if _failures.is_empty():
 		print("OK: %d verificações" % _checks)

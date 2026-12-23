@@ -27,12 +27,27 @@ func _initialize() -> void:
 			if absf(p.x - w.x) < 0.01 and absf(p.z - w.z) < 0.01:
 				found = true
 		check(found, "muro em %s" % str(w))
-	# textura de pedra (PBR) nos muros, repetindo a cada 4 m no mundo todo (sem esticar)
+	# concreto nos muros: um material só (shader em coordenadas do mundo), com cor, relevo e aspereza
+	var mats := {}
 	for b in walls:
 		var mi := (b as Node).get_child(1) as MeshInstance3D
-		var m := mi.material_override as StandardMaterial3D
-		check(m != null and m.albedo_texture != null and m.normal_enabled and m.normal_texture != null and m.roughness_texture != null, "muro com textura de cor, relevo e aspereza")
-		check(m != null and m.uv1_triplanar and m.uv1_world_triplanar and absf(m.uv1_scale.x - 0.25) < 0.001, "textura do muro em triplanar de mundo, 4 m por repetição")
+		var m := mi.material_override as ShaderMaterial
+		check(m != null, "muro com o material de concreto")
+		if m == null:
+			continue
+		mats[m] = true
+		for pair in [["color_tex", "color.jpg"], ["normal_tex", "normal.jpg"], ["rough_tex", "roughness.jpg"]]:
+			var tex := m.get_shader_parameter(pair[0]) as Texture2D
+			check(tex != null and tex.resource_path == "res://assets/textures/wall/" + pair[1], "muro: %s é a textura %s" % pair)
+		check(m.get_shader_parameter("noise_tex") is Texture2D, "muro: um ruído feito por código disfarça a repetição")
+		var tile: float = m.get_shader_parameter("tile_meters")
+		check(tile >= 3.0 and tile <= 7.0, "uma repetição do concreto tem de 3 a 7 m (%.1f)" % tile)
+	check(mats.size() == 1, "os 4 muros usam o mesmo material (%d)" % mats.size())
+	# é concreto cinza, não o tijolo marrom
+	var img := Image.load_from_file("res://assets/textures/wall/color.jpg")
+	var mean := mean_color(img)
+	check(mean.s < 0.2 and mean.v > 0.42, "a textura do muro é cinza de concreto (saturação %.2f, brilho %.2f)" % [mean.s, mean.v])
+	check(not FileAccess.file_exists("res://assets/textures/wall/ao.jpg"), "o mapa de sombra do tijolo saiu")
 
 	# só as luzes do meio (os postes têm luzes próprias, testadas em test_arena_lighting.gd)
 	var lights := arena.find_children("CenterLight*", "OmniLight3D", true, false)

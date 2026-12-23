@@ -2,9 +2,6 @@ class_name Arena
 extends Node3D
 ## Monta a arena: chão, muros e luz. O layout vem de ArenaLayout.
 
-const WALL_ROUGHNESS := 0.9
-const WALL_TEX := "res://assets/textures/wall/"
-const WALL_TEX_METERS := 4.0 # tamanho real de uma repetição da textura
 const WALL_COLLISION_LAYER := 1
 const WALL_COLLISION_EXTRA_HEIGHT := 2.0 # a colisão é mais alta que o muro (segura granada e soldado)
 
@@ -14,7 +11,7 @@ var navigation: ArenaNavigation
 var decor: Node3D
 var vegetation: ArenaVegetation
 var tunnels: Array[TunnelMouth] = []
-var _wall_material: StandardMaterial3D # a luz muda a cor dele conforme a hora do dia
+var _wall_material: ShaderMaterial # a luz muda a cor dele conforme a hora do dia
 var _posts: Array[Node3D] = []
 var _inside_decor: Array[Dictionary] = [] # {"node": Node3D, "pos": Vector3}: os enfeites que o helicóptero pousado esconde
 
@@ -41,17 +38,7 @@ func build() -> void:
 	lighting.build()
 
 func _build_walls() -> void:
-	var wall_mat := StandardMaterial3D.new()
-	wall_mat.albedo_texture = load(WALL_TEX + "color.jpg")
-	wall_mat.normal_enabled = true
-	wall_mat.normal_texture = load(WALL_TEX + "normal.jpg") # formato OpenGL (o do Godot)
-	wall_mat.roughness_texture = load(WALL_TEX + "roughness.jpg")
-	wall_mat.ao_enabled = true
-	wall_mat.ao_texture = load(WALL_TEX + "ao.jpg")
-	# triplanar de mundo: a pedra repete a cada 4 m em qualquer face, sem esticar na caixa
-	wall_mat.uv1_triplanar = true
-	wall_mat.uv1_world_triplanar = true
-	wall_mat.uv1_scale = Vector3.ONE / WALL_TEX_METERS
+	var wall_mat := WallMaterial.build() # concreto velho; um material só para os quatro
 	_wall_material = wall_mat
 	var h := ArenaLayout.WALL_HEIGHT
 	var t := ArenaLayout.WALL_THICKNESS

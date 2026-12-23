@@ -43,7 +43,7 @@ var sun: DirectionalLight3D
 var center_lights: Array[OmniLight3D] = []
 var post_lights: Array[OmniLight3D] = []
 var flicker_light: OmniLight3D
-var wall_material: StandardMaterial3D # a Arena entrega antes do build
+var wall_material: ShaderMaterial # a Arena entrega antes do build
 var lamps := 1.0 # o quanto as luzes estão acesas agora (0 a 1)
 var current: Dictionary # a hora que está na tela
 var fireflies: Fireflies
@@ -143,7 +143,7 @@ func apply(h: Dictionary) -> void:
 	sun.light_energy = h["sun_energy"]
 	sun.rotation_degrees = h["sun_rot"]
 	if wall_material != null:
-		wall_material.albedo_color = h["wall_tint"]
+		wall_material.set_shader_parameter("tint", h["wall_tint"])
 	for l in center_lights:
 		l.light_energy = LAMP_ENERGY * lamps
 		l.visible = lamps > LAMP_OFF

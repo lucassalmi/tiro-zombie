@@ -9,7 +9,12 @@ const MUZZLE_TIME := 0.04 # s: um ou dois quadros
 const SPARK_COLOR := Color(4.2, 2.8, 1.1) # acima de 1 para o brilho do jogo pegar
 const HOT_SPOT_GLOW := 3.3 # o ponto quente do impacto
 const HOT_SPOT_METAL := 0.38 # lado, em metros
-const HOT_SPOT_STONE := 0.44
+const HOT_SPOT_STONE := 0.2
+const STONE_LIGHT := Color(1.0, 0.95, 0.88) # no muro o clarão é quase branco, nada de laranja
+# As cores do que sai do muro: tiradas do concreto dele (assets/textures/wall/color.jpg), já no tom em que o muro aparece
+const CONCRETE := Color(0.45, 0.43, 0.40)
+const CHIP_TONES: Array[Color] = [Color(0.32, 0.31, 0.29), Color(0.45, 0.43, 0.40), Color(0.58, 0.56, 0.53)]
+const GRAIN_TONES: Array[Color] = [Color(0.47, 0.45, 0.43), Color(0.57, 0.55, 0.52), Color(0.67, 0.65, 0.62)]
 const WARM_AT := Vector3(0.0, -8.0, 0.0)
 const WARM_TIME := 0.5
 const POOL_MAX := 32 # de cada tipo de efeito guardado; acima disso o mais antigo é reaproveitado
@@ -32,6 +37,9 @@ var _dust_mat: StandardMaterial3D
 var _dust_ramp: Gradient
 var _dust_grow: Curve
 var _chip_mat: StandardMaterial3D
+var _chip_ramp: Gradient
+var _grain_ramp: Gradient
+var _stone_flash_mat: StandardMaterial3D
 var _soft_tex: Texture2D
 static var _soft_shared: Texture2D
 var _tracers: Array[Tracer] = []
@@ -64,6 +72,8 @@ func _ready() -> void:
 	_soft_tex = shared_soft_texture()
 	_flash_mat.albedo_texture = _soft_tex
 	_flash_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_stone_flash_mat = _flash_mat.duplicate()
+	_stone_flash_mat.albedo_color = Color(1.0, 0.96, 0.9) * 1.6
 	blasts = BlastCloud.new()
 	blasts.name = "Blasts"
 	add_child(blasts)
@@ -76,6 +86,7 @@ func _ready() -> void:
 	for kind in MuzzleShapes.KINDS:
 		_muzzle_looks[kind] = [MuzzleShapes.build(kind), MuzzleShapes.material(kind)]
 		_take("muzzle_" + kind, _make_muzzle.bind(kind), WARM_AT, WARM_TIME) # ensaio debaixo do chão
+	_stone_debris(WARM_AT, Vector3.UP) # o mesmo para o que sai do muro, para o primeiro tiro nele não engasgar
 
 ## A bolinha macia da fumaça (a poeira da terra que se abre usa a mesma).
 func soft_texture() -> Texture2D:
@@ -176,16 +187,16 @@ func _light(kind: String, pos: Vector3, color: Color, energy: float, reach: floa
 	k.fade = energy if fades else 0.0
 	return k
 
-func _flash(kind: String, pos: Vector3, size: float, life: float) -> void:
-	var q := _take(kind, _make_flash.bind(size), pos, life).node
+func _flash(kind: String, pos: Vector3, size: float, life: float, material: Material = null) -> void:
+	var q := _take(kind, _make_flash.bind(size, material if material != null else _flash_mat), pos, life).node
 	q.rotation.z = randf() * TAU
 
-func _make_flash(size: float) -> MeshInstance3D:
+func _make_flash(size: float, material: Material) -> MeshInstance3D:
 	var q := MeshInstance3D.new()
 	var qm := QuadMesh.new()
 	qm.size = Vector2(size, size)
 	q.mesh = qm
-	q.material_override = _flash_mat
+	q.material_override = material
 	q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return q
 
@@ -275,20 +286,23 @@ func _make_metal_sparks() -> CPUParticles3D:
 	sp.gravity = Vector3(0, -9, 0)
 	sp.particle_flag_align_y = true
 	return sp
-## Batida na parede de pedra: clarão quente, faíscas curtas, nuvem de poeira cinza e lascas marrons (estilo do print do usuário).
+## Batida no muro de concreto: ponto quente pequeno, grãos claros, nuvem de poeira e lascas, tudo da cor do muro.
 func _impact_stone(pos: Vector3, normal: Vector3) -> void:
-	_ensure_streak_mat()
-	var dir := (normal + Vector3(0, 0.1, 0)).normalized()
-	_burst("sparks_stone", _make_stone_sparks, pos, 0.6, dir) # faíscas curtas e finas
-	_burst("dust", _make_dust, pos + normal * 0.05, 1.0, normal) # poeira cinza que incha e some
-	_burst("chips", _make_chips, pos, 0.9, dir) # lascas de pedra marrons
-	# clarão quente e luz curta
-	_flash("flash_stone", pos + normal * 0.05, HOT_SPOT_STONE, 0.07)
-	_light("light_stone", pos + normal * 0.2, Color(1.0, 0.65, 0.3), 2.2, 2.0, 0.06, true)
+	_stone_debris(pos, normal)
+	_flash("flash_stone", pos + normal * 0.05, HOT_SPOT_STONE, 0.05, _stone_flash_mat)
+	_light("light_stone", pos + normal * 0.2, STONE_LIGHT, 1.0, 1.6, 0.05, true)
 
-func _make_stone_sparks() -> CPUParticles3D:
-	var sp := _emitter("risco_pedra", Vector3(0.010, 0.16, 0.010), _streak_mat, 14, 0.26)
-	sp.color_ramp = _streak_ramp
+## Os três emissores da batida no muro (o `_ready` também os solta uma vez debaixo do chão).
+func _stone_debris(pos: Vector3, normal: Vector3) -> void:
+	var dir := (normal + Vector3(0, 0.1, 0)).normalized()
+	_burst("sparks_stone", _make_stone_grains, pos, 0.6, dir) # grãos finos e rápidos
+	_burst("dust", _make_dust, pos + normal * 0.05, 1.0, normal) # poeira que incha e some
+	_burst("chips", _make_chips, pos, 0.9, dir) # lascas
+
+func _make_stone_grains() -> CPUParticles3D:
+	_ensure_chip_mat()
+	var sp := _emitter("grao_pedra", Vector3(0.012, 0.07, 0.012), _chip_mat, 14, 0.26) # risco curto de pó grosso
+	sp.color_initial_ramp = _grain_ramp
 	sp.lifetime_randomness = 0.4
 	sp.spread = 75.0
 	sp.initial_velocity_min = 2.5
@@ -297,15 +311,32 @@ func _make_stone_sparks() -> CPUParticles3D:
 	sp.particle_flag_align_y = true
 	return sp
 
+## Lascas e grãos: recebem a luz da hora como o muro; a cor de cada um é sorteada entre os tons do concreto.
+func _ensure_chip_mat() -> void:
+	if _chip_mat != null:
+		return
+	_chip_mat = StandardMaterial3D.new()
+	_chip_mat.vertex_color_use_as_albedo = true
+	_chip_mat.vertex_color_is_srgb = true
+	_chip_mat.roughness = 1.0
+	_chip_ramp = _tones(CHIP_TONES)
+	_grain_ramp = _tones(GRAIN_TONES)
+
+func _tones(colors: Array[Color]) -> Gradient:
+	var g := Gradient.new()
+	g.offsets = PackedFloat32Array([0.0, 0.5, 1.0])
+	g.colors = PackedColorArray(colors)
+	return g
+
 func _make_dust() -> CPUParticles3D:
 	if _dust_mat == null:
 		_dust_mat = StandardMaterial3D.new()
-		_dust_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		_dust_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		_dust_mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 		_dust_mat.vertex_color_use_as_albedo = true
 		_dust_mat.albedo_texture = _soft_tex
-		_dust_mat.albedo_color = Color(0.62, 0.6, 0.57)
+		_dust_mat.albedo_color = CONCRETE
+		_dust_mat.roughness = 1.0
 		_dust_ramp = Gradient.new()
 		_dust_ramp.offsets = PackedFloat32Array([0.0, 1.0])
 		_dust_ramp.colors = PackedColorArray([Color(1, 1, 1, 0.6), Color(1, 1, 1, 0.0)])
@@ -326,11 +357,9 @@ func _make_dust() -> CPUParticles3D:
 	return dust
 
 func _make_chips() -> CPUParticles3D:
-	if _chip_mat == null:
-		_chip_mat = StandardMaterial3D.new()
-		_chip_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		_chip_mat.albedo_color = Color(0.55, 0.34, 0.24)
+	_ensure_chip_mat()
 	var chips := _emitter("lasca", Vector3(0.045, 0.032, 0.04), _chip_mat, 20, 0.55)
+	chips.color_initial_ramp = _chip_ramp
 	chips.lifetime_randomness = 0.3
 	chips.spread = 65.0
 	chips.initial_velocity_min = 1.2
