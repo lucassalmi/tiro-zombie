@@ -27,6 +27,8 @@ func _check_uniform(rig: SoldierRig) -> void:
 	check(tinted == 0, "mixamo: sem tinta nem brilho azul (%d materiais)" % tinted)
 	var cloth := material_named(rig.model, "Ch15_body")
 	check_jungle_camo(cloth.albedo_texture if cloth != null else null, "farda")
+	if cloth != null:
+		_check_dark(cloth.albedo_texture)
 	var gear := material_named(rig.model, "Ch15_body1")
 	check(gear != null, "mixamo: tem o material do equipamento")
 	if gear != null:
@@ -35,6 +37,34 @@ func _check_uniform(rig: SoldierRig) -> void:
 			img.decompress()
 		var mean := mean_color(img)
 		check(mean.g > mean.r and mean.r > mean.b, "mixamo: equipamento verde-oliva (média %.2f %.2f %.2f)" % [mean.r, mean.g, mean.b])
+		check(mean.get_luminance() <= 0.135, "mixamo: equipamento liso e escuro, como na prévia (luz %.3f)" % mean.get_luminance())
+
+## A farda nos tons da prévia aprovada: sem clarear (no sol quente o marrom virava caramelo e a areia, creme).
+func _check_dark(texture: Texture2D) -> void:
+	var img := texture.get_image()
+	if img.is_compressed():
+		img.decompress()
+	var lums: Array = []
+	var brown := Color(0, 0, 0, 0)
+	var browns := 0
+	for y in range(0, img.get_height(), 2):
+		for x in range(0, img.get_width(), 2):
+			var c := img.get_pixel(x, y)
+			var mx := maxf(c.r, maxf(c.g, c.b))
+			if (mx - minf(c.r, minf(c.g, c.b))) / maxf(mx, 0.001) < 0.12:
+				continue
+			lums.append(c.get_luminance())
+			if c.r > c.g * 1.08 and c.get_luminance() > 0.13:
+				brown += c
+				browns += 1
+	lums.sort()
+	var mean: float = lums.reduce(func(a: float, b: float) -> float: return a + b) / lums.size()
+	var high: float = lums[int(lums.size() * 0.9)]
+	check(mean <= 0.24, "farda: escura como na prévia (luz média %.3f)" % mean)
+	check(high <= 0.44, "farda: a areia não vira creme (os 10%% mais claros começam em %.3f)" % high)
+	if browns > 0:
+		brown /= browns
+		check(brown.r <= brown.g * 1.16 and brown.r <= 0.27, "farda: marrom apagado, longe do caramelo (%.2f %.2f %.2f)" % [brown.r, brown.g, brown.b])
 
 func _initialize() -> void:
 	await process_frame

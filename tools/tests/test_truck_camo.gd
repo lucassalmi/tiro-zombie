@@ -38,21 +38,12 @@ func _initialize() -> void:
 	truck.free()
 	finish()
 
-## A pá de aço da frente (a chapa inclinada com rebites e a lâmina curva com nervuras; a frente do caminhão é o +z) é
-## toda preta, de aço pintado fosco: sem camuflado e sem remendo laranja, com brilho bastante para as nervuras aparecerem.
+## A pá de aço da frente (a chapa inclinada com rebites e a lâmina curva com nervuras; a frente do caminhão é o +z) fica
+## na cor original do pacote, como as grades e os vidros: sem camuflado e sem tinta por cima.
 func _check_plow(truck: Node3D) -> void:
-	var steel := material_named(truck, "PaPreta")
-	check(steel != null, "a pá tem o aço preto")
-	if steel == null:
-		return
-	var c := steel.albedo_color
-	check(steel.albedo_texture == null and not steel.emission_enabled, "pá: cor lisa, sem textura nem brilho próprio")
-	check(c.get_luminance() > 0.05 and c.get_luminance() < 0.18 and c.r <= c.b and c.b - c.r < 0.09,
-		"pá: preta, mas não um buraco, e sem puxar para o marrom no sol (cor %s)" % c)
-	check(steel.roughness >= 0.35 and steel.roughness <= 0.7, "pá: fosca com um resto de brilho (%.2f)" % steel.roughness)
-	# tudo o que há na frente, abaixo do para-brisa e além dos faróis, é da pá ou grade preta do kit
+	check(material_named(truck, "PaPreta") == null, "pá: não há tinta preta por cima")
+	var kit := 0
 	var others := 0
-	var plow := 0
 	for node in truck.find_children("*", "MeshInstance3D", true, false):
 		var mi := node as MeshInstance3D
 		var to_truck := truck.global_transform.affine_inverse() * mi.global_transform
@@ -64,7 +55,7 @@ func _check_plow(truck: Node3D) -> void:
 			for i in range(0, index.size(), 3):
 				var p := to_truck * ((verts[index[i]] + verts[index[i + 1]] + verts[index[i + 2]]) / 3.0)
 				if p.z > 2.2 and p.y < 1.4:
-					plow += int(mat == "PaPreta")
+					kit += int(mat == "Atlas")
 					others += int(mat == "CamoSelva")
-	check(plow > 300, "pá: a frente é de aço preto (%d triângulos)" % plow)
+	check(kit > 300, "pá: a frente continua com as cores do kit (%d triângulos)" % kit)
 	check(others == 0, "pá: nada de camuflado nela (%d triângulos)" % others)

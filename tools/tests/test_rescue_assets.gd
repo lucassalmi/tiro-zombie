@@ -40,6 +40,22 @@ func _test_models() -> void:
 			check(z > 14.0 and z < 16.0, "o corpo tem 14 a 16 m de nariz a cauda (%.2f)" % z)
 		var paint := material_named(h, "Tex_0018_1_dds")
 		check_jungle_camo(paint.albedo_texture if paint != null else null, "helicóptero")
+		# as letras e plaquinhas do pacote continuam, mas sem retângulo quase branco saltando do camuflado
+		var decals := material_named(h, "Material__3")
+		check(decals != null, "o helicóptero tem as letras")
+		if decals != null:
+			var img := decals.albedo_texture.get_image()
+			if img.is_compressed():
+				img.decompress()
+			var bright := 0.0
+			var drawn := 0
+			for y in img.get_height():
+				for x in img.get_width():
+					var c := img.get_pixel(x, y)
+					if c.a > 0.5:
+						drawn += 1
+						bright = maxf(bright, c.get_luminance())
+			check(drawn > 1000 and bright <= 0.29, "letras e plaquinhas discretas (%d pontos, o mais claro %.2f)" % [drawn, bright])
 		h.queue_free()
 	var jet := load(DIR + "f35_camo_selva.glb") as PackedScene
 	check(jet != null, "o caça carrega")

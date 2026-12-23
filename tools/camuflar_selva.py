@@ -23,7 +23,9 @@ OLIVE, BROWN, SAND, BLACK = [np.array(c, np.float32) for c in ((.27, .31, .19), 
 GEAR = np.array((.22, .245, .15), np.float32)
 # tamanho da mancha (metros): parecido nos veículos, menor na farda
 SCALE_SOLDIER, SCALE_CAR, SCALE_AIR = 0.11, 0.95, 1.3
-CLOTH_GAIN, GEAR_GAIN = 1.3, 1.2   # a farda um pouco mais clara, para o soldado não sumir no mato de dia
+# o marrom da farda um pouco mais acinzentado que o dos veículos: no sol quente, no boneco, o da foto virava caramelo
+SOLDIER_BROWN = np.array((.25, .222, .175), np.float32)
+CLOTH_GAIN, GEAR_GAIN = 1.0, 0.95  # os tons da prévia aprovada, sem clarear; o equipamento um passo abaixo do pano
 EDGE = 0.012       # passagem de um tom ao outro (no ruído), para a borda não serrilhar
 
 
@@ -50,11 +52,11 @@ def _blob(p):
     p = p + (warp - .5) * 1.1
     return _noise(p) * .72 + _noise(p * 3.1) * .28
 
-def camo(pos, scale):
+def camo(pos, scale, brown=BROWN):
     """O tom (sRGB) de cada ponto de pos (N x 3, metros)."""
     p = pos.astype(np.float64) * np.array([1.0, 1.6, 1.0]) / scale
     out = np.tile(OLIVE, (len(p), 1))
-    for tone, at, mul, off in ((BROWN, .55, 1.0, 20), (SAND, .64, 1.3, 50), (BLACK, .62, 1.15, 90)):
+    for tone, at, mul, off in ((brown, .55, 1.0, 20), (SAND, .64, 1.3, 50), (BLACK, .62, 1.15, 90)):
         m = np.clip((_blob(p * mul + off) - at) / EDGE + .5, 0, 1)[:, None].astype(np.float32)
         out = out * (1 - m) + tone * m
     return out
@@ -207,7 +209,7 @@ def soldier():
             soft = Image.fromarray((flat * 255).astype(np.uint8)).filter(ImageFilter.MedianFilter(9)).filter(ImageFilter.GaussianBlur(2))
             fold = np.asarray(soft, np.float32) / 255
             shade = np.clip(fold / np.median(fold[fabric]), .35, 1.4)[fabric]
-            out[fabric] = np.minimum(camo(pos[fabric], SCALE_SOLDIER) * shade[:, None] * CLOTH_GAIN, SAND * 1.15)   # a areia não estoura
+            out[fabric] = np.minimum(camo(pos[fabric], SCALE_SOLDIER, SOLDIER_BROWN) * shade[:, None] * CLOTH_GAIN, SAND)   # a areia não estoura
         for k, is_fabric in enumerate(fabric_part):
             own = label == k + 1
             if is_fabric or not own.any():
@@ -251,12 +253,24 @@ def paint_air(doc, views, image, original, material, dark, light_at, fmt):
     out[at] = rgb[at] * (1 - paint[at][:, None]) + tone * paint[at][:, None]
     set_image(doc, views, image, out, fmt)
 
+def dim_decals(doc, views, material, ceiling=.27):
+    """As letras e plaquinhas do pacote (imagem com transparência) continuam, mas as claras viravam retângulos quase
+    brancos no camuflado (no azul ficavam escuras): nenhum ponto passa de ceiling."""
+    pbr = next(m for m in doc["materials"] if m["name"] == material)["pbrMetallicRoughness"]
+    image = doc["textures"][pbr["baseColorTexture"]["index"]]["source"]
+    rgba = np.array(image_of(doc, views, image).convert("RGBA"))
+    rgba[..., :3] = np.minimum(rgba[..., :3], int(ceiling * 255))
+    out = io.BytesIO()
+    Image.fromarray(rgba).save(out, "PNG")
+    views[doc["images"][image]["bufferView"]] = out.getvalue()
+
 def helicopter():
     doc, views = read_glb(git_bytes("helicoptero"))
     image = next(n for n, i in enumerate(doc["images"]) if i["name"].startswith("uh1y_fora"))
     doc["images"][image]["name"] = "uh1y_fora_camo_selva"
     paint_air(doc, views, image, DOWN / "resgate-helicoptero/uh-1y-venom/textures/Tex_0018_1_dds_baseColor.png",
         "Tex_0018_1_dds", .08, .18, "PNG")
+    dim_decals(doc, views, "Material__3")
     write_glb(ROOT / "assets/resgate/uh1y_camo_selva.glb", doc, views)
 
 def jet():
@@ -386,16 +400,12 @@ def truck():
     color = atlas[(mid[:, 1] * atlas.shape[0]).astype(int), (mid[:, 0] * atlas.shape[1]).astype(int)]
     painted = (color[:, None, :] == np.array(TRUCK_PAINT)[None]).all(2).any(1)
     camo_material = len(doc["materials"]) - 1
-    # a pá de aço da frente (a chapa inclinada com rebites e a lâmina com nervuras) é toda preta (pedido do Lucas, 23/12)
+    # a pá de aço da frente (a chapa inclinada com rebites e a lâmina com nervuras) fica na cor original do pacote
+    # (decisão final do Lucas, 23/12)
     plow = plow_of(index, position)
-    # puxado um pouco para o azul e meio metálico: com o sol quente do jogo, um preto neutro fosco fica marrom
-    doc["materials"].append({"name": "PaPreta", "doubleSided": True, "pbrMetallicRoughness":
-        {"baseColorFactor": [.012, .016, .027, 1], "metallicFactor": .6, "roughnessFactor": .5}})
     camo_prim, rgb = new_primitive(doc, views, body, index[painted & ~plow], size, camo_material)
-    plow_prim = {"attributes": dict(body["attributes"]), "material": len(doc["materials"]) - 1,
-        "indices": add_accessor(doc, views, index[plow].reshape(-1, 1), "SCALAR", 5125, 34963)}
-    body["indices"] = add_accessor(doc, views, index[~painted & ~plow].reshape(-1, 1), "SCALAR", 5125, 34963)
-    mesh["primitives"] += [camo_prim, plow_prim]
+    body["indices"] = add_accessor(doc, views, index[~painted | plow].reshape(-1, 1), "SCALAR", 5125, 34963)
+    mesh["primitives"].append(camo_prim)
     doc["bufferViews"].append({"buffer": 0, "byteLength": 0})
     views.append(b"")
     doc["images"].append({"name": "CamoSelva", "mimeType": "image/png", "bufferView": len(views) - 1})
