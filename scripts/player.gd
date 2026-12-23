@@ -15,6 +15,7 @@ const SLIDE_SPEED := 12.0
 const SLIDE_TIME := 0.8
 const ACCEL := 45.0
 const GUN_HEIGHT := 1.35
+const BODY_RADIUS := 0.35
 const PHASE_HEAL := 30.0 # vida extra na pausa entre fases
 const PUSH_DECAY := 20.0 # m/s² que um empurrão perde (14 m/s levam uns 4,9 m)
 const SHOT_RANGE := 70.0
@@ -91,7 +92,7 @@ func _ready() -> void:
 	_fill_arsenal()
 	var shape := CollisionShape3D.new()
 	var cap := CapsuleShape3D.new()
-	cap.radius = 0.35
+	cap.radius = BODY_RADIUS
 	cap.height = 1.8
 	shape.shape = cap
 	shape.position.y = 0.9
@@ -330,6 +331,10 @@ func _move_with_push(delta: float) -> void:
 		_push = _push.move_toward(Vector3.ZERO, PUSH_DECAY * delta)
 		_wind = Vector3.ZERO
 	global_position.y = 0.0
+	# Espremido pela horda numa quina, o corpo a corpo vence o muro e o soldado saía do mapa: aqui ele nunca passa da face.
+	var limit := ArenaLayout.HALF_SIZE - BODY_RADIUS
+	global_position.x = clampf(global_position.x, -limit, limit)
+	global_position.z = clampf(global_position.z, -limit, limit)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if dead or controls_locked:
