@@ -1,6 +1,7 @@
 extends "res://tools/tests/test_base.gd"
 ## Granadas na luta com os dois chefes: o soldado luta com exatamente 3, as que passam ficam guardadas e voltam
-## quando o chefe morre (no máximo 6), inclusive as pegas do chão no meio da luta. Morrer não deixa sobra.
+## quando o chefe morre (no máximo 6). A pega do chão no meio da luta vai para a mão até 3; com 3, vai para a guarda.
+## Morrer não deixa sobra.
 ## Rodar com: --fixed-fps 60
 
 const DT := 1.0 / 60.0
@@ -126,14 +127,18 @@ func _test_arrive_and_spend(n: int) -> void:
 			check(p.grenades == after, "%s: trocar de fase não devolve em dobro (%d)" % [tag, p.grenades])
 
 func _test_pickup(n: int) -> void:
-	# com espaço: chegou com 4, gasta 2 e pega uma, que vai para a guarda
+	# com menos de 3 vai direto para a mão; a quarta vai para a guarda
 	var b := await _fight(n, 4)
 	_spend(2)
+	for hand in [2, 3]:
+		await _pick_one()
+		check(p.grenades == hand, "fase %d: a pega na luta vai para a mão (%d)" % [n, p.grenades])
+		check(_message() == "+1 GRANADA", "fase %d: aviso de sempre (%s)" % [n, _message()])
 	await _pick_one()
-	check(p.grenades == 1, "fase %d: a pega na luta não vai para a mão (%d)" % [n, p.grenades])
+	check(p.grenades == 3, "fase %d: na luta a mão nunca passa de 3 (%d)" % [n, p.grenades])
 	check(_message() == STORED, "fase %d: aviso próprio (%s)" % [n, _message()])
 	_kill_boss(b)
-	check(p.grenades == 3, "fase %d: 1 na mão + 2 guardadas (%d)" % [n, p.grenades])
+	check(p.grenades == 5, "fase %d: 3 na mão + 2 guardadas (%d)" % [n, p.grenades])
 	# chegou com 0: só a pega do chão é guardada
 	b = await _fight(n, 0)
 	await _pick_one()
