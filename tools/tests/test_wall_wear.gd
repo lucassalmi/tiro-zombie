@@ -29,6 +29,9 @@ func _initialize() -> void:
 			var color: Color = (p.material_override as ShaderMaterial).get_shader_parameter("color")
 			check(color.v > mean.v + 0.12, "a poeira é mais clara que o muro, senão some nele (%.2f, muro %.2f)" % [color.v, mean.v])
 			check((p.mesh as QuadMesh).size.x >= 0.7 and p.amount >= 9 and p.lifetime >= 0.8, "nuvem grande o bastante e que dura")
+		elif p.gravity.y < -10.0: # as lascas
+			check(not p.mesh is BoxMesh and p.mesh.get_aabb().get_longest_axis_size() <= 0.1, "a lasca é um caco torto e pequeno, não um bloco (%s)" % p.mesh.get_aabb().size)
+			check(p.get_instance_shader_parameter("shard") == 1.0, "cada lasca sai com um formato e um giro")
 	fx.queue_free()
 	await process_frame
 	finish()

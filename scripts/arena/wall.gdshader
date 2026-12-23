@@ -65,7 +65,9 @@ void fragment() {
 	vec2 nm = textureGrad(normal_tex, second ? uv_b : uv_a, dFdx(base) * scale, dFdy(base) * scale).rg * 2.0 - 1.0; // 4
 	vec4 mid = texture(wear_tex, q / 4.3 + vec2(0.37, 0.11)); // 5
 	vec4 fine = texture(wear_tex, q / 1.1 + vec2(0.55, 0.29)); // 6
-	vec4 drip = texture(wear_tex, vec2(along / 1.9, h / 15.0 + 0.53)); // 7: riscos em pé
+	// 7: riscos em pé. O ruído é lido em diagonal (o along * 0.201): a cada volta de 1,9 m cai em outra linha dele e
+	// os riscos não se repetem. O fine entorta um pouco os lados.
+	vec4 drip = texture(wear_tex, vec2(along / 1.9 + (fine.b - 0.5) * 0.03, h / 15.0 + 0.53 + along * 0.201));
 	vec4 run = texture(wear_tex, vec2(along / 13.0, 0.41)); // 8: o que muda só ao longo do muro
 
 	// concreto cinza, com os torrões de sujeira da textura mais apagados
@@ -108,10 +110,12 @@ void fragment() {
 		col = mix(col, col * 1.3, smoothstep(0.66, 0.85, drip.g) * fall * 0.6); // o sal branco que a água deixa
 		col *= 1.0 - 0.35 * smoothstep(wall_height - 0.24, wall_height, h + (fine.g - 0.5) * 0.2);
 
-		// ferrugem escorrida, em poucos lugares
-		float zone = smoothstep(0.7, 0.84, run.r);
-		float rust = zone * smoothstep(0.45, 0.75, drip.b) * smoothstep(wall_height - 1.25, wall_height - 0.2, h);
-		col = mix(col, eye(0.42, 0.27, 0.17) * grain, rust * 0.65);
+		// ferrugem escorrida, em poucos lugares: afina e se desfaz descendo, com a beirada e o tom irregulares
+		float zone = smoothstep(0.75, 0.87, run.r);
+		float bleed = drip.b + (fine.r - 0.5) * 0.45 + (mid.g - 0.5) * 0.25 - (wall_height - h) * 0.3;
+		float rust = zone * smoothstep(0.52, 0.78, bleed) * mix(0.55, 1.0, smoothstep(0.2, 0.75, fine.a));
+		vec3 oxide = mix(eye(0.25, 0.18, 0.13), eye(0.44, 0.29, 0.18), smoothstep(0.25, 0.75, fine.g));
+		col = mix(col, oxide * grain, rust * 0.8);
 
 		// umidade subindo do chão e limo discreto
 		float line = 0.12 + run.b * 0.4 + (mid.b - 0.5) * 0.22 + (fine.g - 0.5) * 0.1;

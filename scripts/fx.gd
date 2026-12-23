@@ -12,7 +12,7 @@ const HOT_SPOT_METAL := 0.38 # lado, em metros
 const HOT_SPOT_STONE := 0.2
 const STONE_LIGHT := Color(1.0, 0.95, 0.88) # no muro o clarão é quase branco, nada de laranja
 # O que sai do muro: tons em volta da cor média dele (WallMaterial.MEAN), pintados com a hora do dia na batida
-const CHIP_TONES: Array[float] = [0.6, 1.2, 1.55]
+const CHIP_TONES: Array[float] = [0.6, 1.0, 1.35]
 const GRAIN_TONES: Array[float] = [1.2, 1.4, 1.6]
 const DUST_TONE := 1.5 # o pó de dentro do concreto é bem mais claro que a face suja: na cor do muro a nuvem sumia nele
 const WARM_AT := Vector3(0.0, -8.0, 0.0)
@@ -365,17 +365,37 @@ func _make_dust() -> CPUParticles3D:
 
 func _make_chips() -> CPUParticles3D:
 	_ensure_chip_mat()
-	var chips := _emitter("lasca", Vector3(0.055, 0.1, 0.05), _chip_mat, 24, 0.7)
+	if not _meshes.has("lasca"):
+		_meshes["lasca"] = _shard_mesh()
+	var chips := _emitter("lasca", Vector3.ONE, _chip_mat, 28, 0.7)
+	chips.set_instance_shader_parameter("shard", 1.0)
 	chips.color_initial_ramp = _chip_ramp
 	chips.lifetime_randomness = 0.3
 	chips.spread = 65.0
 	chips.initial_velocity_min = 1.2
 	chips.initial_velocity_max = 4.5
 	chips.gravity = Vector3(0, -11, 0)
-	chips.particle_flag_align_y = true # cada caco aponta para onde voa: não saem todos quadradinhos iguais
-	chips.scale_amount_min = 0.6
-	chips.scale_amount_max = 1.4
+	chips.scale_amount_min = 0.65
+	chips.scale_amount_max = 1.35
 	return chips
+
+## Um caco de concreto: oito faces tortas e chatas, nenhuma paralela à outra (o wall_chips.gdshader ainda estica e
+## gira cada um).
+func _shard_mesh() -> ArrayMesh:
+	var x: Array[Vector3] = [Vector3(0.038, 0.006, 0.004), Vector3(-0.026, 0.014, -0.006)]
+	var y: Array[Vector3] = [Vector3(0.008, 0.044, -0.004), Vector3(-0.012, -0.032, 0.008)]
+	var z: Array[Vector3] = [Vector3(0.002, -0.004, 0.024), Vector3(-0.008, 0.008, -0.014)]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(-1) # faces chatas
+	for i in 8:
+		var face: Array[Vector3] = [x[i & 1], y[(i >> 1) & 1], z[(i >> 2) & 1]]
+		if ((i & 1) + ((i >> 1) & 1) + ((i >> 2) & 1)) % 2 == 0:
+			face = [face[0], face[2], face[1]] # a face de fora é a que se vê no sentido do relógio
+		for v in face:
+			st.add_vertex(v)
+	st.generate_normals()
+	return st.commit()
 ## `t` é a boca do cano (-Z = para onde ele aponta); `kind` é o da arma ("pistol", "rifle" ou "shotgun").
 ## Com `muzzle`, o clarão e a luz andam com a boca enquanto acesos (o giro fica o do tiro) e a fumacinha do fim
 ## da rajada sai de onde ela estiver.
