@@ -12,7 +12,8 @@ static func retry_phase(died_in: int) -> int:
 static func save(phase: int, main: Node) -> void:
 	_saved[phase] = {
 		"money": main.shop.money, "owned": main.shop.owned.duplicate(),
-		"primary": main.player.primary, "pistol_level": main.player.pistol_level,
+		"primaries": main.player.primaries.duplicate(), "primary": main.player.primary,
+		"extra_slot": main.shop.extra_slot, "pistol_level": main.player.pistol_level,
 		"grenades": main.player.grenades, "kills": main.kills, "time": main.campaign.time,
 	}
 
@@ -24,7 +25,8 @@ static func restore(phase: int, main: Node) -> void:
 	main.shop.money = had["money"]
 	main.shop.owned.assign(had["owned"])
 	main.player.pistol_level = had["pistol_level"]
-	main.player.give_primary(had["primary"])
+	main.shop.extra_slot = had["extra_slot"]
+	main.player.set_primaries(had["primaries"], had["primary"])
 	main.player.grenades = had["grenades"]
 	main.kills = had["kills"]
 	main.campaign.time = had["time"]

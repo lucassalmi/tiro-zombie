@@ -13,6 +13,7 @@ func _initialize() -> void:
 	_test_card_state()
 	_test_buy()
 	_test_pistol()
+	_test_slot()
 	_test_wait()
 	_test_texts()
 	finish()
@@ -96,6 +97,21 @@ func _test_pistol() -> void:
 	check(s.pistol_state(0, 7) == "upgrade", "quem não comprou o nível 1 ainda compra na loja 7")
 	check(s.pistol_state(2, 7) == "max" and not s.pay_pistol_upgrade(2, 7) and s.money == 1500, "no nível 2 não há mais o que comprar")
 
+## O segundo espaço de arma principal: preço, fase e qual espaço as compras trocam.
+func _test_slot() -> void:
+	check(Shop.SLOT_PRICE == 1000 and Shop.SLOT_PHASE == 3, "o espaço custa $1.000 e chega na loja da fase 3")
+	var s := Shop.new()
+	check(not s.extra_slot and s.slot == 0, "começa sem o espaço")
+	s.money = 5000
+	check(s.slot_state(2) == "" and not s.buy_slot(2) and s.money == 5000 and not s.extra_slot, "antes da fase 3 não está à venda")
+	s.money = 999
+	check(s.slot_state(3) == "poor" and not s.buy_slot(3) and s.money == 999 and not s.extra_slot and s.slot == 0, "sem dinheiro, nada muda")
+	s.money = 1500
+	check(s.slot_state(3) == "buy" and s.buy_slot(3), "compra o espaço")
+	check(s.money == 500 and s.extra_slot and s.slot == 1, "cobra 1000 e escolhe o espaço novo (%d)" % s.money)
+	s.money = 5000
+	check(s.slot_state(3) == "owned" and not s.buy_slot(3) and s.money == 5000, "comprar de novo não cobra")
+
 func _test_wait() -> void:
 	check(Shop.MAX_WAIT == 5.0, "espera máxima de 5 s (%.1f)" % Shop.MAX_WAIT)
 	check(not Shop.ready_to_open(3.4, 0) and Shop.ready_to_open(3.5, 0), "espera pelo menos 3,5 s")
@@ -116,6 +132,18 @@ func _test_texts() -> void:
 	_say(Shop.card_button_text("poor", "bullpup"), "SEM $ SUFICIENTES")
 	_say(Shop.card_button_text("equipped", "ak"), "EQUIPADA")
 	_say(Shop.card_button_text("equip", "rifle"), "EQUIPAR")
+	_say(Shop.card_button_text("equipped", "ak", 1), "ARMA 1")
+	_say(Shop.card_button_text("equipped", "ak", 2), "ARMA 2")
+	_say(Shop.card_button_text("equip", "ak", 0), "EQUIPAR")
+	_say(Shop.slot_title(0), "ARMA 1")
+	_say(Shop.slot_key(0), "TECLA 2")
+	_say(Shop.slot_key(1), "TECLA 3")
+	_say(Shop.SLOT_OFFER, "LEVE MAIS UMA")
+	_say(Shop.SLOT_OFFER_LINE, "2 principais + a pistola")
+	_say(Shop.SLOT_EMPTY, "ESCOLHA UMA ARMA")
+	_say(Shop.SLOT_REPLACE, "TROCAR ESTA")
+	_say(Shop.slot_button_text("buy"), "COMPRAR $1.000")
+	_say(Shop.slot_button_text("poor"), "SEM $ SUFICIENTES")
 	_say(Shop.pistol_line(0), "sempre com você · dano 34")
 	_say(Shop.pistol_line(1), "sempre com você · nível 1 · dano 38")
 	_say(Shop.pistol_action_text("upgrade", 0), "MELHORAR $800")

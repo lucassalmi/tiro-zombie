@@ -9,6 +9,9 @@ const WIDE := 4 # até 4 cartões numa fileira; mais que isso, duas fileiras de 
 const NARROW := 3
 # depois de MELHORAR, o botão do próximo nível nasce no mesmo lugar: ignora o segundo clique de um clique duplo
 const UPGRADE_GUARD := 0.6
+const SLOTS_AT := Vector2(46.9, 2.1) # os quadros das duas armas, entre a fita (e o subtítulo) e o dinheiro
+# sem class_name de propósito: o Jogar.bat só lista as classes na primeira vez (cópia já preparada não abriria)
+const ShopSlots := preload("res://scripts/shop/shop_slots.gd")
 
 var main: Node
 var cards: Array[ShopCard] = []
@@ -21,6 +24,7 @@ var title_tape: Control
 var subtitle_box: Control
 var money_box: Control
 var pistol_box: Control
+var slots: ShopSlots # null antes da loja que vende o segundo espaço
 var _content: Control
 var _upgrade_wait := 0.0
 
@@ -66,6 +70,7 @@ func build(vs: Vector2) -> void:
 	var left := (vs.x - 100.0 * u) * 0.5 # em telas mais largas o desenho fica no meio
 	_build_title(u, left)
 	_build_money(u, left)
+	_build_slots(u, left)
 	_build_cards(u, left)
 	_build_pistol(u, left, vs.y)
 	_build_next(u, left, vs.y)
@@ -99,6 +104,15 @@ func _build_money(u: float, left: float) -> void:
 	_content.add_child(money_box)
 	money_box.position = Vector2(left + 97.0 * u - money_box.get_combined_minimum_size().x, 2.4 * u)
 
+func _build_slots(u: float, left: float) -> void:
+	slots = null
+	if main.shop.slot_state(main.campaign.phase) == "":
+		return
+	slots = ShopSlots.new()
+	_content.add_child(slots)
+	slots.setup(main, u)
+	slots.position = Vector2(left + SLOTS_AT.x * u, SLOTS_AT.y * u)
+
 func _build_cards(u: float, left: float) -> void:
 	cards.clear()
 	var phase: int = main.campaign.phase
@@ -115,7 +129,9 @@ func _build_cards(u: float, left: float) -> void:
 	for id in ids:
 		var card := ShopCard.new()
 		grid.add_child(card)
-		card.setup(id, main.shop.card_state(id, phase, main.player.primary), Shop.is_new(id, phase), width, u, columns == NARROW)
+		var held: int = main.player.primaries.find(id)
+		var number := held + 1 if main.shop.extra_slot else 0
+		card.setup(id, main.shop.card_state(id, phase, id if held >= 0 else ""), Shop.is_new(id, phase), width, u, columns == NARROW, number)
 		match card.state:
 			"buy":
 				card.button.pressed.connect(func() -> void: main.shop_buy(id))

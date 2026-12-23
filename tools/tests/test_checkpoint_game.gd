@@ -42,6 +42,8 @@ func _finish_phase() -> void:
 	var z: Zombie = get_nodes_in_group("zombies")[0]
 	main.campaign.phase_kills = main.campaign.goal() - 1
 	main._on_zombie_killed(z)
+	if main.campaign.state == "boss": # fases com chefe: dá a luta por vencida
+		main._on_fight_over()
 	for other in get_nodes_in_group("zombies"):
 		other.remove_from_group("zombies")
 		other.queue_free()
@@ -139,5 +141,42 @@ func _initialize() -> void:
 	await _frames(3)
 	check(main.campaign.phase == 1 and main.shop.money == 0 and not main.shop_open, "depois da vitória, partida nova na fase 1")
 
+	await _check_slot_checkpoint()
+
 	DirAccess.remove_absolute(TMP)
 	finish()
+
+## Na loja 3, compra o segundo espaço e a AK.
+func _buy_slot_and_ak() -> void:
+	check(main.campaign.phase == 3 and main.shop.money == 3000, "na loja 3 com $3.000 (fase %d, %d)" % [main.campaign.phase, main.shop.money])
+	check(not main.shop.extra_slot and p.primaries == (["rifle"] as Array[String]), "chega sem o espaço (%s)" % str(p.primaries))
+	check(main.shop_buy_slot() and main.shop_buy("ak"), "comprou o espaço e a AK")
+
+## Morrer devolve o espaço e as duas armas, ou tira o espaço comprado depois.
+func _check_slot_checkpoint() -> void:
+	var both: Array[String] = ["rifle", "ak"]
+	if main.in_menu: # depois da vitória o menu abre
+		main._on_menu_play()
+	await _finish_phase() # fase 1
+	await _next_phase()
+	await _finish_phase() # fase 2
+	_buy_slot_and_ak()
+	await _next_phase()
+	await _finish_phase() # fase 3
+	await _next_phase()
+	check(main.campaign.phase == 4, "está na fase 4")
+	await _die_and_retry()
+	await _until_shop()
+	check(main.campaign.phase == 3 and not main.shop.owned.has("ak"), "morreu na 4, volta à loja 3 sem a AK")
+	_buy_slot_and_ak()
+	await _next_phase()
+	await _finish_phase() # fase 3
+	await _next_phase()
+	await _finish_phase() # fase 4
+	await _next_phase()
+	check(main.campaign.phase == 5, "está na fase 5")
+	await _die_and_retry()
+	await _until_shop()
+	check(main.campaign.phase == 4 and main.shop.extra_slot, "morreu na 5, volta à loja 4 com o espaço")
+	check(p.primaries == both and p.primary == "ak" and p.weapon == "ak", "e com as duas armas (%s, %s)" % [str(p.primaries), p.primary])
+	check(main.shop.slot == 0, "com os dois cheios a loja abre no espaço 1")

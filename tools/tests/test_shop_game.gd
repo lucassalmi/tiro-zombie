@@ -75,6 +75,7 @@ func _initialize() -> void:
 	_test_start()
 	await _test_phase_done_and_wait()
 	await _test_buy_and_equip()
+	await _test_slot()
 	await _test_close()
 	await _test_double_click_next()
 	await _test_crawlers()
@@ -127,6 +128,47 @@ func _test_buy_and_equip() -> void:
 	shop.money = 5000
 	check(not main.shop_upgrade_pistol() and p.pistol_level == 1 and shop.money == 5000, "o nível 2 só na fase 7")
 	shop.money = 0
+
+## O segundo espaço: comprar, escolher qual trocar, comprar e equipar em cada um.
+func _test_slot() -> void:
+	var shop: Shop = main.shop
+	var rifle_ak: Array[String] = ["rifle", "ak"]
+	main.campaign.phase = 3
+	shop.money = 0
+	changed = 0
+	check(not main.shop_buy_slot() and changed == 0 and not shop.extra_slot, "sem dinheiro não vende o espaço")
+	check(not main.shop_pick_slot(1) and not main.shop_pick_slot(0) and shop.slot == 0, "não escolhe espaço que não existe nem o já escolhido")
+	shop.money = 1000
+	sounds.clear()
+	check(main.shop_buy_slot() and shop.money == 0 and changed == 1 and sounds.has("pickup"), "compra o espaço, com o som")
+	check(shop.slot == 1 and p.primaries == (["rifle"] as Array[String]), "o espaço novo fica escolhido e vazio")
+	check(not main.shop_buy_slot() and changed == 1, "comprar de novo não faz nada")
+	check(main.shop_equip("shotgun") and p.primaries == (["rifle", "shotgun"] as Array[String]), "equipar no espaço vazio o preenche (%s)" % str(p.primaries))
+	p.set_primaries(["rifle"])
+	shop.money = 2000
+	check(main.shop_buy("ak") and p.primaries == rifle_ak and p.weapon == "ak", "a compra vai para o espaço 2 e deixa a 1 (%s)" % str(p.primaries))
+	sounds.clear()
+	check(main.shop_pick_slot(0) and shop.slot == 0 and sounds.has("click"), "escolhe o espaço 1, com o som")
+	check(not main.shop_equip("ak") and p.primaries == rifle_ak, "a arma levada não equipa no outro espaço")
+	check(not main.shop_equip("rifle"), "nem a que já está no espaço")
+	check(not main.shop_buy("ak") and p.primaries == rifle_ak, "a arma levada não se compra de novo")
+	check(main.shop_equip("shotgun") and p.primaries == (["shotgun", "ak"] as Array[String]), "equipar no 1 troca só a 1 (%s)" % str(p.primaries))
+	check(main.shop_pick_slot(1) and main.shop_equip("rifle") and p.primaries == (["shotgun", "rifle"] as Array[String]), "e no 2 só a 2 (%s)" % str(p.primaries))
+	main.close_shop()
+	main.campaign.enter_shop()
+	main.open_shop()
+	check(shop.slot == 0, "com os dois cheios a loja abre no espaço 1")
+	p.set_primaries(["shotgun"])
+	main.close_shop()
+	main.campaign.enter_shop()
+	main.open_shop()
+	check(shop.slot == 1, "com o espaço comprado e vazio a loja abre no 2")
+	shop.extra_slot = false
+	shop.slot = 0
+	shop.owned.assign(["rifle", "shotgun"])
+	p.set_primaries(["rifle"])
+	main.campaign.phase = 2
+	closed = 0 # a loja fica aberta, como o _test_close espera
 
 ## Fechar começa a contagem, apaga o aviso e o clique não vira tiro.
 func _test_close() -> void:

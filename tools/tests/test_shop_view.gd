@@ -3,7 +3,9 @@ extends "res://tools/tests/test_base.gd"
 ## Rodar com: --fixed-fps 60
 
 # as três do plano e duas janelas baixas, de quando se arrasta a borda
-const SIZES := [Vector2(1600, 900), Vector2(1280, 720), Vector2(2560, 1080), Vector2(1280, 600), Vector2(1920, 500)]
+const SIZES := [Vector2(1600, 900), Vector2(1280, 720), Vector2(1920, 1080), Vector2(2560, 1080), Vector2(1280, 600), Vector2(1920, 500)]
+
+const ShopSlots := preload("res://scripts/shop/shop_slots.gd")
 
 var main: Node
 var p: Player
@@ -42,6 +44,9 @@ func _initialize() -> void:
 	await _test_clicks()
 	await _test_double_click()
 	await _test_sizes()
+	await _test_slots()
+	await _test_slot_sizes()
+	await _test_replace()
 	_test_close()
 	main.queue_free()
 	await process_frame
@@ -162,3 +167,138 @@ func _test_sizes() -> void:
 func _test_close() -> void:
 	view.next_button.pressed.emit()
 	check(not view.visible and not main.shop_open, "PRÓXIMA FASE fecha a loja")
+
+## Os quadros "ARMA 1" e "ARMA 2": quando aparecem, o que mostram e o clique.
+func _test_slots() -> void:
+	var shop: Shop = main.shop
+	main.close_shop()
+	main.start_at_shop(2)
+	await _until_open()
+	check(view.slots == null, "antes da loja da fase 3 não há quadros")
+	main.close_shop()
+	main.start_at_shop(3)
+	await _until_open()
+	shop.extra_slot = false
+	shop.owned.assign(["rifle"])
+	p.set_primaries(["rifle"])
+	shop.money = 900
+	main.shop_changed.emit()
+	await _frames(2)
+	check(view.slots != null and view.slots.boxes.size() == 2, "dois quadros na loja 3")
+	check(_texts(view.slots.boxes[0]) == ["ARMA 1", "TECLA 2", "M4"], "quadro 1: %s" % [_texts(view.slots.boxes[0])])
+	check(_texts(view.slots.boxes[1]) == ["ARMA 2", "TECLA 3", "LEVE MAIS UMA", "2 principais + a pistola"], "quadro 2 à venda: %s" % [_texts(view.slots.boxes[1])])
+	check(view.slots.buy_button.disabled and view.slots.buy_button.text == "SEM $ SUFICIENTES", "sem dinheiro o botão fica apagado")
+	check(not view.slots.is_picked(0) and not view.slots.is_picked(1), "com um espaço só, nenhum quadro é marcado")
+	check(_card("rifle").button.text == "EQUIPADA", "sem o espaço o cartão diz EQUIPADA")
+	shop.money = 3000
+	main.shop_changed.emit()
+	await _frames(2)
+	check(view.slots.buy_button.text == "COMPRAR $1.000" and not view.slots.buy_button.disabled, "botão de comprar o espaço")
+	await _click(view.slots.buy_button.get_global_rect().get_center())
+	await _frames(2)
+	check(shop.extra_slot and shop.money == 2000 and shop.slot == 1, "o clique compra o espaço (%d)" % shop.money)
+	check(view.slots.buy_button == null and view.slots.is_picked(1) and not view.slots.is_picked(0), "o quadro 2 fica escolhido")
+	check(_texts(view.slots.boxes[1]) == ["ARMA 2", "TECLA 3", "ESCOLHA UMA ARMA"], "quadro 2 vazio: %s" % [_texts(view.slots.boxes[1])])
+	check(_card("rifle").button.text == "ARMA 1" and _card("rifle").button.disabled, "a M4 vira ARMA 1 (%s)" % _card("rifle").button.text)
+	_card("ak").button.pressed.emit()
+	await _frames(2)
+	check(_texts(view.slots.boxes[1]) == ["ARMA 2", "TROCAR ESTA", "AK-47"], "quadro 2 com a AK: %s" % [_texts(view.slots.boxes[1])])
+	check(_card("ak").button.text == "ARMA 2" and _card("ak").state == "equipped" and _card("rifle").button.text == "ARMA 1", "os cartões dizem o espaço")
+	await _click(view.slots.boxes[0].get_global_rect().get_center())
+	await _frames(2)
+	check(shop.slot == 0 and view.slots.is_picked(0) and not view.slots.is_picked(1), "clicar no quadro 1 o escolhe (%d)" % shop.slot)
+	await _click(view.slots.boxes[1].get_global_rect().get_center())
+	await _frames(2)
+	check(shop.slot == 1 and view.slots.is_picked(1), "e no 2")
+	var buttons := view.find_children("*", "Button", true, false)
+	check(buttons.all(func(b: Button) -> bool: return b.focus_mode == Control.FOCUS_NONE), "Enter e Espaço não apertam os quadros")
+
+## Os textos escritos dentro de um quadro, na ordem.
+func _texts(box: Control) -> Array:
+	return box.find_children("*", "Label", true, false).map(func(l: Label) -> String: return l.text)
+
+## Nada sai da tela nem se cobre com os nomes mais compridos nos dois espaços e 6 cartões.
+func _test_slot_sizes() -> void:
+	var shop: Shop = main.shop
+	main.close_shop()
+	main.start_at_shop(7)
+	await _until_open()
+	shop.owned.assign(Weapons.PRIMARIES)
+	shop.money = 14500
+	main.shop_reward = 4000 # o subtítulo mais comprido
+	var cases := [
+		["combate e bullpup grande", true, ["shotgun_combat", "bullpup_big"]],
+		["bullpup grande e combate", true, ["bullpup_big", "shotgun_combat"]],
+		["espaço vazio", true, ["shotgun_combat"]],
+		["à venda", false, ["shotgun_combat"]],
+	]
+	for case in cases:
+		shop.extra_slot = case[1]
+		shop.slot = 0
+		p.set_primaries(case[2])
+		for vs in SIZES:
+			view.build(vs)
+			await _frames(2)
+			var u := minf(HudStyle.scale_for(vs) * ShopView.DESIGN_U, minf(vs.x / 100.0, vs.y / ShopView.DESIGN_HEIGHT))
+			var who := "%s, %s" % [case[0], vs]
+			var boxes := {"fita": view.title_tape, "dinheiro": view.money_box, "pistola": view.pistol_box, "PRÓXIMA FASE": view.next_button, "subtítulo": view.subtitle_box, "quadro 1": view.slots.boxes[0], "quadro 2": view.slots.boxes[1]}
+			for c in view.cards:
+				boxes[c.id] = c
+			check(view.cards.size() == 6, "%s: 6 cartões" % who)
+			var screen := Rect2(Vector2.ZERO, vs)
+			var names: Array = boxes.keys()
+			for i in names.size():
+				var r: Rect2 = (boxes[names[i]] as Control).get_global_rect()
+				check(screen.encloses(r), "%s: %s fica dentro da tela %s" % [who, names[i], r])
+				for j in range(i + 1, names.size()):
+					var other: Rect2 = (boxes[names[j]] as Control).get_global_rect()
+					check(not r.intersects(other), "%s: %s não fica em cima de %s (%s x %s)" % [who, names[i], names[j], r, other])
+			for i in 2:
+				var box: Control = view.slots.boxes[i]
+				var r := box.get_global_rect()
+				# o quadro não pode esticar para caber um texto
+				check(r.size.x <= ShopSlots.SIZE.x * u + 1.0 and r.size.y <= ShopSlots.SIZE.y * u + 1.0, "%s: o quadro %d não estica (%s, u %.2f)" % [who, i + 1, r.size, u])
+				var inside: Array[Node] = box.find_children("*", "Label", true, false)
+				if i == 1 and view.slots.buy_button != null:
+					inside.append(view.slots.buy_button)
+				for t: Control in inside:
+					check(r.encloses(t.get_global_rect()), "%s: \"%s\" dentro do quadro %d (%s em %s)" % [who, t.get("text"), i + 1, t.get_global_rect(), r])
+	shop.extra_slot = false
+
+## Com os dois espaços cheios, fica claro qual arma sai: o quadro escolhido diz "TROCAR ESTA".
+func _test_replace() -> void:
+	var shop: Shop = main.shop
+	main.close_shop()
+	main.start_at_shop(4)
+	await _until_open()
+	for case in [[0, ["bullpup", "ak"], "rifle"], [1, ["rifle", "bullpup"], "ak"]]:
+		var slot: int = case[0]
+		shop.extra_slot = true
+		shop.owned.assign(["rifle", "ak"])
+		p.set_primaries(["rifle", "ak"])
+		shop.slot = 1 - slot
+		shop.money = 3000
+		main.shop_changed.emit()
+		await _frames(2)
+		await _click(view.slots.boxes[slot].get_global_rect().get_center())
+		await _frames(2)
+		var other := 1 - slot
+		check(_texts(view.slots.boxes[slot])[1] == "TROCAR ESTA", "o quadro %d, escolhido, diz TROCAR ESTA: %s" % [slot + 1, _texts(view.slots.boxes[slot])])
+		check(_texts(view.slots.boxes[other])[1] == Shop.slot_key(other), "o outro continua com a tecla: %s" % [_texts(view.slots.boxes[other])])
+		for i in 2:
+			var pick: Button = view.slots.pick_buttons[i]
+			check(pick.mouse_default_cursor_shape == Control.CURSOR_POINTING_HAND and pick.get_global_rect().grow(2.0).encloses(view.slots.boxes[i].get_global_rect()), "o quadro %d inteiro é clicável, com a mão" % (i + 1))
+		_card("bullpup").button.pressed.emit()
+		await _frames(2)
+		check(p.primaries == Array(case[1], TYPE_STRING, &"", null), "com o espaço %d escolhido, a Bullpup troca só ele (%s)" % [slot + 1, str(p.primaries)])
+		check(shop.owned.has(case[2]) and _card(case[2]).state == "equip" and _card(case[2]).button.text == "EQUIPAR", "a substituída continua comprada: %s" % _card(case[2]).button.text)
+		_card(case[2]).button.pressed.emit()
+		await _frames(2)
+		check(p.primaries == (["rifle", "ak"] as Array[String]) and shop.money == 0, "e volta de graça (%s, $%d)" % [str(p.primaries), shop.money])
+	p.set_primaries(["rifle"])
+	shop.slot = 1
+	main.shop_changed.emit()
+	await _frames(2)
+	check(_texts(view.slots.boxes[1]) == ["ARMA 2", "TECLA 3", "ESCOLHA UMA ARMA"] and _texts(view.slots.boxes[0])[1] == "TECLA 2", "com o espaço vazio escolhido ninguém diz TROCAR ESTA")
+	shop.extra_slot = false
+	shop.slot = 0

@@ -434,6 +434,8 @@ func open_shop() -> void:
 	shop_open = true
 	Checkpoint.save(campaign.phase, self) # é para cá que se volta se morrer na fase seguinte a esta
 	player.refill_ammo() # o que se gastou na espera volta
+	# espaço comprado e ainda vazio: as compras já vão para ele
+	shop.slot = 1 if shop.extra_slot and player.primaries.size() < Player.MAX_PRIMARIES else 0
 	get_tree().paused = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	shop_opened.emit()
@@ -458,17 +460,34 @@ func close_shop() -> void:
 	shop_closed.emit()
 
 func shop_buy(id: String) -> bool:
-	if not shop.buy(id, campaign.phase):
+	if player.primaries.has(id) or not shop.buy(id, campaign.phase):
 		return false
-	player.give_primary(id)
+	player.give_primary(id, shop.slot)
 	sfx.play("pickup")
 	shop_changed.emit()
 	return true
 
 func shop_equip(id: String) -> bool:
-	if not shop.owned.has(id) or player.primary == id:
+	if not shop.owned.has(id) or player.primaries.has(id):
 		return false
-	player.give_primary(id)
+	player.give_primary(id, shop.slot)
+	sfx.play("click")
+	shop_changed.emit()
+	return true
+
+func shop_buy_slot() -> bool:
+	if not shop.buy_slot(campaign.phase):
+		return false
+	sfx.play("pickup")
+	shop_changed.emit()
+	return true
+
+## Escolhe o espaço (0 ou 1) que as compras trocam.
+func shop_pick_slot(i: int) -> bool:
+	var count := Player.MAX_PRIMARIES if shop.extra_slot else 1
+	if i < 0 or i >= count or i == shop.slot:
+		return false
+	shop.slot = i
 	sfx.play("click")
 	shop_changed.emit()
 	return true

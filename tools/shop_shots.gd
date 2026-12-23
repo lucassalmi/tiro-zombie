@@ -2,14 +2,20 @@ extends SceneTree
 # Prints da loja em várias situações.
 # Uso: godot --path . -s res://tools/shop_shots.gd -- <pasta_saida>   (precisa de janela)
 
-# nome: [loja, dinheiro, compradas, na mão, nível da pistola]
+# nome: [loja, dinheiro, compradas, levadas, nível da pistola, tem o segundo espaço]
 const SHOTS := {
-	"loja_fase2": [2, 1000, ["rifle"], "rifle", 0],
-	"loja_fase4": [4, 3200, ["rifle", "ak"], "ak", 1],
-	"loja_fase4_sem_dinheiro": [4, 2600, ["rifle", "ak"], "ak", 1],
-	"loja_fase7": [7, 4200, ["rifle", "shotgun", "ak", "bullpup", "shotgun_combat", "bullpup_big"], "bullpup_big", 1],
+	"loja_fase2": [2, 1000, ["rifle"], ["rifle"], 0, false],
+	"loja_fase4": [4, 3200, ["rifle", "ak"], ["ak"], 1, false],
+	"loja_fase4_sem_dinheiro": [4, 900, ["rifle", "ak"], ["ak"], 1, false],
+	"loja_fase7": [7, 4200, ["rifle", "shotgun", "ak", "bullpup", "shotgun_combat", "bullpup_big"], ["bullpup_big"], 1, false],
+	"loja_espaco_a_venda": [3, 3000, ["rifle"], ["rifle"], 0, false],
+	"loja_espaco_vazio": [3, 2000, ["rifle"], ["rifle"], 0, true],
+	"loja_duas_armas": [3, 0, ["rifle", "ak"], ["rifle", "ak"], 0, true],
+	"loja_trocar_arma": [6, 9000, ["rifle", "ak"], ["rifle", "ak"], 1, true], # BULLPUP GRANDE à venda
+	"loja_fase6_nomes_compridos": [6, 0, ["rifle", "ak", "shotgun_combat", "bullpup_big"], ["shotgun_combat", "bullpup_big"], 1, true],
 }
-const SMALL_SHOT := "loja_fase7" # repetida em 1280x720
+# repetidas em 1280x720
+const SMALL_SHOTS: Array[String] = ["loja_fase7", "loja_espaco_a_venda", "loja_duas_armas", "loja_trocar_arma", "loja_fase6_nomes_compridos"]
 const SMALL := Vector2i(1280, 720)
 
 var out_dir := "user://"
@@ -36,7 +42,8 @@ func _initialize() -> void:
 	root.size = SMALL
 	for i in 30:
 		await process_frame
-	await _shot(SMALL_SHOT, SMALL_SHOT + "_1280")
+	for shot_name in SMALL_SHOTS:
+		await _shot(shot_name, shot_name + "_1280")
 	quit()
 
 func _shot(setup_name: String, file_name: String) -> void:
@@ -47,7 +54,9 @@ func _shot(setup_name: String, file_name: String) -> void:
 		await process_frame
 	main.shop.money = c[1]
 	main.shop.owned.assign(c[2])
-	main.player.give_primary(c[3])
+	main.shop.extra_slot = c[5]
+	main.player.set_primaries(c[3])
+	main.shop.slot = 1 if c[5] and (c[3] as Array).size() < 2 else 0
 	main.player.pistol_level = c[4]
 	main.shop_changed.emit()
 	for i in 6:

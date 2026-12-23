@@ -15,8 +15,10 @@ var power_text := ""
 var mag_text := ""
 var button: Button
 var new_tag: Label # null quando a arma não é a novidade da loja
+var slot_number := 0 # 1 ou 2: em qual espaço a arma levada está (0 = só há um espaço)
 
-func setup(gun_id: String, card_state: String, new_here: bool, width: float, u: float, compact: bool) -> void:
+func setup(gun_id: String, card_state: String, new_here: bool, width: float, u: float, compact: bool, number := 0) -> void:
+	slot_number = number
 	id = gun_id
 	state = card_state
 	is_new = new_here
@@ -47,7 +49,7 @@ func setup(gun_id: String, card_state: String, new_here: bool, width: float, u: 
 	_add_stat(texts, Shop.MAG_LABEL, mag_text, float(w["mag"]) / Weapons.max_mag(), u, m)
 
 	var kind: String = {"equipped": "equipped", "equip": "outline", "buy": "buy", "poor": "poor"}[state]
-	button = ShopWidgets.button(Shop.card_button_text(state, id), kind, u, ShopWidgets.px(u, m[4]), Vector2(u * 1.1, u * m[7]))
+	button = ShopWidgets.button(Shop.card_button_text(state, id, slot_number), kind, u, ShopWidgets.px(u, m[4]), Vector2(u * 1.1, u * m[7]))
 	button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	body.add_child(button)
 	if state == "equipped":
