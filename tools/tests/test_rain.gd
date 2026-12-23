@@ -326,7 +326,7 @@ func _window(at: float) -> int:
 	return clampi(int((at - 0.5) * rate), 0, (_sample["Stopping"]["x"] as PackedFloat32Array).size() - rate)
 
 ## O sumiço inteiro, segundo a segundo, com o que de fato toca: o trecho do arquivo daquele instante no volume daquele
-## instante. A "parando" tem de aparecer sem deixar a chuva mais alta do que era.
+## instante. O som enfraquece junto com as gotas (desce o tempo todo), e o gotejar da "parando" é o que sobra.
 func _test_drain_level() -> void:
 	if _sample.size() < 3:
 		return
@@ -339,7 +339,6 @@ func _test_drain_level() -> void:
 	main._rain_t = main.RAIN_HOLD_TIME - 0.01
 	var rate := int(AudioServer.get_mix_rate())
 	var heard: Array[float] = []
-	var loudest := -200.0 # só a "parando", média de 1 s
 	var top := -200.0 # só a "parando", janela de 50 ms mais forte
 	var peak := -200.0 # e o estalo de pingo mais alto, no volume daquele instante
 	var line := "sumiço (cheia %.1f):" % full
@@ -350,22 +349,28 @@ func _test_drain_level() -> void:
 		line += " %d=%.1f" % [second, heard[-1]]
 		if _on(stopping):
 			var part := (_sample["Stopping"]["x"] as PackedFloat32Array).slice(_window(at), _window(at) + rate)
-			loudest = maxf(loudest, _rms(part, 0, rate) + stopping.volume_db)
 			var levels := _levels(part)
 			top = maxf(top, levels["top"] + stopping.volume_db)
 			peak = maxf(peak, levels["peak"] + stopping.volume_db)
 	print(line)
-	print("parando no jogo: média até %.1f dB, janela de 50 ms até %.1f dB, pico %.1f dB" % [loudest, top, peak])
-	check(heard.max() <= full + 1.5, "parando de cair, a chuva não fica mais alta (%.1f contra %.1f dB)" % [heard.max(), full])
-	check(loudest >= full - 1.5, "a parando chega perto do volume da chuva (%.1f contra %.1f dB)" % [loudest, full])
+	print("parando no jogo: janela de 50 ms até %.1f dB, pico %.1f dB" % [top, peak])
+	var rise := 0.0
+	var before := full
+	for i in 10: # enquanto há gotas
+		rise = maxf(rise, heard[i] - before)
+		before = heard[i]
+	check(rise <= 0.5, "parando de cair, o som só desce (maior subida %.1f dB)" % rise)
 	var shot := _game_sound("rifle", Weapons.TABLE["rifle"]["volume"], false)
 	var m4: float = shot["top"]
 	check(peak <= shot["peak"] - 15.0, "nenhum pingo estala perto do tiro (pico %.1f dB)" % peak)
 	var groan: float = _game_sound("groan", -14.0, false)["top"]
 	check(top <= m4 - 15.0 and top <= groan - 8.0, "os pingos ficam bem abaixo do tiro e do gemido (%.1f dB)" % top)
 	var moderate: float = _sample["Moderate"]["rms"] + linear_to_db(RainSound.gains(0.5).x)
-	check(heard[9] >= moderate, "sem gotas, o gotejar soa pelo menos como a chuva moderada (%.1f contra %.1f dB)" % [heard[9], moderate])
-	check(heard[12] >= full - 11.0 and heard[14] <= heard[9] - 10.0,
+	# com as gotas sumindo da tela, o som já está abaixo da moderada das fases 3 a 5
+	check(heard[3] <= full - 2.0 and heard[6] <= moderate - 1.5 and heard[9] <= moderate - 4.0,
+			"enfraquece junto com as gotas (4 s %.1f, 7 s %.1f, 10 s %.1f; moderada %.1f dB)" % [heard[3], heard[6], heard[9], moderate])
+	check(heard[9] >= full - 10.0, "sem gotas, o gotejar ainda se ouve (%.1f dB)" % heard[9])
+	check(heard[12] >= full - 18.0 and heard[14] <= heard[9] - 10.0,
 			"e se apaga aos poucos (13 s %.1f, 15 s %.1f dB)" % [heard[12], heard[14]])
 	await _seconds(2.0)
 	_check_layers([], "depois do gotejar")

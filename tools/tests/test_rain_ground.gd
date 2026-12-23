@@ -8,6 +8,7 @@ const PIXELS := 512
 const SIDE := 8.0 # lado do pedaço de chão fotografado (m)
 const MAX_SPOT := 0.4 # m
 const CHANGED := 0.09 # quanto um pixel tem de fugir do resto para contar como mancha
+const NEAR_LAMP := 96.0 # px (1,5 m): onde o reflexo do poste chega à câmera
 
 var view: SubViewport
 var cam: Camera3D
@@ -34,6 +35,7 @@ func _initialize() -> void:
 	await _test_dry(places[0])
 	await _test_wet(places)
 	await _test_flashlight(places[0])
+	await _test_lamp(places)
 	finish()
 
 func _stage() -> void:
@@ -174,6 +176,39 @@ func _blobs(mask: PackedByteArray) -> Array[Vector2]:
 			var size := high - low + Vector2i.ONE
 			out.append(Vector2(maxi(size.x, size.y) * SIDE / PIXELS, count))
 	return out
+
+## Debaixo de um poste, a manchinha não acende: os mesmos pixels nunca ficam mais claros do que sem mancha nenhuma.
+func _test_lamp(places: Array[Vector2]) -> void:
+	var lamp := OmniLight3D.new() # bem em cima, onde o reflexo volta direto para a câmera: o pior caso
+	lamp.omni_range = 20.0
+	lamp.light_energy = 4.0
+	view.add_child(lamp)
+	var spotted := mat.shader
+	var plain := Shader.new() # o mesmo chão sem as manchinhas
+	plain.code = spotted.code.replace("const float SPOT_CHANCE = 0.5;", "const float SPOT_CHANCE = -1.0;")
+	check(plain.code != spotted.code, "o teste conseguiu tirar as manchinhas")
+	for wet in [ArenaGround.wetness(0.5), ArenaGround.wetness(1.0)]:
+		var with_spots := 0.0
+		var without := 0.0
+		for at in places:
+			lamp.position = Vector3(at.x, 3, at.y)
+			var shots: Array[PackedFloat32Array] = []
+			for lit: bool in [false, true]: # primeiro na luz por igual (para achar as manchas), depois no poste
+				lamp.visible = lit
+				env.ambient_light_energy = 0.4 if lit else 4.0
+				for sh: Shader in [spotted, plain]:
+					mat.shader = sh
+					shots.append(_light(await _shot(at, wet)))
+			for i in shots[0].size():
+				var away := Vector2(i % PIXELS, i / PIXELS).distance_to(Vector2(PIXELS, PIXELS) / 2.0)
+				if away <= NEAR_LAMP and shots[1][i] > 0.03 and shots[0][i] < shots[1][i] * (1.0 - CHANGED):
+					with_spots += shots[2][i]
+					without += shots[3][i]
+		var ratio := with_spots / maxf(without, 0.001)
+		print("manchinha debaixo do poste, molhado %.2f: %.2f do chão sem ela" % [wet, ratio])
+		check(without > 0.0 and ratio < 1.0, "molhado %.2f: a manchinha não acende debaixo do poste (%.2f)" % [wet, ratio])
+	mat.shader = spotted
+	lamp.queue_free()
 
 ## No escuro, o cone da lanterna no chão molhado é pelo menos tão claro quanto no seco.
 func _test_flashlight(at: Vector2) -> void:

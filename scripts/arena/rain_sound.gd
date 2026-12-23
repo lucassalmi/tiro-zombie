@@ -12,8 +12,8 @@ const HEAVY_AT := 0.8 # força em que só a forte toca
 const MODERATE_DB := -22.0 # volume da moderada (o som sai perto de -44 dB)
 const HEAVY_DB := -18.8 # da forte na força 0,8 (perto de -41,5 dB)
 const HEAVY_FULL_DB := -18.0 # da forte na força 1 (perto de -40,7 dB)
-# da "parando": o arquivo começa forte com o volume ainda subindo e vai caindo; quando ela fica só, já está fraco
-const STOPPING_DB := -12.0
+# da "parando": baixa o bastante para o som descer junto com as gotas; o gotejar que sobra ainda se ouve
+const STOPPING_DB := -18.0
 const TAIL_TIME := 6.0 # s em que o gotejar se apaga depois da última gota
 const HUSH_TIME := 1.0 # s para calar quando o soldado morre
 const SILENT := 0.0001 # abaixo desta amplitude o tocador para

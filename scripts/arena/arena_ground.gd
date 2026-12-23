@@ -131,8 +131,7 @@ void fragment() {
 		col *= 1.0 - wet * mix(0.14, 0.24, stone);
 		rough = mix(0.9, mix(0.72, 0.5, stone), wet);
 		float spot = damp_spot(p) * stone * smoothstep(0.0, 0.35, wet);
-		col *= 1.0 - SPOT_DARK * spot;
-		rough = mix(rough, 0.4, spot);
+		col *= 1.0 - SPOT_DARK * spot; // só mais escura: se fosse mais lisa que o chão em volta, acendia como bolinha sob os postes
 		sheen = wet * top * mix(0.5, 1.0, stone) * (0.7 + 0.6 * vnoise(p * 2.3 + 11.0));
 	}
 	ALBEDO = col;
