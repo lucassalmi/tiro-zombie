@@ -47,6 +47,7 @@ var wall_material: StandardMaterial3D # a Arena entrega antes do build
 var lamps := 1.0 # o quanto as luzes estão acesas agora (0 a 1)
 var current: Dictionary # a hora que está na tela
 var fireflies: Fireflies
+var rain: Rain
 var _from: Dictionary
 var _to: Dictionary
 var _change_t := 0.0
@@ -114,6 +115,8 @@ func apply_quality(q: Dictionary) -> void:
 	env.ssao_enabled = q["ssao"]
 	sun.directional_shadow_mode = q["sun_mode"]
 	sun.directional_shadow_max_distance = q["sun_distance"]
+	if rain != null: # no build() a qualidade vem antes da chuva
+		rain.set_quality(q["rain"])
 
 ## A névoa em volume da luta do Rei: liga e desliga sem mexer na névoa comum de distância nem na hora do dia.
 ## A densidade fica em 0: só os FogVolume do Rei (a aura e as nuvens) enchem de névoa; o resto da arena não.
@@ -150,6 +153,8 @@ func apply(h: Dictionary) -> void:
 	for l in post_lights:
 		l.light_energy = POST_LIGHT_ENERGY * lamps
 	fireflies.visible = lamps >= FIREFLY_MIN_LAMPS
+	rain.set_light(h)
+	rain.set_strength(h["rain"])
 
 ## A hora da fase, na hora (cancela uma troca em andamento).
 func set_hour(phase: int) -> void:
@@ -250,3 +255,8 @@ func _build_particles() -> void:
 	leaves.name = "Leaves"
 	add_child(leaves)
 	leaves.build()
+	rain = Rain.new()
+	rain.name = "Rain"
+	add_child(rain)
+	rain.build()
+	rain.set_quality(GraphicsSettings.settings()["rain"])

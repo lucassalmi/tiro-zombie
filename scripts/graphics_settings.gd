@@ -25,19 +25,19 @@ const TABLE := {
 		"msaa": Viewport.MSAA_4X, "aa": Viewport.SCREEN_SPACE_AA_DISABLED,
 		"ssao": true, "ssao_quality": RenderingServer.ENV_SSAO_QUALITY_MEDIUM, "ssao_half": true,
 		"sun_mode": DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS, "sun_distance": 45.0,
-		"flashlight_shadow": true, "glow": true,
+		"flashlight_shadow": true, "glow": true, "rain": 1.0,
 	},
 	Quality.MEDIA: {
 		"msaa": Viewport.MSAA_2X, "aa": Viewport.SCREEN_SPACE_AA_DISABLED,
 		"ssao": true, "ssao_quality": RenderingServer.ENV_SSAO_QUALITY_LOW, "ssao_half": true,
 		"sun_mode": DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS, "sun_distance": 45.0,
-		"flashlight_shadow": true, "glow": true,
+		"flashlight_shadow": true, "glow": true, "rain": 0.8,
 	},
 	Quality.BAIXA: {
 		"msaa": Viewport.MSAA_DISABLED, "aa": Viewport.SCREEN_SPACE_AA_FXAA,
 		"ssao": false, "ssao_quality": RenderingServer.ENV_SSAO_QUALITY_LOW, "ssao_half": true,
 		"sun_mode": DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS, "sun_distance": 35.0,
-		"flashlight_shadow": false, "glow": true,
+		"flashlight_shadow": false, "glow": true, "rain": 0.55, # menos gotas e respingos
 	},
 }
 

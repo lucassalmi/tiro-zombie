@@ -388,6 +388,7 @@ func _start_rescue(corner := -1) -> void:
 	_set_flashlight(Phases.count()) # o resgate amanhece: apagada
 	var h := DayCycle.hour(Phases.count()).duplicate() # a tabela do DayCycle é const: só se escreve numa cópia
 	h["lamps"] = 0.0
+	h["rain"] = 0.0 # a chuva para junto
 	arena.lighting.go_to(h, RescueRules.LIGHTS_OFF_TIME)
 	hud.notify(RescueRules.START_MESSAGE, RescueRules.START_MESSAGE_TIME)
 	if corner < 0:
