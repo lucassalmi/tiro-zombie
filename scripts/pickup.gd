@@ -43,7 +43,8 @@ func _process(delta: float) -> void:
 		return
 	if player and not player.dead and player.global_position.distance_to(global_position) < 1.3:
 		if kind == "ammo":
-			main.notify(Weapons.drop_text(player.primary, player.add_primary_ammo()))
+			var gun := player.ammo_box_target() # lido antes de encher: é o nome do aviso
+			main.notify(Weapons.drop_text(gun, player.add_primary_ammo()))
 			main.sfx.play("ammo_pickup", AMMO_SOUND_DB)
 		else:
 			player.grenades = min(player.grenades + 1, 6)

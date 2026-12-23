@@ -662,7 +662,7 @@ func _on_zombie_killed(z: Zombie) -> void:
 
 func _roll_drop(pos: Vector3, allow_grenade := true) -> void:
 	var r := randf()
-	if r < 0.16 and player.reserve[player.primary] < player.max_reserve[player.primary]:
+	if r < 0.16 and player.needs_ammo():
 		_drop("ammo", pos)
 	elif r < 0.22 and allow_grenade and player.grenades < 6:
 		_drop("grenade", pos)

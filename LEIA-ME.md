@@ -28,7 +28,7 @@ Campanha de 7 fases: cada fase tem um total de infectados, e **cada um que você
 | Shift | correr — arma vai pra cima e **não atira** |
 | C / Ctrl / Espaço (correndo) | deslizar |
 | R | recarregar |
-| 1 / 2 / Q / roda do mouse | pistola / arma principal |
+| 1 / 2 / 3 / Q / roda do mouse | 1 pistola, 2 e 3 armas principais (a 3 só com o segundo espaço); Q e roda passam por todas |
 | G ou botão direito | granada (cai onde está a mira) |
 | Esc | pausa — Enter recomeça depois de morrer |
 

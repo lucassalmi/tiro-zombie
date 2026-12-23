@@ -32,7 +32,7 @@ func _stop_pool() -> void:
 		(s as AudioStreamPlayer3D).stop()
 
 ## Pousa o helicóptero no canto e leva o soldado à porta: a cena final começa.
-func _begin(corner: int) -> void:
+func _begin(corner: int, before_end := Callable()) -> void:
 	Engine.time_scale = 1.0
 	_clear_zombies()
 	main.start_rescue_test(corner)
@@ -45,6 +45,8 @@ func _begin(corner: int) -> void:
 	await _frames(3) # pousa
 	while main.arena.lighting.is_changing():
 		await process_frame
+	if before_end.is_valid():
+		before_end.call()
 	main.start_ending()
 	scene = main.final_scene
 	await _frames(1)
@@ -78,6 +80,7 @@ func _initialize() -> void:
 	await _test_end()
 	await _test_restart_in_the_middle()
 	await _test_restart_before_cut()
+	await _test_two_primaries()
 	await _test_cameras_every_corner()
 	_test_record_label()
 	finish()
@@ -203,6 +206,23 @@ func _test_restart_before_cut() -> void:
 	await _frames(3)
 	check(not p.controls_locked and not p.untouchable, "recomeçar antes do corte devolve o soldado solto e tocável")
 	check(main.final_scene == null and main.hud.visible, "e o HUD volta")
+
+## Com duas principais, a cena usa só a M4; ao desfazer, voltam as duas com a munição de antes.
+func _test_two_primaries() -> void:
+	main.start_phase(1)
+	await _begin(1, func() -> void:
+		p.set_primaries(["ak", "rifle"], "ak")
+		p.ammo["ak"] = 7
+		p.reserve["ak"] = 11
+		p.ammo["rifle"] = 3
+		p.reserve["rifle"] = 13)
+	await _run_to(0.2)
+	check(scene._cut_done and p.primaries == (["rifle"] as Array[String]) and p.weapon == "rifle", "na cena só a M4 (%s)" % str(p.primaries))
+	main.start_phase(1)
+	await _frames(2)
+	check(p.primaries == (["ak", "rifle"] as Array[String]) and p.primary == "ak" and p.weapon == "ak", "ao voltar, as duas, com a AK na mão (%s, %s)" % [str(p.primaries), p.weapon])
+	check(p.ammo["ak"] == 7 and p.reserve["ak"] == 11 and p.ammo["rifle"] == 3 and p.reserve["rifle"] == 13, "com a munição de antes")
+	p.set_primaries(["rifle"])
 
 ## A tomada 5 funciona nos 4 cantos: o helicóptero fica no meio da imagem.
 func _test_cameras_every_corner() -> void:

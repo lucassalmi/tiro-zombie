@@ -1,7 +1,7 @@
 class_name Player
 extends CharacterBody3D
 ## Jogador: movimento, correr (arma pra cima, sem atirar), deslizar,
-## pistola + uma arma principal, recarregar e granada.
+## pistola + até duas armas principais, recarregar e granada.
 
 signal died
 signal hurt(amount: float)
@@ -25,6 +25,7 @@ const PUMP_SOUND_AT := 0.08
 const PUMP_VOLUME := -4.0
 const RELOAD_VOLUME := -4.0
 const DRY_FIRE_DB := -9.0 # gatilho com o pente vazio
+const MAX_PRIMARIES := 2 # o segundo espaço se compra na loja
 
 const WEAPONS := Weapons.TABLE
 
@@ -37,9 +38,10 @@ var flashlight: SpotLight3D
 var max_health := 100.0
 var health := 100.0
 var stamina := 100.0
-var primary := "rifle" # a arma principal; a pistola fica sempre
+var primaries: Array[String] = ["rifle"] # as principais levadas (1 ou 2); a pistola fica sempre
+var primary := "rifle" # a principal na mão, ou a última que esteve nela
 var pistol_level := 0 # melhorias compradas na loja (Weapons.damage)
-var weapon := "rifle" # a que está na mão: "pistol" ou primary
+var weapon := "rifle" # a que está na mão: "pistol" ou uma das primaries
 var ammo := {}
 var reserve := {} # -1 = infinita
 var max_reserve := {}
@@ -177,9 +179,11 @@ func _physics_process(delta: float) -> void:
 	elif Input.is_action_just_pressed("weapon_1"):
 		_switch("pistol")
 	elif Input.is_action_just_pressed("weapon_2"):
-		_switch(primary)
+		_switch(primaries[0])
+	elif Input.is_action_just_pressed("weapon_3") and primaries.size() > 1:
+		_switch(primaries[1])
 	if not locked and main.dev_run and Input.is_action_just_pressed("weapon_debug"): # só para testar (Jogar fase.bat)
-		give_primary(Weapons.next_primary(primary))
+		_debug_next_primary()
 	if not locked and Input.is_action_just_pressed("reload"):
 		_start_reload()
 	_tick_reload(delta)
@@ -307,32 +311,72 @@ func _move_with_push(delta: float) -> void:
 	global_position.y = 0.0
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not dead and not controls_locked and event.is_action_pressed("weapon_next"):
-		_switch(primary if weapon == "pistol" else "pistol")
+	if dead or controls_locked:
+		return
+	if event.is_action_pressed("weapon_next"):
+		_cycle_weapon(1)
+	elif event.is_action_pressed("weapon_prev"):
+		_cycle_weapon(-1)
+
+## Pistola, principal 1, principal 2 e de volta (step -1 faz o caminho contrário).
+func _cycle_weapon(step: int) -> void:
+	var order: Array[String] = ["pistol"]
+	order.append_array(primaries)
+	_switch(order[posmod(order.find(weapon) + step, order.size())])
 
 func _switch(w: String) -> void:
 	if w == weapon or state == "throw":
 		return
+	if Weapons.is_primary(w):
+		primary = w
+	_hold(w)
+	main.sfx.play("click", -12.0)
+
+## Põe na mão direto: o _switch recusa durante a granada.
+func _hold(w: String) -> void:
 	weapon = w
 	cancel_reload()
 	_pump_t = 0.0
 	_fire_cd = 0.25
 	rig.set_weapon(w)
-	main.sfx.play("click", -12.0)
 
-## Troca a arma principal (tecla T de teste e, depois, a loja): cheia e já na mão.
-func give_primary(id: String) -> bool:
+## Põe uma principal num espaço (-1 = o da `primary`): cheia e já na mão. O espaço seguinte ao último
+## acrescenta uma arma. Recusa a que já está no outro espaço.
+func give_primary(id: String, slot := -1) -> bool:
 	if not Weapons.is_primary(id):
 		return false
+	if slot < 0:
+		slot = primaries.find(primary)
+	var held := primaries.find(id)
+	if slot > primaries.size() or slot >= MAX_PRIMARIES or (held >= 0 and held != slot):
+		return false
+	if slot == primaries.size():
+		primaries.append(id)
+	else:
+		primaries[slot] = id
 	primary = id
+	_fill(id)
+	_hold(id)
+	return true
+
+## Troca a lista inteira (1 ou 2, sem repetir), cheias, com `hand` (ou a primeira) na mão.
+func set_primaries(ids: Array, hand := "") -> void:
+	primaries.assign(ids)
+	for id in primaries:
+		_fill(id)
+	primary = hand if primaries.has(hand) else primaries[0]
+	_hold(primary)
+
+func _fill(id: String) -> void:
 	ammo[id] = WEAPONS[id]["mag"]
 	reserve[id] = max_reserve[id]
-	cancel_reload()
-	_pump_t = 0.0
-	weapon = id # direto: o _switch recusa durante a granada
-	rig.set_weapon(id)
-	_fire_cd = 0.25
-	return true
+
+## Tecla T de teste: a próxima principal que não esteja no outro espaço.
+func _debug_next_primary() -> void:
+	var next := Weapons.next_primary(primary)
+	while next != primary and primaries.has(next):
+		next = Weapons.next_primary(next)
+	give_primary(next)
 
 func _start_reload() -> void:
 	if not reloader.active():
@@ -517,8 +561,22 @@ func _die() -> void:
 	rig.play_once("Death", 0.1)
 	died.emit()
 
-## Caixa de munição: enche a reserva da principal e diz quanto entrou.
+## Falta reserva em alguma das principais levadas?
+func needs_ammo() -> bool:
+	return reserve[ammo_box_target()] < max_reserve[ammo_box_target()]
+
+## Quem a caixa de munição enche: a `primary`; se ela está cheia, a outra que precisa.
+func ammo_box_target() -> String:
+	if reserve[primary] < max_reserve[primary]:
+		return primary
+	for id in primaries:
+		if reserve[id] < max_reserve[id]:
+			return id
+	return primary
+
+## Caixa de munição: enche a reserva de uma principal e diz quanto entrou.
 func add_primary_ammo() -> int:
-	var before: int = reserve[primary]
-	reserve[primary] = mini(max_reserve[primary], before + int(WEAPONS[primary]["drop"]))
-	return reserve[primary] - before
+	var id := ammo_box_target()
+	var before: int = reserve[id]
+	reserve[id] = mini(max_reserve[id], before + int(WEAPONS[id]["drop"]))
+	return reserve[id] - before

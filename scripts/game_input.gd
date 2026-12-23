@@ -13,16 +13,19 @@ static func setup() -> void:
 	_keys("reload", [KEY_R])
 	_keys("weapon_1", [KEY_1, KEY_KP_1])
 	_keys("weapon_2", [KEY_2, KEY_KP_2])
+	_keys("weapon_3", [KEY_3, KEY_KP_3])
 	# também pela letra impressa na tecla (layouts de teclado diferentes) e não só pela posição física
 	_labels("weapon_1", [KEY_1, KEY_KP_1])
 	_labels("weapon_2", [KEY_2, KEY_KP_2])
+	_labels("weapon_3", [KEY_3, KEY_KP_3])
 	_keys("weapon_debug", [KEY_T]) # troca a arma principal; só vale no Jogar fase.bat
 	_keys("grenade", [KEY_G])
 	_keys("pause", [KEY_ESCAPE, KEY_P])
 	_keys("restart", [KEY_ENTER, KEY_KP_ENTER])
 	_mouse("shoot", [MOUSE_BUTTON_LEFT])
 	_mouse("grenade", [MOUSE_BUTTON_RIGHT])
-	_mouse("weapon_next", [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN])
+	_mouse("weapon_next", [MOUSE_BUTTON_WHEEL_DOWN])
+	_mouse("weapon_prev", [MOUSE_BUTTON_WHEEL_UP])
 	_keys("weapon_next", [KEY_Q])
 
 static func _ensure(action: String) -> void:

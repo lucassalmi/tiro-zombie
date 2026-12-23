@@ -132,6 +132,7 @@ func _build_sound() -> void:
 ## O soldado de verdade vira o boneco da cena: o mesmo modelo, no mesmo lugar da prévia.
 func _build_soldier() -> void:
 	soldier = main.player
+	_saved["primaries"] = soldier.primaries.duplicate()
 	_saved["primary"] = soldier.primary
 	_saved["weapon"] = soldier.weapon
 	_saved["ammo"] = soldier.ammo.duplicate()
@@ -143,7 +144,7 @@ func _build_soldier() -> void:
 	soldier.collision_layer = 0
 	soldier.collision_mask = 0
 	soldier.flashlight.visible = false
-	soldier.give_primary("rifle")
+	soldier.set_primaries(["rifle"]) # a cena é toda de M4
 	RescuePuppet.add_anims(soldier.rig, ["subida_soldado"] as Array[String], [] as Array[String])
 	soldier_gun = GunMount.attach(soldier.rig, self)
 	_place_soldier_run(0.0)
@@ -571,7 +572,8 @@ func _restore_soldier() -> void:
 	var yaw := atan2(soldier.global_basis.z.x, soldier.global_basis.z.z)
 	var spot := rest * Helicopter.DOOR
 	soldier.global_transform = Transform3D(Basis(Vector3.UP, yaw), Vector3(spot.x, 0.0, spot.z))
-	soldier.give_primary(_saved["primary"])
+	soldier.set_primaries(_saved["primaries"])
+	soldier.primary = _saved["primary"]
 	soldier.ammo = _saved["ammo"]
 	soldier.reserve = _saved["reserve"]
 	soldier.weapon = _saved["weapon"]
