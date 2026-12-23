@@ -90,13 +90,19 @@ func _choose() -> void:
 		"jogar":
 			play_pressed.emit()
 		"video": # começa na qualidade em uso
-			_open_page("video", 1 if GraphicsSettings.current == GraphicsSettings.Quality.BAIXA else 0)
+			_open_page("video", 1 if active_id() == "desempenho" else 0)
 		"alta":
 			main.choose_quality(GraphicsSettings.Quality.ALTA)
+			queue_redraw() # o EM USO muda na hora
 		"desempenho":
 			main.choose_quality(GraphicsSettings.Quality.BAIXA)
+			queue_redraw()
 		"voltar":
 			_back()
+
+## A qualidade ligada ("alta" ou "desempenho"); a MÉDIA não aparece no menu e conta como ALTA.
+func active_id() -> String:
+	return "desempenho" if GraphicsSettings.current == GraphicsSettings.Quality.BAIXA else "alta"
 
 # ---------------- lugar de cada item ----------------
 
@@ -145,6 +151,9 @@ func _draw() -> void:
 		HudStyle.text(self, HudStyle.stencil(), at, it["text"], size, HudStyle.YELLOW if on else HudStyle.CREAM)
 		if it.has("desc"):
 			HudStyle.text(self, lb, at + Vector2(0, 28.0 * s), it["desc"], roundi(14.0 * s), dim)
+		if it["id"] == active_id():
+			var after := at + Vector2(_w(HudStyle.stencil(), it["text"], size) + 16.0 * s, 0)
+			HudStyle.text(self, lb, after, "EM USO", roundi(14.0 * s), HudStyle.YELLOW)
 	HudStyle.text(self, lb, Vector2(x, vs.y * 0.93), HINT if main_page else HINT + "  ·  ESC VOLTA", roundi(13.0 * s), Color(HudStyle.CREAM, 0.5))
 
 ## A fita amarela torta e rasgada do título (a mesma do topo do HUD, maior). `at` é o canto de cima à esquerda.
