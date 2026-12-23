@@ -120,9 +120,12 @@ func _add_flash(p: float) -> void:
 	m.no_depth_test = true # um disco de 12 m cortaria no chão numa linha reta
 	_flash.material_override = m
 	_flash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_flash.position = Vector3(0, 2.0 * p, 0)
-	_flash.scale = Vector3.ONE * 12.0 * p
 	add_child(_flash)
+	_place_flash(_flash_size(1.0)) # já no quadro em que nasce, antes do primeiro _process
+
+## Tamanho do clarão: fk vai de 1 (nasceu) a 0 (apagou).
+func _flash_size(fk: float) -> float:
+	return 12.0 * power * (0.7 + 0.6 * (1.0 - fk))
 
 ## O clarão é um disco de até 20 m virado para a câmera: no lugar dele, a parte de baixo entra no chão e
 ## some numa linha reta. Ele vai para perto da câmera e encolhe na mesma conta: na tela fica igual.
@@ -458,7 +461,7 @@ func _process(delta: float) -> void:
 	_light.visible = _light.light_energy > 0.05
 	var fk := clampf(1.0 - _t / 0.14, 0.0, 1.0)
 	_flash.visible = fk > 0.0
-	_place_flash(12.0 * power * (0.7 + 0.6 * (1.0 - fk)))
+	_place_flash(_flash_size(fk))
 	(_flash.material_override as StandardMaterial3D).albedo_color.a = fk * fk
 	var wk := clampf(_t / 0.45, 0.0, 1.0)
 	_wave.visible = wk < 1.0

@@ -62,10 +62,24 @@ func _initialize() -> void:
 	check(not p.visible, "o soldado fica escondido")
 	check(main.zombies_node.get_child_count() >= FinalBombing.ZOMBIES - 5, "outra horda espalhada pela arena (%d)" % main.zombies_node.get_child_count())
 	check(is_equal_approx(scene.cam.fov, FinalBombing.CAM_FOV), "o campo de visão do bombardeio")
+	_test_flash_at_birth()
 	await _test_radius()
 	await _test_whole()
 	await _test_cleanup()
 	finish()
+
+## No quadro em que a bomba nasce o clarão já está puxado para a câmera e encolhido (senão sai enorme e cortado no chão).
+func _test_flash_at_birth() -> void:
+	var at := Vector3(-33, 0, 33)
+	var fx := BombFx.spawn(main.world, at, 1.0) # as conferências vêm antes de qualquer _process
+	var born_pos := fx._flash.global_position
+	var born_size := fx._flash.scale.x
+	check(root.get_camera_3d() != null, "há uma câmera ativa")
+	check(born_pos.distance_to(at + Vector3(0, 2.0, 0)) > 1.0, "clarão puxado para a câmera ao nascer (%s)" % born_pos)
+	check(born_size < 12.0 * 0.7 - 0.1, "clarão encolhido ao nascer (%.2f)" % born_size)
+	fx._place_flash(12.0 * 0.7)
+	check(born_pos.distance_to(fx._flash.global_position) < 0.01 and is_equal_approx(born_size, fx._flash.scale.x), "igual à conta de todo quadro")
+	fx.free()
 
 ## Uma bomba fora do caminho, com infectados parados em volta: só os de perto morrem; jogados, no máximo 2.
 func _test_radius() -> void:
