@@ -62,6 +62,7 @@ class Overlay extends Control:
 
 var main: Node
 var t := 0.0 # tempo da cena em segundos (as ferramentas de print mexem aqui)
+var skip_lock := 0.0 # logo depois do JOGAR do menu nada pula a abertura
 var _done := false
 var _skipped := false
 var _out_t := 0.0 # tempo desde o pulo (para as faixas saírem)
@@ -108,6 +109,7 @@ func _process(delta: float) -> void:
 		else:
 			_overlay.queue_redraw()
 		return
+	skip_lock = maxf(0.0, skip_lock - delta)
 	t += delta
 	_glitch = maxf(0.0, _glitch - delta)
 	_radio_events(_prev_t, minf(t, DURATION))
@@ -179,7 +181,8 @@ func _input(event: InputEvent) -> void:
 		pressed = event.pressed
 	if pressed:
 		get_viewport().set_input_as_handled()
-		skip()
+		if skip_lock <= 0.0:
+			skip()
 
 ## Pula a abertura: o jogo volta na hora e as faixas saem em 0,3 s.
 func skip() -> void:

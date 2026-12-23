@@ -1,12 +1,14 @@
 class_name GraphicsSettings
 extends RefCounted
-## A qualidade gráfica num lugar só. A ALTA é o visual de sempre; a MÉDIA e a BAIXA são as opções do menu (ainda por vir).
+## A qualidade gráfica num lugar só. A ALTA é o visual de sempre; o menu oferece ela e a BAIXA (lá chamada DESEMPENHO);
+## a MÉDIA não aparece no menu.
 ## Em todas o jogo trava em 60 quadros (30 na pausa), para a placa folgar. O vsync continua como o projeto pede.
 
 enum Quality { ALTA, MEDIA, BAIXA }
 
 const FPS_GAME := 60
 const FPS_PAUSED := 30
+const CONFIG_PATH := "user://graficos.cfg" ## a escolha do menu
 
 ## AMD RX 400/500 e irmãs (Polaris): em Vulkan o MSAA do Godot estraga a imagem (godotengine/godot#65987).
 const POLARIS := "(?i)(RX ?|Radeon ?)(460|470|480|540|550|560|570|580|590|630|640)X?(?![0-9])"
@@ -35,6 +37,18 @@ const TABLE := {
 static var current := Quality.ALTA ## sobrevive ao reload_current_scene
 static var capped := true ## o medidor e os testes soltam a trava
 static var msaa_broken := false ## a placa daqui estraga o MSAA (detect)
+
+## Guarda a escolha do menu como texto: "alta" ou "desempenho".
+static func save_quality(path: String, q: Quality) -> void:
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	if f:
+		f.store_string("desempenho" if q == Quality.BAIXA else "alta")
+
+## Sem arquivo ou com qualquer outra coisa dentro, ALTA.
+static func load_quality(path: String) -> Quality:
+	if FileAccess.file_exists(path) and FileAccess.get_file_as_bytes(path) == "desempenho".to_ascii_buffer():
+		return Quality.BAIXA
+	return Quality.ALTA
 
 ## A qualidade atual já ajustada para a placa (é uma cópia).
 static func settings() -> Dictionary:

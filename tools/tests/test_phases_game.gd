@@ -251,8 +251,11 @@ func _test_dead_soldier_and_restart() -> void:
 		await process_frame
 	check(not is_instance_valid(old) and current_scene != null, "Enter recomeça depois de ganhar")
 	if current_scene != null:
+		check(current_scene.in_menu, "depois da vitória aparece o menu")
+		current_scene._menu.play_pressed.emit()
 		check(current_scene.campaign.phase == 1, "recomeça na fase 1")
 		check(current_scene.record_enabled and _record_text() == "1", "a partida aberta pelo jogo grava o recorde")
 		current_scene.queue_free()
+	MainMenu.done = true
 	node_added.disconnect(redirect)
 	await process_frame

@@ -7,6 +7,8 @@ Campanha de 7 fases: cada fase tem um total de infectados, e **cada um que você
 - Precisa do **Godot 4.7** instalado (use a mesma versão em todos os PCs pra não bagunçar os arquivos do projeto):
   `winget install --id GodotEngine.GodotEngine --exact --version 4.7.2`
 - Clique duas vezes em `Jogar.bat` (ou abra o projeto no Godot com `Abrir no Godot.bat` e aperte F5).
+- O jogo abre num menu com **JOGAR** e **VÍDEO** (mouse, setas ou W/S; Enter ou clique escolhe; Esc volta). Em VÍDEO a qualidade é **ALTA** (o visual completo) ou **DESEMPENHO** (mais leve, para quando travar ou a imagem falhar); a escolha fica guardada. O menu volta depois da vitória, não depois de morrer nem no `Jogar fase.bat`.
+- Nas placas AMD RX 400/500 o jogo troca sozinho o jeito de suavizar as bordas (SMAA no lugar do MSAA), senão a imagem sai em blocos.
 - Para testar uma fase direto: clique duas vezes em `Jogar fase.bat` e digite o número (não conta para o recorde).
 - No `Jogar fase.bat`, a tecla T troca a arma principal (só para testar).
 - No `Jogar fase.bat`, digite **3b** para começar já no chefe (o Abominação), com a AK, ou **6b** para começar já no Rei dos Esporos, com a bullpup grande.
@@ -39,6 +41,7 @@ Campanha de 7 fases: cada fase tem um total de infectados, e **cada um que você
 - `scripts/checkpoint.gd` → o que você tinha ao chegar em cada loja, para voltar uma fase quando morre
 - `scripts/shop.gd` → regras da loja entre as fases (dinheiro, o que está à venda, comprar, equipar, melhorar a pistola)
 - `scripts/shop/` → tela da loja: `shop_view.gd` (a tela), `shop_card.gd` (cartão de arma), `shop_widgets.gd` (caixas, botões, barras e fita)
+- `scripts/menu/main_menu.gd` → o menu do começo (JOGAR e VÍDEO)
 - `scripts/intro.gd` → abertura da história do fungo (câmera sobre a arena, texto e faixas de cinema; qualquer tecla pula; só na primeira partida)
 - `scripts/arena/` → a arena, um arquivo por assunto: `arena_layout.gd` (tabela com a posição de tudo), `arena.gd` (monta muros, obstáculos e decoração), `arena_fence.gd` (a cerca de arame em cima dos muros, com os postes de luz como postes da cerca), `arena_ground.gd` (chão de asfalto e chão de fora), `arena_lighting.gd` (céu, sol, luzes, postes, névoa e partículas), `arena_navigation.gd` (por onde os zumbis contornam os obstáculos), `arena_vegetation.gd` (mato e árvores), `tunnel_mouth.gd` (a boca de cada túnel nos muros: o modelo com as peças juntas por material, a colisão, a luz da entrada que falha, o fungo, a névoa, os esporos e o gemido) e `lamp_flicker.gd` (a falha da lâmpada, que o poste da arena e o túnel dividem)
 - `scripts/arena/posto_kit.gd` → peças do posto militar (sacos de areia, concreto, cerca, caixotes, barris, caixa de munição), separadas dos modelos do Sketchfab
@@ -68,7 +71,7 @@ Campanha de 7 fases: cada fase tem um total de infectados, e **cada um que você
 - `scripts/fx/gun_smoke.gd` + `gun_smoke.gdshader` → os fiapos de fumaça depois da rajada
 - `assets/resgate/` → o helicóptero, o caça, as animações e os sons do resgate
 - `tools/resgate_shots.gd` → fotos e medidas de peso do resgate e da cena final
-- `scripts/graphics_settings.gd` → qualidade dos gráficos (Alta, Média e Baixa) e a trava de 60 quadros por segundo (30 na pausa)
+- `scripts/graphics_settings.gd` → qualidade dos gráficos (Alta, Média e Baixa; no menu a Baixa se chama Desempenho) e a trava de 60 quadros por segundo (30 na pausa)
 - `scripts/fx.gd`, `scripts/sfx.gd` → efeitos e sons (os arquivos de som ficam em `assets/sounds`)
 - `tools/` → testes automáticos (bot que joga sozinho e tira prints)
 - `tools/fence_shots.gd` → fotos da cerca de arame nos muros (de cima, no jogo, nos postes de luz e nos cantos)

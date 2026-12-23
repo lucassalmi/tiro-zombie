@@ -9,6 +9,7 @@ var _checks := 0
 ## Os testes rodam o mais rápido que der (a trava de 60 do jogo é testada à parte).
 func _init() -> void:
 	GraphicsSettings.capped = false
+	MainMenu.done = true # os testes começam direto no jogo (o menu tem o teste dele)
 
 func check(cond: bool, msg: String) -> void:
 	_checks += 1

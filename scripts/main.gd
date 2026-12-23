@@ -49,6 +49,9 @@ var _spawn_cd := 1.5
 var _trauma := 0.0
 var _cam_pos := Vector3.ZERO
 var auto_aim: Variant = null # usado só pelo teste automático (tools/playtest.gd)
+var in_menu := false # o menu do começo está aberto: nada anda atrás dele
+var quality_path := GraphicsSettings.CONFIG_PATH # os testes trocam o caminho
+var _menu: MainMenu
 var in_intro := false
 var _intro: Intro
 var _release_lock := false # soldado continua travado até soltar as teclas de ação
@@ -58,6 +61,12 @@ var _intro_end_frame := -1
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	Engine.time_scale = 1.0 # a câmera lenta da cena final nunca passa para a partida seguinte
+	# só a cena que o jogo abriu lê os argumentos e grava recorde
+	var opened := get_tree().current_scene == self
+	var args := OS.get_cmdline_user_args() if opened else PackedStringArray()
+	dev_run = has_phase_arg(args)
+	if should_show_menu(): # a qualidade guardada vale antes de criar a arena e o soldado
+		GraphicsSettings.current = GraphicsSettings.load_quality(quality_path)
 	GraphicsSettings.detect() # antes de preparar qualquer efeito
 	GraphicsSettings.tell_project()
 	BombFx.prepare()
@@ -116,10 +125,6 @@ func _ready() -> void:
 	listener.make_current()
 	_update_listener()
 
-	# só a cena que o jogo abriu lê os argumentos e grava recorde
-	var opened := get_tree().current_scene == self
-	var args := OS.get_cmdline_user_args() if opened else PackedStringArray()
-	dev_run = has_phase_arg(args)
 	record_enabled = opened and not dev_run
 	if dev_run: # testar uma fase: sem abertura e sem lista de teclas
 		intro_done = true
@@ -151,8 +156,62 @@ func _ready() -> void:
 			start_at_shop(first)
 		else:
 			start_phase(first)
+	if should_show_menu():
+		open_menu()
+	elif should_play_intro():
+		start_intro()
+
+# ---------------- menu ----------------
+
+## Só no jogo aberto normalmente: ao abrir e depois da vitória (não na morte, no Jogar fase.bat nem em testes).
+func should_show_menu() -> bool:
+	return get_tree().current_scene == self and not MainMenu.done and not dev_run
+
+func open_menu() -> void:
+	in_menu = true
+	hud.visible = false
+	player.controls_locked = true
+	player.aim_point = player.global_position + Vector3(-6.0, Player.GUN_HEIGHT, 1.0) # o soldado de lado
+	cam.global_position = Vector3(-4, 5.5, 17)
+	cam.look_at(Vector3(-5, 1.0, 0))
+	_update_listener()
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	var layer := CanvasLayer.new()
+	layer.layer = 20
+	add_child(layer)
+	_menu = MainMenu.new()
+	_menu.main = self
+	_menu.play_pressed.connect(_on_menu_play)
+	layer.add_child(_menu)
+
+## JOGAR: a abertura na primeira vez; depois de uma vitória, direto na fase 1.
+func _on_menu_play() -> void:
+	MainMenu.done = true
+	in_menu = false
+	_menu.get_parent().queue_free()
+	_menu = null
+	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
 	if should_play_intro():
 		start_intro()
+		_intro.skip_lock = CLOSE_LOCK # o segundo clique de um clique duplo não pula a abertura
+	else:
+		_show_game()
+		_close_lock = CLOSE_LOCK
+
+## Liga a escolha do menu na hora e já grava.
+func choose_quality(q: GraphicsSettings.Quality) -> void:
+	GraphicsSettings.apply(q, get_viewport(), arena.lighting, player.flashlight)
+	GraphicsSettings.save_quality(quality_path, q)
+	sfx.play("click")
+
+## A câmera e o HUD do jogo, com a faixa da fase; o soldado é solto quando as ações estiverem soltas.
+func _show_game() -> void:
+	_cam_pos = player.global_position
+	cam.global_position = _cam_pos + CAM_OFFSET
+	cam.look_at(_cam_pos)
+	hud.visible = true
+	hud.show_phase_banner(START_BANNER_TIME)
+	_release_lock = true # o soldado é solto no _process
 
 # ---------------- abertura ----------------
 
@@ -176,13 +235,8 @@ func end_intro() -> void:
 	in_intro = false
 	intro_done = true
 	_intro_end_frame = Engine.get_process_frames()
-	_cam_pos = player.global_position
-	cam.global_position = _cam_pos + CAM_OFFSET
-	cam.look_at(_cam_pos)
-	hud.visible = true
 	hud.show_controls()
-	hud.show_phase_banner(START_BANNER_TIME)
-	_release_lock = true # o soldado é solto no _process, quando as ações estiverem soltas
+	_show_game()
 
 func _actions_held() -> bool:
 	for a in ["shoot", "grenade", "slide", "reload"]:
@@ -458,12 +512,15 @@ func _process(delta: float) -> void:
 	if _release_lock and _close_lock == 0.0 and not in_intro and not _actions_held():
 		player.controls_locked = false
 		_release_lock = false
+	if in_menu:
+		return # o menu responde sozinho; a câmera fica parada e nada nasce
 	# Esc que pulou a abertura neste mesmo quadro não pausa
 	var won := campaign.state == "won"
 	if in_ending: # a cena final: só o Enter, e só depois da dica
 		if won and final_scene != null and final_scene.enter_ready() and Input.is_action_just_pressed("restart"):
 			Engine.time_scale = 1.0
 			get_tree().paused = false
+			MainMenu.done = false # depois da vitória volta o menu
 			get_tree().reload_current_scene()
 		return
 	if Input.is_action_just_pressed("pause") and not player.dead and not won and not in_intro and not shop_open and Engine.get_process_frames() != _intro_end_frame:
@@ -472,6 +529,8 @@ func _process(delta: float) -> void:
 	if (player.dead or won) and Input.is_action_just_pressed("restart"):
 		if player.dead: # volta uma fase (depois da vitória é partida nova)
 			Checkpoint.pending = Checkpoint.retry_phase(campaign.phase)
+		else:
+			MainMenu.done = false
 		get_tree().paused = false
 		get_tree().reload_current_scene()
 		return

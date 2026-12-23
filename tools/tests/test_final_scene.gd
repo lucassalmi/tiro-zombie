@@ -175,6 +175,8 @@ func _test_end() -> void:
 	await _frames(10)
 	check(not is_instance_valid(old), "Enter depois da dica recomeça")
 	check(Engine.time_scale == 1.0, "o tempo volta ao normal")
+	check(current_scene != null and current_scene.in_menu, "depois da vitória aparece o menu")
+	MainMenu.done = true
 	if current_scene != null:
 		current_scene.queue_free()
 	await process_frame
