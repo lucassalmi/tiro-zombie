@@ -465,7 +465,7 @@ func _drop_mesh() -> ArrayMesh:
 		for k in sides:
 			var top := r * sides + k
 			var next := r * sides + (k + 1) % sides
-			for i in [top, next, next + sides, top, next + sides, top + sides]:
+			for i in [top, next + sides, next, top, top + sides, next + sides]:
 				st.add_index(i)
 	st.generate_normals()
 	return st.commit()

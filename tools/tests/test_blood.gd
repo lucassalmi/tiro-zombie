@@ -42,6 +42,17 @@ func _test_drops() -> void:
 		check(p.particle_flag_align_y, "a gota se alinha com o voo")
 		var box := p.mesh.get_aabb().size
 		check(box.y > box.x * 2.0 and box.y < 0.2, "gota comprida e pequena (%s)" % str(box))
+		var arrays := (p.mesh as ArrayMesh).surface_get_arrays(0)
+		var inward := 0
+		var outward := 0
+		for i in arrays[Mesh.ARRAY_VERTEX].size():
+			var from_axis: Vector3 = arrays[Mesh.ARRAY_VERTEX][i] * Vector3(1, 0, 1)
+			if from_axis.length() < 0.003:
+				continue # as pontas, em cima do eixo
+			var dot: float = from_axis.dot(arrays[Mesh.ARRAY_NORMAL][i])
+			outward += int(dot > 0.0)
+			inward += int(dot <= 0.0)
+		check(outward > 0 and inward == 0, "a gota não está do avesso (%d normais para fora, %d para dentro)" % [outward, inward])
 		var id := p.get_instance_id()
 		for i in 20:
 			fx.blood_hit(Vector3(0, 1, 0), Vector3(1, 0, 0), amount)
@@ -82,8 +93,17 @@ func _test_stains() -> void:
 	var code := m.shader.code
 	check(not code.contains("EMISSION") and not code.contains("unshaded"), "não acende sozinho: só brilha com luz")
 	check(code.contains("depth_draw_never"), "não briga com o chão")
-	var atlas := m.get_shader_parameter("atlas") as ImageTexture
+	var atlas := m.get_shader_parameter("atlas") as Texture2D
 	check(atlas.get_image().has_mipmaps(), "atlas com mipmaps")
+	# guardado em imagem, como as marcas de tiro: montar na abertura custava mais de um segundo
+	check(atlas.resource_path == "res://assets/textures/fx/manchas_de_sangue.png", "o atlas vem da imagem guardada (%s)" % atlas.resource_path)
+	var builder: GDScript = load("res://tools/build_blood_atlas.gd") if ResourceLoader.exists("res://tools/build_blood_atlas.gd") else null
+	check(builder != null, "e há o script que a gera")
+	if builder != null:
+		var saved := atlas.get_image()
+		saved.clear_mipmaps()
+		saved.convert(Image.FORMAT_RGB8)
+		check(saved.get_data() == (builder.build() as Image).get_data(), "a imagem guardada é a que o script gera hoje")
 
 	# o respingo espalha em 0,35 s
 	pools.clear()
@@ -253,8 +273,35 @@ func _test_game() -> void:
 		check(not pool.is_empty() and pool["size"] == 3.0, "%s: a morte cria a poça maior, de 3 m" % id)
 		boss.queue_free()
 		await _frames(2)
+	await _test_ground_break(main)
 	main.queue_free()
 	await process_frame
+
+## A terra que estoura onde o chefe nasce leva junto as manchas que estavam ali: senão ficavam boiando no buraco.
+func _test_ground_break(main: Node) -> void:
+	var pools: BloodPools = main.fx.pools
+	pools.clear()
+	var at := Vector3(0, 0, -1)
+	main.fx.blood_pool(Vector3(-9, 0, 6), 2.0, 3.5) # longe: a mais velha
+	main.fx.blood_pool(at, 2.0, 3.5)
+	main.fx.blood_decal(at + Vector3(1.5, 0, 0), 1.0)
+	main.fx.blood_decal(Vector3(9, 0, 6), 1.0) # longe
+	await _frames(10)
+	var ground := GroundBreak.new()
+	main.world.add_child(ground)
+	ground.start(main, at, 2.7, 7)
+	await _frames(20)
+	check(pools.count() == 4, "enquanto só racha, as manchas ficam (%d)" % pools.count())
+	await _frames(50)
+	check(pools.count() == 2 and pools.multimesh.visible_instance_count == 2, "no estouro somem as de cima do buraco (%d)" % pools.count())
+	if pools.count() == 2:
+		var buffer := pools.data()
+		for i in 2:
+			var pos: Vector3 = pools.stain(i)["pos"]
+			check(absf(pos.x) > 8.0, "ficam as de longe (%s)" % str(pos))
+			check(is_equal_approx(buffer[i * BloodPools.STRIDE + 3], pos.x) and is_equal_approx(buffer[i * BloodPools.STRIDE + 11], pos.z), "e o que vai para a placa acompanha")
+	ground.queue_free()
+	await _frames(2)
 
 ## A poça da morte: a única que se espalha devagar.
 func _slow_pool(pools: BloodPools) -> Dictionary:

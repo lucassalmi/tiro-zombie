@@ -2,11 +2,12 @@ class_name BloodPools
 extends MultiMeshInstance3D
 ## As manchas de sangue no chão: começam pequenas, se espalham, ficam molhadas e brilhando na luz e depois secam e
 ## escurecem. Todas são um MultiMesh só de quadrados deitados (uma chamada de desenho), com lugares fixos: cheio, a
-## mais velha sai. O desenho vem de um atlas de altura feito aqui: o nível sobe com o tempo e a beirada avança.
+## mais velha sai. O desenho vem de um atlas de altura: o nível sobe com o tempo e a beirada avança.
 ## O quadrado é cortado (no máximo por duas retas) onde bateria em muro, obstáculo ou boca de túnel. Sem mancha,
 ## escondido; com todas secas, parado. O tempo lá fora não muda nada aqui.
 
 const SHADER := preload("res://scripts/fx/blood_pools.gdshader")
+const ATLAS := "res://assets/textures/fx/manchas_de_sangue.png" # feita por tools/build_blood_atlas.gd
 const SLOTS := 160
 const STRIDE := 20 # números por mancha no buffer: 12 do lugar, 4 do corte e 4 do estado
 const LIFT := 0.008 # m acima do chão
@@ -29,14 +30,13 @@ var _until := 0.0
 var _dirty := false
 var _last_tile := [-1, -1]
 
-static var _atlas: ImageTexture # feito uma vez só: sobrevive a recarregar a cena
-static var _image: Image
+static var _image: Image # o atlas na memória, só para area() (os testes)
 static var _blockers: Array[Dictionary] = []
 
 func _ready() -> void:
 	var mat := ShaderMaterial.new()
 	mat.shader = SHADER
-	mat.set_shader_parameter("atlas", _atlas_texture())
+	mat.set_shader_parameter("atlas", load(ATLAS))
 	mat.set_shader_parameter("grid", Vector2(TILES, 2))
 	mat.set_shader_parameter("edge", EDGE)
 	mat.set_shader_parameter("wet_color", Color(0.31, 0.006, 0.014))
@@ -107,6 +107,21 @@ func clear() -> void:
 	visible = false
 	set_process(false)
 
+## Tira as manchas que encostam num círculo do chão: onde a terra estoura, elas ficariam boiando no buraco.
+func erase_near(center: Vector3, radius: float) -> void:
+	for i in range(_stains.size() - 1, -1, -1):
+		var away: Vector3 = (_stains[i]["pos"] as Vector3) - center
+		if Vector2(away.x, away.z).length() >= radius + float(_stains[i]["size"]) * 0.3:
+			continue
+		_stains.remove_at(i)
+		_buffer = _buffer.slice(0, i * STRIDE) + _buffer.slice((i + 1) * STRIDE)
+		_buffer.resize(SLOTS * STRIDE)
+		_dirty = true
+	multimesh.visible_instance_count = _stains.size()
+	visible = not _stains.is_empty()
+	if _dirty:
+		set_process(true)
+
 func count() -> int:
 	return _stains.size()
 
@@ -120,6 +135,8 @@ func data() -> PackedFloat32Array:
 
 ## Que fração do quadrado a mancha i cobre agora (para os testes).
 func area(i: int) -> float:
+	if _image == null:
+		_image = (load(ATLAS) as Texture2D).get_image()
 	var s := _stains[i]
 	var cut := 1.0 - float(s["level"]) * (1.0 - EDGE)
 	var corner := Vector2i(int(s["tile"]) % TILES, int(s["tile"]) / TILES) * CELL
@@ -219,81 +236,3 @@ static func _fit(pos: Vector3, size: float, yaw: float) -> Dictionary:
 		var v := Vector3(near[i].x, 0.0, near[i].y).rotated(Vector3.UP, -yaw) / size
 		cuts[i] = Vector2(v.x, v.z)
 	return {"pos": pos, "cuts": cuts}
-
-# ---------------- os desenhos ----------------
-
-static func _atlas_texture() -> ImageTexture:
-	if _atlas != null:
-		return _atlas
-	var atlas := Image.create_empty(CELL * TILES, CELL * 2, false, Image.FORMAT_RGB8)
-	for i in TILES * 2:
-		atlas.blit_rect(_draw(i), Rect2i(0, 0, CELL, CELL), Vector2i(i % TILES, i / TILES) * CELL)
-	_image = atlas.duplicate()
-	atlas.generate_mipmaps()
-	_atlas = ImageTexture.create_from_image(atlas)
-	return _atlas
-
-## Um desenho: r = altura (o meio enche primeiro, as pontas por último), g e b = para que lado ela sobe.
-static func _draw(index: int) -> Image:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 2301 + index * 131
-	var noise := FastNoiseLite.new()
-	noise.seed = 40 + index
-	noise.frequency = 1.0
-	noise.fractal_octaves = 2
-	var height := PackedFloat32Array()
-	height.resize(CELL * CELL)
-	# as contas são no quadrado de -1 a 1
-	if index < TILES: # respingo: um miolo e gotas jogadas para +X, esticadas para longe
-		_blob(height, noise, Vector2(-0.12, 0.0), Vector2(0.34, 0.29), 0.0, 1.0, 0.45)
-		for i in 5:
-			var at := Vector2(-0.12, 0.0) + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(0.18, 0.32)
-			_blob(height, noise, at, Vector2.ONE * rng.randf_range(0.09, 0.17), 0.0, rng.randf_range(0.7, 0.9), 0.5)
-		for i in 34:
-			var angle := rng.randfn(0.0, 0.75) if i < 24 else rng.randf() * TAU
-			var far := rng.randf_range(0.32, 0.9)
-			var radius := 0.018 + 0.06 * pow(rng.randf(), 2.0) * (1.0 - far * 0.6)
-			var at := Vector2(-0.12, 0.0) + Vector2.from_angle(angle) * far
-			_blob(height, noise, at, Vector2(radius * rng.randf_range(1.2, 2.6), radius), angle, rng.randf_range(0.6, 0.95), 0.2)
-	else: # poça: um miolo, línguas que avançam desiguais e poucos pingos em volta
-		_blob(height, noise, Vector2.ZERO, Vector2(0.58, 0.5), rng.randf() * TAU, 1.0, 0.35)
-		var turn := rng.randf() * TAU
-		for i in 7:
-			var angle := turn + i * TAU / 7.0 + rng.randf_range(-0.35, 0.35)
-			var at := Vector2.from_angle(angle) * rng.randf_range(0.3, 0.52)
-			_blob(height, noise, at, Vector2(rng.randf_range(0.22, 0.36), rng.randf_range(0.14, 0.24)), angle, rng.randf_range(0.55, 0.85), 0.35)
-		for i in 9:
-			var at := Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(0.72, 0.9)
-			_blob(height, noise, at, Vector2.ONE * rng.randf_range(0.02, 0.05), 0.0, rng.randf_range(0.45, 0.7), 0.2)
-	for y in CELL:
-		for x in CELL:
-			var p := Vector2(x + 0.5, y + 0.5) / CELL * 2.0 - Vector2.ONE
-			height[y * CELL + x] *= 1.0 - smoothstep(0.9, 0.98, maxf(absf(p.x), absf(p.y))) # nada encosta na borda
-	var bytes := PackedByteArray()
-	bytes.resize(CELL * CELL * 3)
-	for y in CELL:
-		for x in CELL:
-			var i := y * CELL + x
-			var slope := Vector2(
-				height[y * CELL + mini(x + 3, CELL - 1)] - height[y * CELL + maxi(x - 3, 0)],
-				height[mini(y + 3, CELL - 1) * CELL + x] - height[maxi(y - 3, 0) * CELL + x]).limit_length(0.08) / 0.08
-			bytes[i * 3] = int(height[i] * 255.0)
-			bytes[i * 3 + 1] = int((slope.x * 0.5 + 0.5) * 255.0)
-			bytes[i * 3 + 2] = int((slope.y * 0.5 + 0.5) * 255.0)
-	return Image.create_from_data(CELL, CELL, false, Image.FORMAT_RGB8, bytes)
-
-## Uma mancha oval de beirada irregular: `peak` de altura no meio, EDGE na beirada e caindo a zero logo depois.
-static func _blob(height: PackedFloat32Array, noise: FastNoiseLite, at: Vector2, radius: Vector2, angle: float, peak: float, rough: float) -> void:
-	var reach := maxf(radius.x, radius.y) * (1.6 + rough)
-	var lo := Vector2i(((at - Vector2.ONE * reach + Vector2.ONE) * CELL / 2.0).floor()).clampi(0, CELL - 1)
-	var hi := Vector2i(((at + Vector2.ONE * reach + Vector2.ONE) * CELL / 2.0).ceil()).clampi(0, CELL - 1)
-	var back := Vector2.from_angle(-angle)
-	for y in range(lo.y, hi.y + 1):
-		for x in range(lo.x, hi.x + 1):
-			var p := Vector2(x + 0.5, y + 0.5) / CELL * 2.0 - Vector2.ONE - at
-			var d := Vector2(p.x * back.x - p.y * back.y, p.x * back.y + p.y * back.x) / radius
-			var far := d.length() + (noise.get_noise_2d(x * 0.045, y * 0.045) * 0.7 + noise.get_noise_2d(x * 0.15, y * 0.15) * 0.25) * rough
-			var value := minf(EDGE + (peak - EDGE) * (1.0 - far), peak)
-			var i := y * CELL + x
-			if value > height[i]:
-				height[i] = value
