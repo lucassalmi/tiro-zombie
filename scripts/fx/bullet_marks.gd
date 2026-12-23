@@ -4,6 +4,9 @@ extends Node3D
 ## escuro e halo de tinta queimada). Um MultiMesh só, com número fixo de lugares: nada é criado durante o tiro, o mais
 ## velho é reaproveitado, e o sumiço é do shader, pela idade. Sem marca, escondido e parado.
 ##
+## Os barris e os sacos são baixos (1 m) e o tiro do soldado sai reto a 1,35 m: passa por cima, e eles só levam marca
+## de um tiro que venha mais baixo.
+##
 ## Quem recebe marca tem o meta "mark" ("concrete" ou "metal") no corpo de colisão. A marca vai na superfície que se VÊ,
 ## não na caixa da colisão: um raio segue o caminho da bala contra os triângulos do desenho, guardados uma vez. Meta
 ## "mark_root": onde estão as malhas, se não for o próprio corpo; "mark_only": só estes materiais levam marca.
@@ -15,25 +18,31 @@ const LIFE_TIME := 5.0 # s até sumir de vez
 const CONCRETE_SIZE := Vector2(0.16, 0.28) # m, do lado da marca: quase todas perto do menor
 const METAL_SIZE := Vector2(0.14, 0.22)
 const SIZE_BIAS := 2.0 # quanto maior, mais raras as grandes
-const LIFT := 0.006 # m à frente da superfície, para não brigar com ela
-const FLATNESS := 0.012 # quanto a superfície pode fugir do plano da marca (senão ela ficaria no ar)
-const EDGE := 0.36 # fração do quadrado onde se confere o apoio (o desenho vai quase até aí)
+const LIFT := 0.01 # m à frente da superfície: não briga com ela, e friso ou rachadura mais rasos que isto ficam por baixo
+const FLATNESS := 0.009 # quanto a superfície pode afundar atrás do apoio (senão a marca ficaria no ar)
+const EDGE := 0.36 # fração do quadrado até onde se confere o apoio (o desenho vai quase até aí)
+const RINGS: Array[float] = [0.18, 0.3, EDGE] # onde se confere o apoio, além do meio, em 8 direções
+const GRID := 0.055 # passo da grade que procura o que está na frente: pega até friso de 1 cm (há no painel do túnel)
+const FRONT := 0.15 # nada à frente da marca até esta distância, senão uma saliência a cortaria
 const BEHIND := 0.6 # o raio começa isto antes da colisão (o desenho pode passar um pouco dela)
 const DEPTH := 1.2 # e vai até isto depois (a lata pode estar bem para dentro da caixa)
 const DROP := Vector2(0.03, 0.4) # a marca fica um pouco abaixo da faísca, espalhada: a bala sai sempre a 1,35 m
 const LOWER_TRIES: Array[float] = [0.08, 0.18, 0.3, 0.4, 0.5] # onde não há parede nessa altura, procura mais embaixo
+const LOWER_JITTER := 0.35 # sorteio somado a cada uma: sem ele, numa parede baixa elas saem em fileira
+const MAX_DRIFT := 0.3 # a marca fica no máximo isto longe da faísca, medido no chão
 const SIDE_JITTER := 0.07
+## O TriangleMesh do Godot ignora a batida quando o triângulo é miúdo e o raio é curto: os triângulos são guardados e
+## conferidos nesta escala, onde isso não acontece.
+const MESH_SCALE := 100.0
 const BODY_REACH := 0.06 # folga para dizer em que corpo a bala bateu
 const SKIP_MATERIALS: Array[String] = ["Marca"] # pintura por cima da lata: a marca passa direto
 const BLOCKERS: Array[String] = ["Cloth", "Wheel", "Fungo", "Lanterna", "Farol"] # pano, pneu, fungo e vidro: sem marca
 const TILES := 8 # desenhos de cada tipo
-const TILE_PIXELS := 128
+const ATLAS := "res://assets/textures/fx/marcas_de_tiro.png" # feita por tools/build_bullet_mark_atlas.gd
 const WARM_TIME := 0.5
 const WARM_AT := Vector3(0.0, -8.0, 0.0)
 const FREE := -10000.0
 const BOUNDS := AABB(Vector3(-100, -20, -100), Vector3(200, 60, 200))
-
-static var _atlas: ImageTexture # feito uma vez só: sobrevive a recarregar a cena
 
 var node: MultiMeshInstance3D
 var _mm: MultiMesh
@@ -47,7 +56,7 @@ var _last_tile := [-1, -1]
 func _ready() -> void:
 	_mat = ShaderMaterial.new()
 	_mat.shader = preload("res://scripts/fx/bullet_marks.gdshader")
-	_mat.set_shader_parameter("atlas", _build_atlas())
+	_mat.set_shader_parameter("atlas", load(ATLAS))
 	_mat.set_shader_parameter("grid", Vector2(TILES, 2))
 	_mat.set_shader_parameter("hold", HOLD_TIME)
 	_mat.set_shader_parameter("life", LIFE_TIME)
@@ -125,18 +134,22 @@ func hit(pos: Vector3, normal: Vector3, dir := Vector3.ZERO) -> bool:
 	if fly == Vector3.ZERO or fly.dot(normal) > -0.05:
 		fly = -Vector3(normal.x, 0.0, normal.z).normalized()
 	var side := Vector3.UP.cross(normal).normalized()
+	var straight := -Vector3(normal.x, 0.0, normal.z).normalized()
 	var heights: Array[float] = [randf_range(DROP.x, DROP.y)]
-	heights.append_array(LOWER_TRIES)
+	for low in LOWER_TRIES:
+		heights.append(low + randf() * LOWER_JITTER)
 	var grow := pow(randf(), SIZE_BIAS)
 	for drop in heights:
 		var at := pos + Vector3.DOWN * drop + side * randf_range(-SIDE_JITTER, SIDE_JITTER)
 		for body: Node3D in bodies:
-			if _place(body, at, fly, grow):
+			# pelo caminho da bala; se de viés isso levar para longe da faísca, direto para dentro da face
+			if _place(body, pos, at, fly, grow) or _place(body, pos, at, straight, grow):
 				return true
 	return false
 
-## O raio da bala contra o desenho; com apoio em volta, a marca entra no próximo lugar.
-func _place(body: Node3D, at: Vector3, fly: Vector3, grow: float) -> bool:
+## Um raio de `at` na direção `fly` contra o desenho; perto da faísca, com apoio em volta e nada na frente, a marca entra
+## no próximo lugar.
+func _place(body: Node3D, spark: Vector3, at: Vector3, fly: Vector3, grow: float) -> bool:
 	var meshes := _meshes_of(body)
 	var from := at - fly * BEHIND
 	var found := _cast(meshes, from, at + fly * DEPTH)
@@ -144,6 +157,8 @@ func _place(body: Node3D, at: Vector3, fly: Vector3, grow: float) -> bool:
 		return false
 	var p: Vector3 = found["position"]
 	var n: Vector3 = found["normal"]
+	if Vector2(p.x - spark.x, p.z - spark.z).length() > MAX_DRIFT:
+		return false
 	if absf(n.y) > 0.55: # mais deitada que isto, a sombra já não fica em cima
 		return false
 	var type: String = body.get_meta("mark")
@@ -159,13 +174,32 @@ func _place(body: Node3D, at: Vector3, fly: Vector3, grow: float) -> bool:
 	_add(type, p, n, right, up, size, body.has_meta("mark_wall"))
 	return true
 
-## Há desenho atrás dos 4 lados da marca? Sem isso ela ficaria no ar numa beirada.
+## Há desenho atrás da marca toda e nada na frente? Sem apoio ela ficaria no ar numa beirada; com uma saliência na
+## frente (grade, capô, para-choque, moldura, friso) sairia cortada em linha reta.
 func _supported(meshes: Array, p: Vector3, n: Vector3, right: Vector3, up: Vector3, size: float) -> bool:
-	for off: Vector3 in [right, -right, up, -up]:
-		var q := p + off * size * EDGE
-		if _cast(meshes, q + n * FLATNESS, q - n * FLATNESS).is_empty():
-			return false
+	if not _clear_at(meshes, p, n):
+		return false
+	for ring in RINGS:
+		for k in 8:
+			var off := Vector2.from_angle(k * TAU / 8.0) * ring * size
+			if not _clear_at(meshes, p + right * off.x + up * off.y, n):
+				return false
+	# só quem tem apoio passa pela grade: são muitos raios
+	var steps := int(EDGE / GRID)
+	for y in range(-steps, steps + 1):
+		for x in range(-steps, steps + 1):
+			var off := Vector2(x, y) * GRID
+			if off.length_squared() > EDGE * EDGE:
+				continue
+			var q := p + (right * off.x + up * off.y) * size
+			if not _cast(meshes, q + n * FRONT, q + n * LIFT).is_empty():
+				return false
 	return true
+
+## Neste ponto do plano da marca, a primeira coisa que se vê está logo atrás dela.
+func _clear_at(meshes: Array, q: Vector3, n: Vector3) -> bool:
+	var seen := _cast(meshes, q + n * FRONT, q - n * FLATNESS)
+	return not seen.is_empty() and (seen["position"] - q as Vector3).dot(n) <= LIFT
 
 func _add(type: String, p: Vector3, n: Vector3, right: Vector3, up: Vector3, size: float, wall: bool) -> void:
 	var kind := 0 if type == "concrete" else 1
@@ -206,16 +240,17 @@ static func _cast(meshes: Array, from: Vector3, to: Vector3) -> Dictionary:
 	for i in meshes.size():
 		if meshes[i] == null:
 			continue
-		var h: Dictionary = (meshes[i] as TriangleMesh).intersect_segment(from, to)
+		var h: Dictionary = (meshes[i] as TriangleMesh).intersect_segment(from * MESH_SCALE, to * MESH_SCALE)
 		if h.is_empty():
 			continue
-		var d := from.distance_squared_to(h["position"])
+		var at: Vector3 = h["position"] / MESH_SCALE
+		var d := from.distance_squared_to(at)
 		if d < near:
 			near = d
 			var n: Vector3 = (h["normal"] as Vector3).normalized()
 			if n.dot(to - from) > 0.0:
 				n = -n
-			best = {"position": h["position"], "normal": n, "markable": i == 0}
+			best = {"position": at, "normal": n, "markable": i == 0}
 	return best
 
 ## Os triângulos do que se vê num corpo, no mundo: [os que levam marca, os que só tapam]. Montado uma vez.
@@ -236,7 +271,8 @@ func _meshes_of(body: Node3D) -> Array:
 			if not only.is_empty():
 				blocked = blocked or mat == null or not (mat.resource_name in only)
 			var a := mi.mesh.surface_get_arrays(s)
-			var points: PackedVector3Array = mi.global_transform * (a[Mesh.ARRAY_VERTEX] as PackedVector3Array)
+			var grown := Transform3D(Basis.from_scale(Vector3.ONE * MESH_SCALE)) * mi.global_transform
+			var points: PackedVector3Array = grown * (a[Mesh.ARRAY_VERTEX] as PackedVector3Array)
 			var index: Variant = a[Mesh.ARRAY_INDEX]
 			var out := faces[1 if blocked else 0]
 			if index == null or (index as PackedInt32Array).is_empty():
@@ -261,124 +297,3 @@ func _prepare() -> void:
 		return
 	for body: Node3D in get_tree().get_nodes_in_group(GROUP):
 		_meshes_of(body)
-
-# ---------- o desenho ----------
-
-## As 16 marcas numa imagem só, com mipmaps (de longe não pisca): concreto na linha de cima, metal na de baixo.
-## A luz vem do alto: no concreto o fundo escuro fica em cima e a concha clara embaixo; no amassado de metal a sombra
-## fica em cima, dentro, e o brilho embaixo.
-static func _build_atlas() -> ImageTexture:
-	if _atlas != null:
-		return _atlas
-	var data := PackedByteArray()
-	data.resize(TILES * TILE_PIXELS * 2 * TILE_PIXELS * 4)
-	var noise := FastNoiseLite.new()
-	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
-	noise.fractal_octaves = 3
-	noise.frequency = 1.0
-	for kind in 2:
-		for tile in TILES:
-			noise.seed = 2312 + kind * 100 + tile
-			var rng := RandomNumberGenerator.new()
-			rng.seed = noise.seed
-			var shape := {"noise": noise, "squash": rng.randf_range(0.82, 1.1), "hole": rng.randf_range(0.38, 0.54),
-					"shell": rng.randf_range(0.52, 0.76), "slot": rng.randf_range(1.12, 1.7),
-				"lean": rng.randf_range(-0.14, 0.14), "rust": kind == 1 and tile % 3 == 1,
-				"chips": Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(0.78, 0.86)}
-			for y in TILE_PIXELS:
-				for x in TILE_PIXELS:
-					var p := Vector2((x + 0.5) / TILE_PIXELS, (y + 0.5) / TILE_PIXELS) * 2.0 - Vector2.ONE # y para baixo
-					var c := _concrete_pixel(p, shape) if kind == 0 else _metal_pixel(p, shape)
-					var i := ((kind * TILE_PIXELS + y) * TILES * TILE_PIXELS + tile * TILE_PIXELS + x) * 4
-					data[i] = clampi(int(c.r * 255.0), 0, 255)
-					data[i + 1] = clampi(int(c.g * 255.0), 0, 255)
-					data[i + 2] = clampi(int(c.b * 255.0), 0, 255)
-					data[i + 3] = clampi(int(c.a * 255.0), 0, 255)
-	var image := Image.create_from_data(TILES * TILE_PIXELS, 2 * TILE_PIXELS, false, Image.FORMAT_RGBA8, data)
-	image.generate_mipmaps()
-	_atlas = ImageTexture.create_from_image(image)
-	return _atlas
-
-## 1 dentro, 0 fora, com 2 pontos de transição na borda.
-static func _in(distance: float, radius: float) -> float:
-	return clampf((radius - distance) * TILE_PIXELS / 4.0 + 0.5, 0.0, 1.0)
-
-## Um raio irregular: o círculo amassado pelo ruído, com quinas.
-static func _ragged(q: Vector2, radius: float, rough: float, noise: FastNoiseLite, layer: float, fine := 0.6) -> float:
-	var d := q.normalized() if q != Vector2.ZERO else Vector2.RIGHT
-	return radius * (1.0 + rough * (noise.get_noise_3d(d.x * 1.7, d.y * 1.7, layer) * 1.6 + noise.get_noise_3d(d.x * 5.0, d.y * 5.0, layer + 7.0) * fine))
-
-## Cratera rasa no concreto: concha clara lascada, buraco escuro na parte de cima, borda irregular.
-static func _concrete_pixel(p: Vector2, s: Dictionary) -> Color:
-	var noise: FastNoiseLite = s["noise"]
-	var grain := noise.get_noise_2d(p.x * 9.0, p.y * 9.0)
-	var q := Vector2(p.x, p.y / float(s["squash"]))
-	var shell_at := q - Vector2(0.0, 0.06)
-	var shell_r := _ragged(shell_at, float(s["shell"]), 0.17, noise, 1.0, 0.12)
-	var hole_at := q - Vector2(float(s["lean"]), -0.2)
-	hole_at.y *= float(s["slot"]) # uns buracos são redondos, outros um rasgo
-	var hole_r := _ragged(hole_at, float(s["hole"]), 0.2, noise, 3.0)
-	var shell := _in(shell_at.length(), shell_r)
-	var hole := _in(hole_at.length(), minf(hole_r, shell_r * 1.02))
-	# a concha: clara embaixo, onde a luz bate, e sombreada em cima, debaixo da beirada
-	var lit := smoothstep(-0.45, 0.45, shell_at.y)
-	var v := lerpf(0.27, 0.5, lit) + grain * 0.05
-	v -= smoothstep(shell_r - 0.13, shell_r, shell_at.length()) * (0.2 - 0.26 * lit) # a beirada: sombra em cima, quina clara embaixo
-	var color := Color(v, v * 0.97, v * 0.91)
-	# o fundo: quase preto, um pouco menos no pé, onde o pó claro assenta
-	var deep := 0.085 + grain * 0.04 + smoothstep(0.0, hole_r, hole_at.y) * 0.07
-	color = color.lerp(Color(deep * 1.2, deep, deep * 0.82), hole)
-	var alpha := maxf(shell * lerpf(0.55, 0.9, lit), hole) # a concha deixa o muro aparecer um pouco
-	# a beirada de baixo faz um fio de sombra no muro
-	var under := _in((shell_at - Vector2(0.0, 0.055)).length(), shell_r) * (1.0 - shell) * smoothstep(0.1, 0.5, shell_at.y)
-	if under > 0.0:
-		color = Color(0.2, 0.19, 0.18)
-		alpha = under * 0.45
-	# pó e um caquinho em volta
-	var chip_at: Vector2 = q - (s["chips"] as Vector2)
-	var chip := _in(chip_at.length(), 0.085 + grain * 0.04)
-	if chip > alpha:
-		color = Color(0.13, 0.12, 0.11)
-		alpha = chip * 0.9
-	if alpha <= 0.0:
-		color = Color(0.5, 0.49, 0.47) # a cor de fora também conta nos mipmaps
-		alpha = (1.0 - smoothstep(0.6, 0.95, p.length())) * clampf(noise.get_noise_2d(p.x * 3.0, p.y * 3.0) * 1.6, 0.0, 0.45)
-	return Color(color.r, color.g, color.b, alpha)
-
-## Amassado no metal: prato cinza de metal nu, aro escuro com a quina levantada e um halo irregular de tinta queimada.
-static func _metal_pixel(p: Vector2, s: Dictionary) -> Color:
-	var noise: FastNoiseLite = s["noise"]
-	var grain := noise.get_noise_2d(p.x * 8.0, p.y * 8.0)
-	var blot := noise.get_noise_2d(p.x * 3.0 + 11.0, p.y * 3.0)
-	var rust: bool = s["rust"]
-	var r := p.length()
-	# o halo: manchas que somem para fora (junto de outros tiros, somam) e uns respingos soltos
-	var halo_r := _ragged(p, 0.78, 0.4, noise, 5.0)
-	var halo := (1.0 - smoothstep(halo_r - 0.34, halo_r, r)) * clampf(0.6 + blot * 1.6, 0.0, 0.9)
-	var speck := smoothstep(0.28, 0.42, noise.get_noise_2d(p.x * 6.5 + 31.0, p.y * 6.5)) * (1.0 - smoothstep(0.8, 0.97, r))
-	halo = maxf(halo, speck * 0.8)
-	var color := Color(0.15, 0.14, 0.14).lerp(Color(0.34, 0.34, 0.36), clampf(grain * 2.2, 0.0, 1.0)) # fuligem com pontos de metal
-	if rust:
-		color = color.lerp(Color(0.46, 0.22, 0.07), clampf(0.55 + blot * 2.0, 0.0, 1.0))
-	var alpha := halo
-	# o aro
-	var rim_r := _ragged(p, 0.57, 0.11, noise, 8.0)
-	var rim := _in(r, rim_r)
-	var rim_color := Color(0.085, 0.08, 0.08)
-	if rust:
-		rim_color = rim_color.lerp(Color(0.3, 0.13, 0.045), clampf(0.4 + grain * 2.0, 0.0, 1.0))
-	color = color.lerp(rim_color, rim)
-	alpha = lerpf(alpha, 0.97, rim)
-	# o prato: fundo em sombra em cima, metal que pega a luz embaixo
-	var dish_r := _ragged(p, 0.41, 0.1, noise, 9.0)
-	var dish := _in(r, dish_r)
-	var v := lerpf(0.17, 0.55, smoothstep(-0.2, 0.3, p.y)) + grain * 0.12
-	var pit := (p - Vector2(float(s["lean"]) * 0.6, -0.08)) * Vector2(1.0, 1.35)
-	v *= 1.0 - 0.6 * (1.0 - smoothstep(0.06, 0.25, pit.length())) # o fundo do amassado, sem borda dura
-	color = color.lerp(Color(v * 0.92, v * 0.98, v * 1.08), dish)
-	# a quina levantada brilha em cima do aro, do lado da luz, e o prato brilha junto da borda de baixo
-	var lip := clampf(1.0 - absf(r - rim_r * 0.88) / 0.07, 0.0, 1.0) * smoothstep(0.1, 0.75, -p.y / maxf(r, 0.01))
-	color = color.lerp(Color(0.5, 0.52, 0.56), lip * 0.8)
-	var edge := clampf(1.0 - absf(r - dish_r * 0.9) / 0.08, 0.0, 1.0) * smoothstep(0.3, 0.85, p.y / maxf(r, 0.01))
-	color = color.lerp(Color(0.76, 0.79, 0.84), edge * 0.85)
-	return Color(color.r, color.g, color.b, alpha)

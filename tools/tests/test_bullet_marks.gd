@@ -7,7 +7,7 @@ const MAX_GAP := 0.02 # a marca fica no máximo isto longe do que se vê
 var main: Node
 var marks: BulletMarks
 var _faces := PackedVector3Array() # tudo que se vê nos muros e obstáculos, para conferir por fora
-var _boxes: Array[AABB] = [] # a caixa de cada triângulo, para a conta não demorar
+var _seen := TriangleMesh.new()
 
 func _frames(n: int) -> void:
 	for i in n:
@@ -26,19 +26,60 @@ func _gather(node: Node) -> void:
 				idx = range(v.size())
 			for i: int in idx:
 				_faces.append(mi.global_transform * v[i])
-	while _boxes.size() * 3 < _faces.size():
-		var i := _boxes.size() * 3
-		_boxes.append(AABB(_faces[i], Vector3.ZERO).expand(_faces[i + 1]).expand(_faces[i + 2]).grow(MAX_GAP))
+
+## A primeira coisa que se vê de `from` até `to`: {"position"} ou vazio. Em escala 100: no TriangleMesh do Godot um raio
+## curto atravessa triângulo miúdo sem bater.
+func _see(from: Vector3, to: Vector3) -> Dictionary:
+	var hit := _seen.intersect_segment(from * 100.0, to * 100.0)
+	return {} if hit.is_empty() else {"position": hit["position"] / 100.0}
 
 ## Há algo à vista a no máximo MAX_GAP deste ponto, na direção da face?
 func _backed(p: Vector3, n: Vector3) -> bool:
-	for t in _boxes.size():
-		if not _boxes[t].has_point(p):
-			continue
-		var i := t * 3
-		if Geometry3D.segment_intersects_triangle(p + n * MAX_GAP, p - n * MAX_GAP, _faces[i], _faces[i + 1], _faces[i + 2]) != null:
+	for nudge: Vector3 in [Vector3.ZERO, Vector3(0, 0.0002, 0)]: # o raio pode escapar pela fresta entre 2 triângulos
+		if not _see(p + nudge + n * MAX_GAP, p + nudge - n * MAX_GAP).is_empty():
 			return true
 	return false
+
+## Quanto do miolo da marca tem algo na frente (borda de grade, capô, para-choque, moldura), de 0 a 1.
+func _covered(t: Transform3D) -> float:
+	var n := t.basis.z.normalized()
+	var hidden := 0
+	var total := 0
+	for y in range(-7, 8):
+		for x in range(-7, 8):
+			var off := Vector2(x, y) * 0.05
+			if off.length() > 0.34:
+				continue
+			total += 1
+			var p := t * Vector3(off.x, off.y, 0.0)
+			hidden += int(not _see(p + n * 0.15, p + n * 0.001).is_empty())
+	return float(hidden) / total
+
+## Tiros de verdade (raio de física a 1,35 m, de vários lados) num alvo. Devolve {"marks": [Transform3D], "drift": [m]}.
+func _volley(target: Vector3, n: int) -> Dictionary:
+	var space: PhysicsDirectSpaceState3D = main.player.get_world_3d().direct_space_state
+	var out := {"marks": [], "drift": []}
+	for k in n:
+		var from := target + Vector3.RIGHT.rotated(Vector3.UP, randf() * TAU) * randf_range(3.0, 9.0)
+		var aim := target + Vector3(randf_range(-2.6, 2.6), 0, randf_range(-2.6, 2.6))
+		if absf(from.x) > 27.5 or absf(from.z) > 27.5:
+			continue
+		from.y = 1.35
+		aim.y = 1.35
+		var dir := (aim - from).normalized()
+		var q := PhysicsRayQueryParameters3D.create(from, from + dir * 70.0, 1 | 4)
+		q.exclude = [main.player.get_rid()]
+		var hit := space.intersect_ray(q)
+		if hit.is_empty():
+			continue
+		var pos: Vector3 = hit["position"]
+		marks.clear()
+		if not marks.hit(pos, hit["normal"], dir):
+			continue
+		var t: Transform3D = marks.marks()[0]["transform"]
+		out["marks"].append(t)
+		out["drift"].append(Vector2(t.origin.x - pos.x, t.origin.z - pos.z).length())
+	return out
 
 ## Um tiro que chega em `at` vindo na direção `dir`, na face `normal` da colisão.
 func _hit(at: Vector3, normal: Vector3, surface := "metal") -> void:
@@ -84,6 +125,36 @@ func _initialize() -> void:
 	for body in arena.get_children():
 		if body is StaticBody3D or body is TunnelMouth:
 			_gather(body)
+	_seen.create_from_faces(Transform3D(Basis.from_scale(Vector3.ONE * 100.0)) * _faces)
+
+	# um triângulo de 8 mm (as latas e grades têm muitos) não pode ser atravessado pela conferência do jogo
+	var small := Node3D.new()
+	var piece := MeshInstance3D.new()
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3(0, 0, 0), Vector3(0.008, 0, 0), Vector3(0, 0.008, 0)])
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	piece.mesh = mesh
+	small.add_child(piece)
+	root.add_child(small)
+	var tiny := Vector3(0.002, 0.002, 0.0)
+	check(not BulletMarks._cast(marks._meshes_of(small), tiny + Vector3.BACK * 0.02, tiny + Vector3.FORWARD * 0.02).is_empty(), "o raio curto bate no triângulo miúdo")
+	small.queue_free()
+
+	# o desenho vem pronto do disco (montá-lo na abertura do jogo custava uns 3 s), e é o que o gerador faz hoje
+	var atlas: Texture2D = (marks.node.material_override as ShaderMaterial).get_shader_parameter("atlas")
+	check(atlas.resource_path.begins_with("res://"), "o desenho das marcas não é montado na abertura")
+	if ResourceLoader.exists("res://tools/build_bullet_mark_atlas.gd"):
+		var made: Image = load("res://tools/build_bullet_mark_atlas.gd").build()
+		var kept := atlas.get_image()
+		check(kept.get_size() == made.get_size() and kept.get_data().slice(0, made.get_data().size()) == made.get_data(), "a imagem guardada é a do gerador")
+		check(kept.has_mipmaps(), "com mipmaps (de longe não pisca)")
+	# o sangue seco do muro é mais velho que o furo: é desenhado antes
+	var blood: MeshInstance3D = arena.find_child(WallBlood.NODE_NAME, true, false)
+	var blood_priority := (blood.material_override as ShaderMaterial).render_priority
+	var mark_priority := (marks.node.material_override as ShaderMaterial).render_priority
+	check(blood_priority < mark_priority and mark_priority < 0, "furo por cima do sangue, poeira por cima do furo (%d, %d)" % [blood_priority, mark_priority])
 
 	# muro: concreto, inteiro abaixo do topo
 	check(_row("muro norte", "concrete", Vector3(-10, 0, -28), Vector3.BACK, 4.0, 16) >= 14, "o muro fica marcado")
@@ -122,6 +193,37 @@ func _initialize() -> void:
 	for f in [[Vector3.RIGHT, 0.25], [Vector3.LEFT, 0.25]]:
 		var face := _body_face(barrier, f[0], f[1])
 		check(_row("barreira %s" % f[0], "concrete", face[0], face[1], 2.2, 12) >= 8, "a barreira fica marcada")
+
+	# na barreira (mais baixa que o tiro) as marcas não saem em fileira, como numa régua
+	var heights := {}
+	var total := 0
+	for m: Transform3D in _volley(barrier.global_position, 500)["marks"]:
+		var key := roundi(m.origin.y * 100.0)
+		heights[key] = int(heights.get(key, 0)) + 1
+		total += 1
+	var most := 0
+	for key in heights:
+		most = maxi(most, heights[key])
+	check(total > 100 and most < total * 0.2, "alturas espalhadas na barreira (%d de %d no mesmo centímetro)" % [most, total])
+
+	# de viés: a marca fica perto da faísca, inteira à vista e apoiada
+	for id in ["carro", "barreira", "container", "tunel"]:
+		var target := Vector3(0, 0, -27.8) if id == "tunel" else (arena.get_node(id) as Node3D).global_position
+		var shot := _volley(target, 500)
+		var far := 0.0
+		for d: float in shot["drift"]:
+			far = maxf(far, d)
+		var cut := 0
+		var loose := 0
+		for t: Transform3D in shot["marks"]:
+			cut += int(_covered(t) > 0.12)
+			for off: Vector2 in [Vector2.ZERO, Vector2(0.3, 0), Vector2(-0.3, 0), Vector2(0, 0.3), Vector2(0, -0.3)]:
+				loose += int(not _backed(t * Vector3(off.x, off.y, 0), t.basis.z.normalized()))
+		var n: int = shot["marks"].size()
+		check(n > 60, "%s: os tiros de viés marcam (%d)" % [id, n])
+		check(far <= 0.4, "%s: a marca fica perto da faísca (até %.2f m)" % [id, far])
+		check(cut <= 2, "%s: marcas cortadas por saliência (%d de %d; sobra o friso raro que a grade não pega)" % [id, cut, n])
+		check(loose == 0, "%s: nada no ar (%d pontos)" % [id, loose])
 
 	# onde não há marca
 	marks.clear()

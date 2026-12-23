@@ -77,6 +77,7 @@ static func build() -> MeshInstance3D:
 	var material := ShaderMaterial.new()
 	material.shader = load(SHADER)
 	material.set_shader_parameter("atlas", _atlas_texture())
+	material.render_priority = -2 # antes das marcas de tiro: o furo é mais novo que o sangue
 	var blood := MeshInstance3D.new()
 	blood.name = NODE_NAME
 	blood.mesh = mesh
