@@ -1,6 +1,9 @@
 # Cache do Godot (recriado sozinho ao abrir o projeto)
 .godot/
 
+# Onde o Godot está neste PC (guardado por tools/achar-godot.bat; cada PC tem o seu)
+godot-caminho.txt
+
 # Arquivos do sistema
 Thumbs.db
 desktop.ini

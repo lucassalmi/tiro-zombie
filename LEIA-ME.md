@@ -13,8 +13,10 @@ Campanha de 7 fases: cada fase tem um total de infectados, e **cada um que você
 - Depois dos 250 da fase 7 vem o resgate: 60 s até um helicóptero pousar num canto sorteado, uma seta amarela mostra onde, e chegar na porta termina a campanha com a cena final. No `Jogar fase.bat`, **7r** começa direto no resgate.
 - A partir da fase 2, o Jogar fase.bat começa na loja, com o dinheiro das fases anteriores.
 - Os infectados nascem **perto das 4 bocas de túnel nos muros, fora da tela** (mais chance no túnel mais perto de você), e a boca geme quando solta um. Parado em cima de uma boca, a horda vem dos outros túneis.
-- Os `.bat` acham o Godot sozinhos (`tools/achar-godot.bat`): procuram a instalação do winget, a pasta Downloads e o PATH.
-  Se o seu Godot estiver em outro lugar, crie a variável de ambiente `GODOT_EXE` com o caminho do `.exe`.
+- Os `.bat` acham o Godot sozinhos (`tools/achar-godot.bat`): procuram a instalação do winget, as pastas Downloads, Desktop e Documentos (e as do OneDrive), `C:\Godot`, `Arquivos de Programas\Godot` e o PATH.
+  Se não acharem, pedem para você **arrastar o `.exe` do Godot para a janela** e apertar Enter; o caminho fica guardado em `godot-caminho.txt` (só neste PC, não vai para o GitHub) e não pergunta de novo.
+  Se quiser mudar de Godot, apague o `godot-caminho.txt` ou crie a variável de ambiente `GODOT_EXE` com o caminho do `.exe`.
+- Na primeira vez, o `Jogar.bat` prepara o jogo (converte modelos e sons) antes de abrir; leva um pouco, e só acontece uma vez.
 
 | Tecla | Ação |
 |---|---|
