@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://5y62grs7paxm"
-path="res://.godot/imported/boca_tunel_concreto_cor.png-d0902bb5ce2cbc24708e95b80424f120.ctex"
+uid="uid://b4pyreclwrd8y"
+path="res://.godot/imported/boca_tunel_concreto_cor.jpg-5b554cffc0262d79d29756aa4447974f.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "cc554a0093a22d885006fdcd653b03fa"
+"md5": "4319f5e7c4a0b3629625019537ff1d32"
 }
 
 [deps]
 
-source_file="res://assets/models/tuneis/boca_tunel_concreto_cor.png"
-dest_files=["res://.godot/imported/boca_tunel_concreto_cor.png-d0902bb5ce2cbc24708e95b80424f120.ctex"]
+source_file="res://assets/models/tuneis/boca_tunel_concreto_cor.jpg"
+dest_files=["res://.godot/imported/boca_tunel_concreto_cor.jpg-5b554cffc0262d79d29756aa4447974f.ctex"]
 
 [params]
 

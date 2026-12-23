@@ -1,39 +1,47 @@
 class_name TunnelMouth
 extends Node3D
-## A boca de um túnel no muro: o modelo (painel colado no muro e poço aberto com escada), a colisão, a luz da entrada que
-## falha e a do corredor que não falha, o fungo que brilha, a névoa e os esporos que sobem do poço e o gemido de lá
-## de baixo. Onde ela fica e as medidas vêm só do ArenaLayout (TUNNELS e TUNNEL_*); aqui ficam as luzes, a falha, o fungo,
-## as partículas e o gemido. As luzes não dependem da hora do dia.
+## A boca de um túnel no muro, tomada pelo fungo: o modelo (painel de concreto velho colado no muro e poço aberto com
+## escada, raízes, dentes e goela), a colisão, a lâmpada fraca da entrada que falha, o verde doente que vem de baixo e
+## não falha, o fungo que pulsa, a névoa e os esporos que sobem do poço e o gemido de lá de baixo. Onde ela fica e as
+## medidas vêm só do ArenaLayout (TUNNELS e TUNNEL_*); aqui ficam as luzes, a falha, o fungo, as partículas e o gemido.
+## As luzes não dependem da hora do dia.
 
 ## Os nomes no modelo `boca_tunel.glb`.
 const ENTRANCE_POINT := "PontoLuzEntrada"
 const DEEP_POINT := "PontoLuzCorredor"
 const BULB_NODE := "Lampada"
 const BULB_MATERIAL := "LuzLampada"
-const FUNGUS_NODE := "Fungo"
-const NO_SHADOW_NODES: Array[String] = ["Fungo"] # sem sombra, e fica separado na junção das peças (cada boca tem o seu material)
+const ROOTS_NODE := "Raizes" # raízes, veias, dentes e a goela
+const FUNGUS_NODE := "Fungo" # as bolsas de esporo, os olhos e o que mais brilha
+const METAL_MATERIAL := "Metal" # a grade: a ferrugem vem na cor dos vértices
+const ORGANIC_NODES: Array[String] = ["Raizes", "Fungo"] # cada boca tem a sua cópia do material deles (o do pulso)
+const NO_SHADOW_NODES: Array[String] = ["Fungo"] # sem sombra, e fica separado na junção das peças
 
 ## Camada de render só das peças da boca: a luz do corredor acende só ela (fica 2,4 m atrás do muro, do lado de fora, e não tem
 ## sombra: acendendo tudo pintaria de laranja a cara de fora do muro e a cerca). A 1 é a do jogo; a 2 é dos infectados e a 4 do soldado.
 const MODEL_LIGHT_LAYER := 8
 
-const LIGHT_COLOR := Color(1.0, 0.70, 0.36)
-const ENTRANCE_ENERGY := 1.4
-const ENTRANCE_RANGE := 4.0
-const DEEP_ENERGY := 1.2
-const DEEP_RANGE := 3.5
+## A lâmpada da entrada é fraca e suja; quem manda é o verde que vem de baixo (a luz do corredor).
+const ENTRANCE_COLOR := Color(0.88, 0.64, 0.34)
+const ENTRANCE_ENERGY := 0.85
+const ENTRANCE_RANGE := 4.2
+const DEEP_COLOR := Color(0.46, 0.80, 0.12)
+const DEEP_ENERGY := 1.6
+const DEEP_RANGE := 3.2
 
 ## A falha da lâmpada da entrada (a do corredor não falha).
-const FLICKER_GAP_MIN := 3.0
-const FLICKER_GAP_MAX := 9.0
+const FLICKER_GAP_MIN := 1.6
+const FLICKER_GAP_MAX := 6.0
 const FLICKER_BURST_MIN := 0.06
-const FLICKER_BURST_MAX := 0.4
-const FLICKER_LOW_MAX := 0.25
+const FLICKER_BURST_MAX := 0.45
+const FLICKER_LOW_MAX := 0.15
 
-const FUNGUS_GLOW := 1.0 # multiplica o brilho do fungo que vem no modelo
+## O fungo: as raízes e a carne (veias fracas) e as bolsas que brilham. O relógio do pulso é o do jogo.
+const ORGANIC_SHADER := preload("res://scripts/arena/tunnel_fungus.gdshader")
+const FUNGUS_GLOW := 1.5 # a força do brilho das bolsas
 
 ## A névoa sai do pé da escada, sobe pelo poço e se desfaz na frente da boca.
-const MIST_AMOUNT := 8
+const MIST_AMOUNT := 11
 const MIST_POS := Vector3(0, -1.6, 0.9)
 const MIST_BOX := Vector3(0.8, 0.3, 0.5)
 const MIST_DIR := Vector3(0, 0.6, 1.0)
@@ -41,8 +49,9 @@ const MIST_SPEED_MIN := 0.3
 const MIST_SPEED_MAX := 0.5
 const MIST_LIFETIME := 6.0
 const MIST_ALPHA := 0.5
+const MIST_TINT := Color(0.72, 0.95, 0.60) # puxa a névoa do poço para o verde sujo (a do Rei é mais viva e anda com ele)
 
-const SPORE_AMOUNT := 12
+const SPORE_AMOUNT := 18
 const SPORE_POS := Vector3(0, -1.0, 1.8)
 const SPORE_BOX := Vector3(1.0, 0.9, 1.4)
 const SPORE_SPEED_MIN := 0.1
@@ -67,6 +76,8 @@ var _clock := 0.0 # tempo de jogo: pausa junto com o mundo
 var _last_groan := -GROAN_GAP
 var _bulb_material: StandardMaterial3D
 var _bulb_glow := 0.0
+var _organic_materials: Array[ShaderMaterial] = []
+var _pulse_offset := 0.0 # cada boca pulsa no seu tempo
 
 ## As malhas já juntadas, montadas uma vez e divididas pelas 4 bocas (chave -> ArrayMesh).
 static var _merged_meshes := {}
@@ -83,16 +94,17 @@ func setup(p_row: Dictionary) -> void:
 		_model_scene = load(ArenaLayout.TUNNEL_MODEL) as PackedScene
 	var model := _model_scene.instantiate() as Node3D
 	model.name = "Modelo"
+	_show_rust(model)
 	_merge_pieces(model)
 	add_child(model)
 	_build_collision()
 	for mi in model.find_children("*", "MeshInstance3D", true, false):
 		(mi as MeshInstance3D).layers |= MODEL_LIGHT_LAYER # segue na camada 1 e entra na da luz do corredor
-	entrance_light = _build_light(model, ENTRANCE_POINT, ENTRANCE_ENERGY, ENTRANCE_RANGE)
-	deep_light = _build_light(model, DEEP_POINT, DEEP_ENERGY, DEEP_RANGE)
+	entrance_light = _build_light(model, ENTRANCE_POINT, ENTRANCE_COLOR, ENTRANCE_ENERGY, ENTRANCE_RANGE)
+	deep_light = _build_light(model, DEEP_POINT, DEEP_COLOR, DEEP_ENERGY, DEEP_RANGE)
 	deep_light.light_cull_mask = MODEL_LIGHT_LAYER
 	_own_bulb_material(model)
-	_own_fungus_material(model)
+	_own_organic_materials(model)
 	_cut_shadows(model)
 	_build_mist()
 	_build_spores()
@@ -100,6 +112,8 @@ func setup(p_row: Dictionary) -> void:
 
 func _process(delta: float) -> void:
 	_clock += delta
+	for mat in _organic_materials:
+		mat.set_shader_parameter("pulse_time", _clock + _pulse_offset)
 	_factor = _flicker.step(delta)
 	if _factor == _shown_factor:
 		return
@@ -127,6 +141,7 @@ func groan_position() -> Vector3:
 ## Cada superfície do modelo é uma chamada de desenho. As peças que usam o mesmo material (e a mesma regra de sombra) viram uma
 ## malha só, com os vértices já no lugar (o entulho entra nos degraus e passa a fazer sombra com eles). Ficam como estão o fungo
 ## (NO_SHADOW_NODES) e a superfície da luz da lâmpada (cada boca troca o material dela); o metal da lâmpada entra no metal do resto.
+## O concreto e as raízes já vêm do modelo numa malha só cada um.
 func _merge_pieces(model: Node3D) -> void:
 	var nodes: Array[MeshInstance3D] = []
 	for n in model.find_children("*", "MeshInstance3D", true, false):
@@ -227,10 +242,10 @@ func _add_box(size: Vector3, z_start: float) -> void:
 	cs.position = Vector3(0.0, size.y / 2.0, z_start + size.z / 2.0)
 	body.add_child(cs)
 
-func _build_light(model: Node3D, point_name: String, energy: float, light_range: float) -> OmniLight3D:
+func _build_light(model: Node3D, point_name: String, color: Color, energy: float, light_range: float) -> OmniLight3D:
 	var l := OmniLight3D.new()
 	l.name = "Luz" + point_name
-	l.light_color = LIGHT_COLOR
+	l.light_color = color
 	l.light_energy = energy
 	l.omni_range = light_range
 	l.omni_attenuation = 1.0
@@ -238,6 +253,15 @@ func _build_light(model: Node3D, point_name: String, energy: float, light_range:
 	l.position = (model.find_child(point_name, true, false) as Node3D).position
 	add_child(l)
 	return l
+
+## O importador traz a cor dos vértices do metal, mas não liga o uso dela (o material é o mesmo para as 4 bocas).
+func _show_rust(model: Node3D) -> void:
+	for mi in model.find_children("*", "MeshInstance3D", true, false):
+		var mesh := (mi as MeshInstance3D).mesh
+		for i in mesh.get_surface_count():
+			var mat := mesh.surface_get_material(i) as StandardMaterial3D
+			if mat != null and mat.resource_name == METAL_MATERIAL:
+				mat.vertex_color_use_as_albedo = true
 
 ## A lâmpada da entrada apaga junto com a luz: cada boca tem a sua cópia do material.
 func _own_bulb_material(model: Node3D) -> void:
@@ -249,11 +273,20 @@ func _own_bulb_material(model: Node3D) -> void:
 			_bulb_glow = _bulb_material.emission_energy_multiplier
 			bulb.set_surface_override_material(i, _bulb_material)
 
-func _own_fungus_material(model: Node3D) -> void:
-	var fungus := model.find_child(FUNGUS_NODE, true, false) as MeshInstance3D
-	var mat := fungus.get_active_material(0).duplicate() as StandardMaterial3D
-	mat.emission_energy_multiplier *= FUNGUS_GLOW
-	fungus.set_surface_override_material(0, mat)
+## Troca o material das raízes e das bolsas pelo shader que pulsa: cada boca com a sua cópia e o seu tempo.
+func _own_organic_materials(model: Node3D) -> void:
+	_pulse_offset = float(absi(String(row["id"]).hash()) % 1000) * 0.01
+	for node_name in ORGANIC_NODES:
+		var node := model.find_child(node_name, true, false) as MeshInstance3D
+		var mat := ShaderMaterial.new()
+		mat.shader = ORGANIC_SHADER
+		mat.resource_name = node.get_active_material(0).resource_name
+		var shine := 1.0 if node_name == FUNGUS_NODE else 0.0
+		mat.set_shader_parameter("shine", shine)
+		mat.set_shader_parameter("glow", FUNGUS_GLOW)
+		mat.set_shader_parameter("pulse_time", _pulse_offset)
+		node.set_surface_override_material(0, mat)
+		_organic_materials.append(mat)
 
 func _cut_shadows(model: Node3D) -> void:
 	for n in NO_SHADOW_NODES:
@@ -266,6 +299,7 @@ func _build_mist() -> void:
 	p.direction = MIST_DIR.normalized()
 	p.initial_velocity_min = MIST_SPEED_MIN
 	p.initial_velocity_max = MIST_SPEED_MAX
+	p.color = p.color * MIST_TINT
 	_emit_from_box(p, MIST_BOX, MIST_LIFETIME)
 
 func _build_spores() -> void:

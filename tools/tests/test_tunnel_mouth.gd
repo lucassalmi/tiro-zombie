@@ -1,13 +1,20 @@
 extends "res://tools/tests/test_base.gd"
-## A boca do túnel dentro do jogo: modelo no lugar, colisão (painel segura tiro, poço baixo deixa passar), luzes que não
-## dependem da hora, a lâmpada que falha, fungo e partículas, o gemido de 4 em 4 s (só de jogo) e a granada no poço.
+## A boca do túnel dentro do jogo: modelo no lugar, sem a faixa zebrada, o concreto velho, as raízes e o fungo que pulsa,
+## nada novo no caminho dos zumbis, colisão (painel segura tiro, poço baixo deixa passar), luzes que não dependem da hora
+## (lâmpada fraca que falha e o verde que vem de baixo), partículas, o gemido de 4 em 4 s (só de jogo) e a granada no poço.
 ## Rodar com: --fixed-fps 60
 
 const DT := 1.0 / 60.0
 const EPS := 0.001
 const SHOT_HEIGHT := 1.35 # de onde o tiro sai
 const GROAN_FRAMES := 240 # 4,0 s
-const MAX_DRAW_UNITS := 8 # superfícies de uma boca (cada uma é uma chamada de desenho); o modelo cru tem 16
+const MAX_DRAW_UNITS := 5 # superfícies de uma boca (cada uma é uma chamada de desenho); antes do plano 21 eram 8
+const RAW_UNITS := 8 # superfícies do modelo cru (antes de juntar o metal)
+const MAX_TRIS := 18000 # triângulos de uma boca
+const ROOTS_NODE := "Raizes"
+const GLOW_NODE := "Fungo"
+const STAIR_HALF := 1.1 # meia largura da escada: na frente dela não pode nascer nada novo
+const GROUND_HEIGHT := 0.05 # o que sai da pegada da boca fica rente ao chão
 
 var main: Node
 var tunnels: Array[TunnelMouth]
@@ -25,7 +32,11 @@ func _initialize() -> void:
 	tunnels = main.arena.tunnels
 	main.sfx.played.connect(func(sound: String, _positional: bool) -> void: groans.append(sound))
 	_test_built()
+	_test_no_stripe()
 	_test_merged_pieces()
+	_test_old_concrete()
+	_test_nothing_in_the_way()
+	_test_maw()
 	_test_deep_light_reach()
 	_test_collision_shapes()
 	await _test_shots()
@@ -33,6 +44,7 @@ func _initialize() -> void:
 	await _test_flicker()
 	await _test_daylight()
 	_test_no_shadow_and_particles()
+	await _test_pulse()
 	await _test_groan()
 	await _test_pause()
 	await _test_grenade_in_pit()
@@ -97,13 +109,105 @@ func _inventory(model: Node3D) -> Dictionary:
 			units += 1
 	return {"units": units, "tris": tris, "uv": has_uv, "normal": has_normal, "boxes": boxes, "keys": keys}
 
+## A faixa amarela e preta saiu inteira: nem nó, nem material, nem imagem.
+func _test_no_stripe() -> void:
+	for m in tunnels:
+		check(m.find_child("Faixa", true, false) == null and not _has_material(m, "Faixa"), "%s: sem a faixa zebrada" % m.name)
+	var files := DirAccess.get_files_at(ArenaLayout.TUNNEL_MODEL.get_base_dir())
+	var stripes := 0
+	for f in files:
+		stripes += 1 if f.to_lower().contains("faixa") else 0
+	check(stripes == 0, "e nenhuma imagem da faixa na pasta do modelo (%d)" % stripes)
+
+## O concreto é um só, com a sua textura pintada (cor, relevo e brilho) para as 4 bocas.
+func _test_old_concrete() -> void:
+	var seen := {}
+	for m in tunnels:
+		for mi in (m.get_node("Modelo") as Node3D).find_children("*", "MeshInstance3D", true, false):
+			for i in (mi as MeshInstance3D).mesh.get_surface_count():
+				var mat := (mi as MeshInstance3D).get_active_material(i) as StandardMaterial3D
+				if mat != null and mat.resource_name == "Concreto":
+					seen[mat] = true
+	check(seen.size() == 1, "um só concreto, dividido pelas 4 bocas (%d)" % seen.size())
+	for m in tunnels:
+		for mi: MeshInstance3D in (m.get_node("Modelo") as Node3D).find_children("*", "MeshInstance3D", true, false):
+			for i in mi.mesh.get_surface_count():
+				var metal := mi.get_active_material(i) as StandardMaterial3D
+				if metal != null and metal.resource_name == "Metal":
+					# sem isto o Godot ignora a cor dos vértices e a grade sai branca, acesa
+					check(metal.vertex_color_use_as_albedo, "a grade mostra a ferrugem pintada nos vértices")
+	for mat: StandardMaterial3D in seen:
+		check(mat.albedo_texture != null and mat.albedo_texture.get_width() >= 2048, "o concreto tem a textura pintada de 2048")
+		check(mat.normal_texture != null and mat.roughness_texture != null, "com relevo e brilho")
+
+## Os vértices (no espaço da boca) dos nós com um destes nomes; com [] pega todos.
+func _points(m: TunnelMouth, names: Array) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	var model := m.get_node("Modelo") as Node3D
+	for mi in model.find_children("*", "MeshInstance3D", true, false):
+		var node := mi as MeshInstance3D
+		if not names.is_empty() and not names.has(String(node.name)):
+			continue
+		for i in node.mesh.get_surface_count():
+			var verts: PackedVector3Array = node.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]
+			for v in verts:
+				out.append(node.transform * v)
+	return out
+
+## Nada novo com altura no caminho dos zumbis: acima de 5 cm só dentro da pegada da boca (que já é bloqueada), e as raízes
+## e o fungo não passam na frente da escada.
+func _test_nothing_in_the_way() -> void:
+	var m := tunnels[0]
+	var outside := 0
+	var highest := 0.0
+	for p in _points(m, []):
+		if absf(p.x) > ArenaLayout.TUNNEL_WIDTH / 2.0 + 0.04 or p.z > ArenaLayout.TUNNEL_DEPTH + EPS:
+			highest = maxf(highest, p.y)
+			outside += 1 if p.y > GROUND_HEIGHT + 0.03 else 0 # o entulho de concreto, que já existia, passa um pouco
+	check(outside == 0, "fora da pegada tudo fica rente ao chão (%d vértices altos, o maior a %.3f m)" % [outside, highest])
+	var front := 0
+	var tall := 0
+	var around := 0
+	for p in _points(m, [ROOTS_NODE, GLOW_NODE]):
+		front += 1 if p.z > ArenaLayout.TUNNEL_DEPTH + EPS and absf(p.x) < STAIR_HALF else 0
+		if absf(p.x) > ArenaLayout.TUNNEL_WIDTH / 2.0 + 0.04 or p.z > ArenaLayout.TUNNEL_DEPTH + EPS:
+			around += 1
+			tall += 1 if p.y > GROUND_HEIGHT else 0
+	check(front == 0, "nenhuma raiz nem bolsa na frente da escada (%d vértices)" % front)
+	check(tall == 0, "a raiz no chão tem no máximo 5 cm (%d vértices acima)" % tall)
+	check(around > 100, "e ela se espalha pelo chão em volta (%d vértices)" % around)
+
+## A cara de goela: dentes e raízes avançam por cima do poço, vindos da verga e das muretas, e o poço segue aberto no meio.
+func _test_maw() -> void:
+	var m := tunnels[0]
+	check(m.find_child(ROOTS_NODE, true, false) != null, "há o nó das raízes")
+	var from_left := 0
+	var from_right := 0
+	var from_lintel := 0
+	var clogged := 0
+	for p in _points(m, [ROOTS_NODE]):
+		if p.y < -0.6 or p.y > 1.0:
+			continue
+		if p.z > 0.9 and p.z < 3.0:
+			from_left += 1 if p.x < -0.62 and p.x > -0.95 else 0
+			from_right += 1 if p.x > 0.62 and p.x < 0.95 else 0
+			clogged += 1 if absf(p.x) < 0.35 and p.y > -0.3 else 0
+		from_lintel += 1 if p.z > 0.55 and p.z < 1.0 and absf(p.x) < 0.9 else 0
+	check(from_left > 40 and from_right > 40, "dentes avançam sobre o poço dos dois lados (%d e %d vértices)" % [from_left, from_right])
+	check(from_lintel > 40, "e da verga (%d)" % from_lintel)
+	check(clogged == 0, "o meio do poço segue aberto (%d vértices ali)" % clogged)
+
 ## Cada superfície da boca é uma chamada de desenho: as peças que usam o mesmo material (e a mesma regra de sombra) viram uma
 ## malha só, sem perder triângulo, UV, normal nem um centímetro do tamanho, e as 4 bocas dividem as mesmas malhas.
 func _test_merged_pieces() -> void:
 	var original := (load(ArenaLayout.TUNNEL_MODEL) as PackedScene).instantiate() as Node3D
 	var want := _inventory(original)
 	original.free()
-	check(int(want["units"]) == 16, "o modelo cru tem 16 superfícies (%d)" % int(want["units"]))
+	check(int(want["units"]) == RAW_UNITS, "o modelo cru tem %d superfícies (%d)" % [RAW_UNITS, int(want["units"])])
+	var total := 0
+	for nm in want["tris"]:
+		total += int(want["tris"][nm])
+	check(total <= MAX_TRIS, "no máximo %d triângulos por boca (%d)" % [MAX_TRIS, total])
 	var mesh_ids := {}
 	for m in tunnels:
 		var got := _inventory(m.get_node("Modelo") as Node3D)
@@ -129,7 +233,7 @@ func _test_merged_pieces() -> void:
 			if String(mi.name).begins_with("Junto_"):
 				joined += 1
 				joined_cast += 1 if (mi as MeshInstance3D).cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON else 0
-		check(joined == 3 and joined_cast == joined, "%s: 3 malhas juntas (degrau, concreto e metal), todas projetam sombra como antes (%d de %d)" % [id, joined_cast, joined])
+		check(joined == 1 and joined_cast == joined, "%s: 1 malha junta (o metal), que projeta sombra como antes (%d de %d)" % [id, joined_cast, joined])
 	check(mesh_ids.size() <= MAX_DRAW_UNITS, "as 4 bocas dividem as mesmas malhas (%d malhas no total)" % mesh_ids.size())
 
 ## A luz do corredor fica 2,4 m para trás do muro (do lado de fora da arena) e não tem sombra: se acendesse tudo, pintaria de
@@ -213,7 +317,13 @@ func _test_lights() -> void:
 		check(m.entrance_light.global_position.distance_to(entrance.global_position) < 0.01, "%s: a luz da entrada no ponto do modelo" % m.name)
 		check(m.deep_light.global_position.distance_to(deep.global_position) < 0.01, "%s: a luz do corredor no ponto do modelo" % m.name)
 		for l in [m.entrance_light, m.deep_light]:
-			check(not (l as OmniLight3D).shadow_enabled and (l as OmniLight3D).light_color.is_equal_approx(TunnelMouth.LIGHT_COLOR), "%s: sem sombra e cor âmbar" % m.name)
+			check(not (l as OmniLight3D).shadow_enabled, "%s: sem sombra" % m.name)
+		var dirty := m.entrance_light.light_color
+		var sick := m.deep_light.light_color
+		check(dirty.r > dirty.g and dirty.g > dirty.b, "%s: a da entrada é um âmbar sujo (%s)" % [m.name, str(dirty)])
+		check(sick.g > sick.r * 1.3 and sick.g > sick.b * 2.0, "%s: a de baixo é o verde doente (%s)" % [m.name, str(sick)])
+		check(m.entrance_light.light_energy < 1.0 and m.deep_light.light_energy > m.entrance_light.light_energy * 1.8, "%s: a lâmpada é fraca e quem manda é o verde" % m.name)
+		check((m.deep_light.position as Vector3).y < -0.8, "%s: e o verde vem de baixo (%.2f m)" % [m.name, m.deep_light.position.y])
 		check(is_equal_approx(m.entrance_light.omni_range, TunnelMouth.ENTRANCE_RANGE) and is_equal_approx(m.deep_light.omni_range, TunnelMouth.DEEP_RANGE), "%s: os alcances das const" % m.name)
 	var steady := true
 	for i in 1800: # 30 s
@@ -289,11 +399,28 @@ func _test_no_shadow_and_particles() -> void:
 		for label in ["Nevoa", "Esporos"]:
 			var p := m.get_node_or_null(label) as CPUParticles3D
 			check(p != null and p.emitting and not p.local_coords and p.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "%s: %s soltando, no mundo e sem sombra" % [m.name, label])
-	var fungus := tunnels[0].find_child(TunnelMouth.FUNGUS_NODE, true, false) as MeshInstance3D
-	var mat := fungus.get_active_material(0) as StandardMaterial3D
-	var other := (tunnels[1].find_child(TunnelMouth.FUNGUS_NODE, true, false) as MeshInstance3D).get_active_material(0)
-	check(mat != other, "cada boca tem a sua cópia do material do fungo")
-	check(is_equal_approx(mat.emission_energy_multiplier, 2.2 * TunnelMouth.FUNGUS_GLOW), "o fungo brilha o do modelo × FUNGUS_GLOW (%.2f)" % mat.emission_energy_multiplier)
+
+func _fungus_material(m: TunnelMouth, node_name: String) -> ShaderMaterial:
+	var mi := m.find_child(node_name, true, false) as MeshInstance3D
+	return null if mi == null else mi.get_active_material(0) as ShaderMaterial
+
+## O fungo pulsa devagar pelo material (cada boca no seu tempo), no tempo do jogo: pausado, para.
+func _test_pulse() -> void:
+	for node_name in [ROOTS_NODE, GLOW_NODE]:
+		var a := _fungus_material(tunnels[0], node_name)
+		var b := _fungus_material(tunnels[1], node_name)
+		check(a != null and b != null and a != b, "%s: cada boca tem a sua cópia do material, com o shader" % node_name)
+		if a == null or b == null:
+			return
+		check(a.shader == b.shader, "%s: as 4 dividem o mesmo shader" % node_name)
+		var t0: float = a.get_shader_parameter("pulse_time")
+		await _frames(30)
+		var t1: float = a.get_shader_parameter("pulse_time")
+		check(t1 - t0 > 0.45 and t1 - t0 < 0.55, "%s: o pulso anda com o jogo (%.2f s em 30 quadros)" % [node_name, t1 - t0])
+		paused = true
+		await _frames(30)
+		check(is_equal_approx(float(a.get_shader_parameter("pulse_time")), t1), "%s: pausado, o pulso para" % node_name)
+		paused = false
 
 # ---------------- gemido ----------------
 
