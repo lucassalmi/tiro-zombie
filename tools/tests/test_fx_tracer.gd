@@ -3,6 +3,11 @@ extends "res://tools/tests/test_base.gd"
 
 var _impacts: Array = []
 
+class LateNode extends Node:
+	var work: Callable
+	func _process(_delta: float) -> void:
+		work.call()
+
 func _initialize() -> void:
 	await process_frame
 	var main: Node = load("res://scenes/main.tscn").instantiate()
@@ -74,6 +79,33 @@ func _initialize() -> void:
 	check(shot.size() >= 1, "tiro do soldado cria um traço ativo")
 	if shot.size() >= 1:
 		check((shot[0] as Tracer).style == Weapons.TABLE[main.player.weapon]["tracer"], "o traço tem o estilo da arma (%s)" % main.player.weapon)
+
+	# 5. o começo do traço está na boca no quadro desenhado, mesmo se ela anda depois dele (atirador do helicóptero)
+	var mouth := Node3D.new()
+	root.add_child(mouth)
+	mouth.global_position = Vector3(0, 1.4, 0)
+	fx.tracer(mouth.global_position, Vector3(0, 1.4, -20), "rifle", Vector3.ZERO, "stone", mouth)
+	var late := fx.get_children().filter(func(c: Node) -> bool: return c is Tracer and (c as Tracer)._muzzle == mouth)
+	check(late.size() == 1, "o traço segue a boca")
+	var gap := [0.0, 0]
+	var move := func() -> void: mouth.global_position.x += 0.1
+	var look := func() -> void:
+		if late[0]._age < Tracer.FOLLOW_TIME:
+			gap[0] = maxf(gap[0], late[0]._from.distance_to(mouth.global_position))
+			gap[1] += 1
+	# um nó que anda por último: a boca se mexe depois do traço, e a olhada é no fim do quadro
+	var last := LateNode.new()
+	last.process_priority = 1000
+	last.work = func() -> void:
+		move.call()
+		look.call_deferred.call_deferred.call_deferred()
+	root.add_child(last)
+	for i in 6:
+		await process_frame
+	last.queue_free()
+	await process_frame
+	check(gap[1] > 0 and gap[0] < 0.005, "o começo do traço não atrasa um quadro (%.1f cm, %d quadros)" % [gap[0] * 100.0, gap[1]])
+	mouth.queue_free()
 
 	main.queue_free()
 	await process_frame

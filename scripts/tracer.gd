@@ -143,6 +143,8 @@ func launch(from: Vector3, to: Vector3, p_style: String, use_light: bool, on_arr
 	_head_mat.set_shader_parameter("glow", glow)
 	_trail_mat.set_shader_parameter("alpha", 0.8)
 	_update_visual()
+	if _muzzle != null:
+		_settle.call_deferred.call_deferred() # já no quadro em que nasce
 
 func _aim_from(from: Vector3) -> void:
 	_from = from
@@ -162,6 +164,14 @@ func _follow() -> void:
 
 func _process(delta: float) -> void:
 	advance(delta)
+	if _active and _age < FOLLOW_TIME:
+		_settle.call_deferred.call_deferred() # depois de o helicóptero andar e de a animação pôr a arma nas mãos
+
+## O começo do traço na boca do quadro que vai ser desenhado (igual ao clarão, em Fx).
+func _settle() -> void:
+	if _active and _age < FOLLOW_TIME:
+		_follow()
+		_update_visual()
 
 func advance(delta: float) -> void:
 	if not _active:
