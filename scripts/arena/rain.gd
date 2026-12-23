@@ -5,10 +5,13 @@ extends Node3D
 ## pausa e na loja) e se diz onde a câmera está olhando. As gotas ficam presas ao mundo: a caixa acompanha a câmera
 ## dando a volta, sem levar ninguém junto.
 
-const DROPS := 5200 # na força 1; a força muda quantas aparecem
-const SPLASHES := 2000
+const DROPS := 1800 # na força 1; a força muda quantas aparecem
+const SPLASHES := 650
 const CURVE := 1.5 # a quantidade cresce mais que a força: a fase 6 já pesa bem mais que a 3
-const BOX := Vector3(38.0, 8.0, 28.0) # largura, altura e fundo do pedaço de chuva em volta do olhar
+# o pedaço de chuva: o chão que a tela 16:9 mostra (26,8 x 14,4 m) e uma folga pequena
+const BOX := Vector3(29.0, 5.0, 16.0) # largura, altura e fundo
+const AHEAD := 1.45 # m: a tela mostra mais chão para a frente do olhar do que para trás
+const ASPECT := 16.0 / 9.0 # em tela mais larga a caixa alarga junto
 const FALL_SPEED := 9.0 # m/s
 const WIND := Vector2(2.1, 0.5) # m/s em x e z: o mesmo sentido das folhas
 const LENGTH := Vector2(0.28, 0.75) # comprimento do risco, da força 0 à 1
@@ -25,6 +28,7 @@ var clock := 0.0
 var _amount := 1.0 # a fração das gotas que a qualidade gráfica usa
 var _drops: MultiMeshInstance3D
 var _splashes: MultiMeshInstance3D
+var _wide := 1.0 # quanto a caixa está mais larga que a de 16:9
 
 func build() -> void:
 	var rng := RandomNumberGenerator.new()
@@ -78,7 +82,9 @@ func _process(delta: float) -> void:
 	var eye := cam.global_position
 	var look := -cam.global_basis.z
 	var ground := eye + look * (eye.y / -look.y if look.y < -0.2 else 16.0)
-	var center := Vector2(ground.x, ground.z)
+	var ahead := Vector2(look.x, look.z).normalized()
+	var center := Vector2(ground.x, ground.z) + ahead * AHEAD
+	_fit_screen()
 	# quanto mais alta a gota, mais perto da câmera fica o meio do que se vê
 	var shift := ((Vector2(eye.x, eye.z) - center) / maxf(eye.y, 1.0)).limit_length(1.5)
 	for part in [_drops, _splashes]:
@@ -86,6 +92,16 @@ func _process(delta: float) -> void:
 		mat.set_shader_parameter("u_time", clock)
 		mat.set_shader_parameter("center", center)
 	_material(_drops).set_shader_parameter("shift", shift)
+
+## Só mexe quando a janela muda de formato: mudar a caixa sorteia as gotas de lugar.
+func _fit_screen() -> void:
+	var view := get_viewport().get_visible_rect().size
+	var wide := maxf(1.0, view.x / maxf(view.y, 1.0) / ASPECT)
+	if is_equal_approx(wide, _wide):
+		return
+	_wide = wide
+	for part in [_drops, _splashes]:
+		_material(part).set_shader_parameter("box", Vector3(BOX.x * wide, BOX.y, BOX.z))
 
 func _material(part: MultiMeshInstance3D) -> ShaderMaterial:
 	return (part.multimesh.mesh as PrimitiveMesh).material as ShaderMaterial

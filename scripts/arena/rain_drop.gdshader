@@ -4,7 +4,7 @@ shader_type spatial;
 // pontilhado com nenhuma suavização.
 render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled, world_vertex_coords;
 
-uniform vec3 box = vec3(38.0, 8.0, 28.0);
+uniform vec3 box = vec3(29.0, 5.0, 16.0);
 uniform vec2 center; // o ponto do chão que a câmera olha
 uniform vec2 shift; // quanto o meio anda para o lado da câmera por metro de altura
 uniform vec2 wind = vec2(2.1, 0.5);

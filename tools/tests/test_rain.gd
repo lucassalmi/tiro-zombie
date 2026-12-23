@@ -1,6 +1,7 @@
 extends "res://tools/tests/test_base.gd"
 ## A chuva (gotas e respingos): força por fase, mistura entre fases, nada no resgate e na cena final, para na pausa e na
-## loja, volta certa depois de morrer, uma chamada de desenho por parte.
+## loja, volta certa depois de morrer, uma chamada de desenho por parte, área do tamanho da tela em volta do soldado,
+## fim aos 20+10 s da fase 7 e sem MSAA na RX 400/500.
 ## Rodar com: --fixed-fps 60
 
 const FORCE: Array[float] = [0.0, 0.0, 0.5, 0.5, 0.5, 0.8, 1.0]
@@ -9,11 +10,17 @@ var main: Node
 var p: Player
 var light: ArenaLighting
 var rain: Node3D
+var _msaa_seen := false # o MSAA ligou com a placa que não pode
 
 func _frames(n: int) -> void:
 	for i in n:
 		p.health = p.max_health
 		await process_frame
+		if GraphicsSettings.msaa_broken and root.msaa_3d != Viewport.MSAA_DISABLED:
+			_msaa_seen = true
+
+func _seconds(s: float) -> void:
+	await _frames(roundi(s * 60.0))
 
 func _new_main() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
@@ -61,6 +68,9 @@ func _initialize() -> void:
 	await _test_pause_and_shop()
 	await _test_bosses()
 	await _test_rescue()
+	await _test_area()
+	await _test_dawn()
+	await _test_rx580()
 	await _test_death()
 	finish()
 
@@ -142,6 +152,7 @@ func _test_rescue() -> void:
 	main.start_phase(7)
 	_check_force(1.0, "fase 7")
 	main.start_rescue_test(0)
+	_check_force(0.0, "atalho direto no resgate")
 	_clear()
 	await _frames(200)
 	_check_force(0.0, "resgate")
@@ -151,6 +162,152 @@ func _test_rescue() -> void:
 	_check_force(0.0, "cena final")
 	main.start_phase(6)
 	_check_force(0.8, "recomeçar depois do resgate")
+
+## O chão que a tela mostra (os quatro cantos levados até o chão).
+func _seen_ground() -> Rect2:
+	var cam: Camera3D = main.cam
+	var size := Vector2(root.size)
+	var area := Rect2()
+	var first := true
+	for c in [Vector2.ZERO, Vector2(size.x, 0), Vector2(0, size.y), size]:
+		var o := cam.project_ray_origin(c)
+		var d := cam.project_ray_normal(c)
+		var g := o - d * (o.y / d.y)
+		var at := Vector2(g.x, g.z)
+		area = Rect2(at, Vector2.ZERO) if first else area.expand(at)
+		first = false
+	return area
+
+func _rain_area() -> Rect2:
+	var mat := (_part("Drops").multimesh.mesh as PrimitiveMesh).material as ShaderMaterial
+	var center: Vector2 = mat.get_shader_parameter("center")
+	var box: Vector3 = mat.get_shader_parameter("box")
+	return Rect2(center - Vector2(box.x, box.z) / 2.0, Vector2(box.x, box.z))
+
+## Só há chuva no pedaço que a câmera mostra, com folga pequena, andando com o soldado.
+func _check_area(when: String) -> void:
+	var seen := _seen_ground()
+	var area := _rain_area()
+	check(area.encloses(seen.grow(0.5)), "%s: a chuva cobre a tela com folga (tela %s, chuva %s)" % [when, seen, area])
+	check(area.size.x <= seen.size.x + 4.0 and area.size.y <= seen.size.y + 4.0,
+			"%s: a folga é pequena (tela %s, chuva %s)" % [when, seen.size, area.size])
+
+func _test_area() -> void:
+	var before := root.size
+	root.size = Vector2i(1600, 900)
+	main.start_phase(7)
+	_clear()
+	check(_part("Drops").multimesh.instance_count <= 2000, "limite de gotas (%d)" % _part("Drops").multimesh.instance_count)
+	check(_part("Splashes").multimesh.instance_count <= 800, "limite de respingos (%d)" % _part("Splashes").multimesh.instance_count)
+	p.global_position = Vector3(0, 0, 6)
+	await _seconds(2.0)
+	_check_area("parado")
+	var at := _rain_area().get_center()
+	p.global_position = Vector3(-18, 0, -12)
+	await _frames(3) # a câmera ainda está a caminho
+	_check_area("a câmera correndo atrás")
+	await _seconds(2.0)
+	_check_area("em outro canto")
+	var moved := _rain_area().get_center() - at
+	check(moved.distance_to(Vector2(-18, -18)) < 2.0, "a chuva acompanha o soldado (andou %s)" % moved)
+	p.global_position = Vector3(26, 0, 26)
+	await _seconds(2.0)
+	_check_area("no canto da arena")
+	root.size = Vector2i(2100, 900) # tela mais larga que 16:9
+	await _seconds(1.0)
+	_check_area("tela larga")
+	root.size = before
+	p.global_position = Vector3(0, 0, 6)
+
+## Fase 7: forte por 20 s de luta, some em mais 10 s.
+func _test_dawn() -> void:
+	main.start_at_shop(7)
+	for i in 600:
+		if main.shop_open:
+			break
+		await _frames(1)
+	main.close_shop()
+	_clear()
+	await _seconds(Campaign.BREAK_TIME + 19.0) # a contagem não entra nos 20 s
+	_check_force(1.0, "fase 7, 19 s de luta")
+	await _seconds(6.0)
+	check(rain.strength > 0.1 and rain.strength < 0.9, "aos 25 s, enfraquecendo (%.2f)" % rain.strength)
+	await _seconds(5.5)
+	_check_force(0.0, "aos 30 s")
+	await _seconds(8.0)
+	_check_force(0.0, "o resto da fase 7")
+	main.start_rescue_test(0)
+	_clear()
+	await _seconds(3.0)
+	_check_force(0.0, "resgate depois de parar")
+	main.start_ending()
+	await _seconds(2.0)
+	_check_force(0.0, "cena final depois de parar")
+	# a pausa não conta
+	main.start_phase(7)
+	_clear()
+	await _seconds(10.0)
+	paused = true
+	await _seconds(25.0)
+	paused = false
+	await _seconds(9.0)
+	_check_force(1.0, "19 s de jogo, com 25 s de pausa no meio")
+	await _seconds(12.0)
+	_check_force(0.0, "31 s de jogo")
+	# recomeçar a fase conta de novo, mesmo no meio do sumiço
+	main.start_phase(7)
+	_clear()
+	await _seconds(25.0)
+	main.start_phase(7)
+	_clear()
+	_check_force(1.0, "fase 7 de novo")
+	await _seconds(19.0)
+	_check_force(1.0, "e conta os 20 s outra vez")
+	await _seconds(6.0)
+	main.start_phase(6)
+	_clear()
+	await _seconds(12.0)
+	_check_force(0.8, "trocar de fase no meio do sumiço")
+	# morto, a conta para
+	main.start_phase(7)
+	_clear()
+	await _seconds(10.0)
+	p.dead = true
+	await _seconds(25.0)
+	_check_force(1.0, "morto, a conta para")
+	p.dead = false
+
+## RX 400/500: com chuva, nunca MSAA.
+func _test_rx580() -> void:
+	GraphicsSettings.msaa_broken = true
+	for q in [GraphicsSettings.Quality.ALTA, GraphicsSettings.Quality.BAIXA]:
+		GraphicsSettings.apply(q, root, light, p.flashlight)
+		for n in range(3, 8):
+			main.start_phase(n)
+			_clear()
+			await _frames(5)
+		main.start_at_shop(6)
+		for i in 600:
+			if main.shop_open:
+				break
+			await _frames(1)
+		main.close_shop()
+		_clear()
+		await _seconds(Campaign.BREAK_TIME + 1.0)
+		main.start_phase(7)
+		_clear()
+		await _seconds(31.0)
+		paused = true
+		await _frames(10)
+		paused = false
+		main.start_phase(5)
+		_clear()
+		p.dead = true
+		await _frames(30)
+		p.dead = false
+		check(not _msaa_seen and root.msaa_3d == Viewport.MSAA_DISABLED, "RX 580, qualidade %d: MSAA nunca ligou" % q)
+	GraphicsSettings.msaa_broken = false
+	GraphicsSettings.apply(GraphicsSettings.Quality.ALTA, root, light, p.flashlight)
 
 ## Morrer e apertar Enter: a cena nova está na loja com a hora da fase anterior; ao fechar, a chuva da fase certa.
 func _test_death() -> void:

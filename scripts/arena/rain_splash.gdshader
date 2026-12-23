@@ -1,9 +1,10 @@
 shader_type spatial;
-// Um respingo de chuva no chão (Rain): a batida, um anel fraco que abre e umas gotículas saltando. Cada vez nasce num lugar novo, preso ao mundo.
-// INSTANCE_CUSTOM: x = ritmo, y = atraso, z = tamanho.
+// Um respingo de chuva no chão (Rain): a água salta em três risquinhos, abertos em leque para o alto da tela, que
+// sobem e somem depressa. Sem anel nem pontinhos: de cima, isso lê como bolha ou marcador. Cada vez nasce num lugar
+// novo, preso ao mundo. INSTANCE_CUSTOM: x = ritmo, y = atraso, z = tamanho.
 render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled, world_vertex_coords;
 
-uniform vec3 box = vec3(38.0, 8.0, 28.0);
+uniform vec3 box = vec3(29.0, 5.0, 16.0);
 uniform vec2 center;
 uniform float opacity = 0.5;
 uniform vec3 rain_color = vec3(0.6, 0.65, 0.75);
@@ -59,7 +60,7 @@ void vertex() {
 	float dist = max(-(VIEW_MATRIX * vec4(p.x, HEIGHT, p.y, 1.0)).z, 0.1);
 	float pixel = 2.0 * dist / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y);
 	float line = max(0.014, 1.1 * pixel);
-	float reach = radius * 1.4 + line; // as gotículas passam um pouco do anel
+	float reach = radius * 1.4 + line; // o quadrado sobra um pouco além dos risquinhos
 	float side = reach * ((age < 1.0 && !blocked(p)) ? 1.0 : 0.0);
 	ring = radius / reach;
 	thick = line / reach;
@@ -67,21 +68,17 @@ void vertex() {
 }
 
 void fragment() {
-	vec2 q = UV * 2.0 - 1.0;
-	float d = length(q);
-	float a = atan(q.y, q.x);
-	float edge = 1.0 - smoothstep(0.0, thick, abs(d - ring));
-	edge *= 0.35 + 0.2 * sin(a * 2.0 + twist) + 0.15 * sin(a * 3.0 - twist * 2.0); // fraco e desigual
-	edge *= smoothstep(0.05, 0.25, age);
-	float sparks = 0.0; // as gotículas da coroa, cada uma para um lado e a uma distância
-	for (int i = 0; i < 4; i++) {
+	vec2 q = UV * 2.0 - 1.0; // q.y negativo é o alto da tela (a câmera olha para -z)
+	float sparks = 0.0;
+	for (int i = 0; i < 3; i++) {
 		float n = float(i);
-		float to = twist * (1.0 + n) + n * 1.7;
-		vec2 at = vec2(cos(to), sin(to)) * ring * (0.8 + 0.45 * fract(twist * 3.7 + n * 0.31));
-		sparks = max(sparks, 1.0 - smoothstep(thick * 0.4, thick * 1.3, length(q - at)));
+		float to = -1.5708 + (n - 1.0) * 0.95 + sin(twist * (n + 2.0)) * 0.3;
+		vec2 way = vec2(cos(to), sin(to));
+		float far = ring * (0.8 + 0.5 * fract(twist * 3.7 + n * 0.31));
+		float along = clamp(dot(q, way), far * 0.35, far);
+		float spark = 1.0 - smoothstep(thick * 0.2, thick * 0.9, length(q - way * along));
+		sparks = max(sparks, spark * (0.3 + 0.7 * smoothstep(far * 0.35, far, along)));
 	}
-	float drop = (1.0 - smoothstep(0.1, 0.4, d)) * (1.0 - smoothstep(0.0, 0.3, age)); // a batida no meio
-	edge = max(edge, sparks);
 	ALBEDO = rain_color;
-	ALPHA = opacity * (1.0 - smoothstep(0.35, 1.0, age)) * max(edge, drop);
+	ALPHA = opacity * sparks * (1.0 - smoothstep(0.3, 1.0, age));
 }

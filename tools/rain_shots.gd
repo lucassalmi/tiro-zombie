@@ -1,7 +1,8 @@
 extends SceneTree
-# Fotos da chuva na câmera do jogo: fases 2 a 7 com horda, os chefes das fases 3 e 6, o resgate e as 3 suavizações.
+# Fotos da chuva na câmera do jogo: fases 2 a 7 com horda, o fim da chuva na fase 7, os chefes das fases 3 e 6, o
+# resgate e as 3 suavizações (no mesmo instante: o relógio das gotas parado).
 # Uso: godot --path . --fixed-fps 60 -s res://tools/rain_shots.gd -- <pasta_saida> [<prefixo>] [<cena>]   (precisa de janela)
-# <cena>: fases, chefes, resgate ou qualidades (sem nada, todas).
+# <cena>: fases, amanhecer, chefes, resgate ou qualidades (sem nada, todas).
 
 const SIZE := Vector2i(1600, 900)
 const HERE := Vector3(0, 0, 6)
@@ -34,8 +35,17 @@ func _initialize() -> void:
 		for phase in PHASES:
 			await _horde(phase)
 			await _shot("fase%d" % phase)
+	if scene == "" or scene == "amanhecer":
+		await _horde(7)
+		var t := 3.5 # o que a horda já gastou da luta
+		for mark in [15.0, 25.0, 35.0]:
+			await _wait(mark - t)
+			t = mark
+			await _shot("fase7_%ds" % int(mark))
+			print("  força da chuva: %.2f" % main.arena.lighting.rain.strength)
 	if scene == "" or scene == "qualidades":
 		await _horde(6)
+		main.arena.lighting.rain.process_mode = Node.PROCESS_MODE_DISABLED
 		await _shot("fase6_alta")
 		_apply(GraphicsSettings.Quality.BAIXA)
 		await _wait(0.5)
@@ -46,6 +56,7 @@ func _initialize() -> void:
 		await _shot("fase6_smaa")
 		GraphicsSettings.msaa_broken = false
 		_apply(GraphicsSettings.Quality.ALTA)
+		main.arena.lighting.rain.process_mode = Node.PROCESS_MODE_INHERIT
 	if scene == "" or scene == "chefes":
 		for phase in [3, 6]:
 			_clear()
