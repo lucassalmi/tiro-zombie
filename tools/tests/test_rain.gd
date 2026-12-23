@@ -1,7 +1,8 @@
 extends "res://tools/tests/test_base.gd"
 ## A chuva (gotas e respingos): força por fase, mistura entre fases, nada no resgate e na cena final, para na pausa e na
 ## loja, volta certa depois de morrer, uma chamada de desenho por parte, área do tamanho da tela em volta do soldado,
-## fim aos 20+10 s da fase 7 e sem MSAA na RX 400/500.
+## fim aos 20+10 s da fase 7 e sem MSAA na RX 400/500. Chão molhado junto com a força; som em laço sem emenda,
+## baixo (bem abaixo da M4, dos passos e dos gemidos) e parado com o jogo.
 ## Rodar com: --fixed-fps 60
 
 const FORCE: Array[float] = [0.0, 0.0, 0.5, 0.5, 0.5, 0.8, 1.0]
@@ -52,6 +53,20 @@ func _check_force(v: float, when: String) -> void:
 	else:
 		check(rain.visible and _shown("Drops") > 0 and _shown("Splashes") > 0, "%s: gotas e respingos na tela" % when)
 	_check_ground(when)
+	_check_sound(v, when)
+
+## O som toca com a chuva, mais alto quanto mais forte, e não toca sem ela.
+func _check_sound(v: float, when: String) -> void:
+	var s := rain.get_node_or_null("Sound") as AudioStreamPlayer
+	if s == null:
+		check(false, "%s: a chuva tem um tocador próprio" % when)
+		return
+	if v == 0.0:
+		check(not s.playing, "%s: sem som" % when)
+	else:
+		check(s.playing, "%s: com som" % when)
+		var want := RainSound.FULL_DB + linear_to_db(rain.strength)
+		check(absf(s.volume_db - want) < 0.01, "%s: volume %.1f dB (esperava %.1f)" % [when, s.volume_db, want])
 
 ## O chão molha e seca junto com a força.
 func _check_ground(when: String) -> void:
@@ -70,6 +85,7 @@ func _initialize() -> void:
 		return
 	_test_parts()
 	_test_wet()
+	_test_sound()
 	_test_phases()
 	_test_amounts()
 	await _test_blend()
@@ -102,6 +118,102 @@ func _test_wet() -> void:
 	var code: String = main.arena.ground.material.shader.code
 	for bad in ["SCREEN_TEXTURE", "DEPTH_TEXTURE", "hint_screen", "hint_depth"]:
 		check(not code.contains(bad), "o chão não usa %s" % bad)
+
+func _mix(path_or_stream, seconds := 0.0) -> PackedFloat32Array:
+	var stream: AudioStream = load(path_or_stream) if path_or_stream is String else path_or_stream
+	var pb := stream.instantiate_playback()
+	pb.start()
+	var long := seconds if seconds > 0.0 else stream.get_length()
+	var out := PackedFloat32Array()
+	for v in pb.mix_audio(1.0, int(long * AudioServer.get_mix_rate())):
+		out.append(v.x)
+	return out
+
+## A força (RMS, em dB) da janela de 50 ms mais forte e a da mais fraca, e o pico.
+func _levels(x: PackedFloat32Array) -> Dictionary:
+	var w := int(0.05 * AudioServer.get_mix_rate())
+	var top := 0.0
+	var low := INF
+	var peak := 0.0
+	for start in range(0, x.size() - w + 1, w / 2):
+		var sum := 0.0
+		for i in range(start, start + w):
+			sum += x[i] * x[i]
+			peak = maxf(peak, absf(x[i]))
+		top = maxf(top, sum / w)
+		low = minf(low, sum / w)
+	return {"top": linear_to_db(sqrt(top)), "low": linear_to_db(sqrt(low)), "peak": linear_to_db(peak)}
+
+## O mais baixo (ou o mais alto) entre as variações de um som, já com o volume com que o jogo o toca.
+func _game_sound(prefix: String, volume_db: float, loudest: bool) -> Dictionary:
+	var out := {}
+	for f in ResourceLoader.list_directory("res://assets/sounds"):
+		if f.begins_with(prefix + "_") and f.ends_with(".ogg"):
+			var l := _levels(_mix("res://assets/sounds/" + f))
+			for k in ["top", "peak"]:
+				var v: float = l[k] + volume_db
+				if not out.has(k) or (v > out[k]) == loudest:
+					out[k] = v
+	return out
+
+func _test_sound() -> void:
+	RainSound._stream = null
+	var made := Time.get_ticks_usec()
+	var stream := RainSound.make_stream()
+	print("som gerado em %d ms" % ((Time.get_ticks_usec() - made) / 1000))
+	check(stream.loop_mode == AudioStreamWAV.LOOP_FORWARD and stream.loop_begin == 0, "em laço, do começo")
+	var n: int = stream.loop_end
+	check(n >= stream.mix_rate * 4, "laço de 4 s ou mais (%.1f s)" % (float(n) / stream.mix_rate))
+	check(RainSound.make_stream().data == stream.data, "sempre o mesmo som")
+	# a emenda nas amostras: o salto do fim para o começo é como os outros, e a força não muda
+	var x := PackedFloat32Array()
+	for i in n:
+		x.append(stream.data.decode_s16(i * 2) / 32768.0)
+	var steps: Array[float] = []
+	for i in n - 1:
+		steps.append(absf(x[i + 1] - x[i]))
+	steps.sort()
+	var usual: float = steps[int(steps.size() * 0.99)]
+	var seam := absf(x[0] - x[n - 1])
+	check(seam <= usual, "a emenda não estala (salto %.4f; 99%% dos saltos até %.4f)" % [seam, usual])
+	var w := stream.mix_rate / 20
+	var head := 0.0
+	var tail := 0.0
+	for i in w:
+		head += x[i] * x[i]
+		tail += x[n - w + i] * x[n - w + i]
+	check(absf(linear_to_db(sqrt(head / tail))) < 2.0, "mesma força dos dois lados da emenda (%.1f dB)" % linear_to_db(sqrt(head / tail)))
+	# tocando de verdade: depois do fim ela recomeça igual, sem buraco
+	var period := roundi(n * AudioServer.get_mix_rate() / stream.mix_rate)
+	var out := _mix(stream, stream.get_length() * 2.0)
+	var apart := 0.0
+	for i in range(0, mini(out.size() - period, period), 7):
+		apart = maxf(apart, absf(out[i + period] - out[i]))
+	check(out.size() > period and apart < 0.02, "a segunda volta é igual à primeira (diferença %.4f)" % apart)
+	# o volume na força máxima, contra o que o jogo toca
+	var full := _levels(out)
+	var rain_top: float = full["top"] + RainSound.FULL_DB
+	var rain_peak: float = full["peak"] + RainSound.FULL_DB
+	var m4 := _game_sound("rifle", Weapons.TABLE["rifle"]["volume"], false)
+	var grass := _game_sound("step_grass", Player.STEP_WALK_DB, false)
+	var concrete := _game_sound("step_concrete", Player.STEP_WALK_DB, false)
+	var groan := _game_sound("groan", -14.0, false) # o volume do gemido em zombie.gd
+	print("chuva na força 1: %.1f dB (pico %.1f) | M4 %.1f (pico %.1f) | passo grama %.1f, concreto %.1f | gemido %.1f"
+			% [rain_top, rain_peak, m4["top"], m4["peak"], grass["top"], concrete["top"], groan["top"]])
+	check(rain_top <= m4["top"] - 18.0 and rain_peak <= m4["peak"] - 18.0, "pelo menos 18 dB abaixo do tiro da M4")
+	check(rain_top <= minf(grass["top"], concrete["top"]) - 3.0, "abaixo do passo mais baixo")
+	check(rain_peak <= minf(grass["peak"], concrete["peak"]) - 3.0, "nenhuma gota mais alta que um passo")
+	check(rain_top <= groan["top"] - 12.0, "bem abaixo dos gemidos")
+	check(rain_top >= -60.0, "mas dá para ouvir (%.1f dB)" % rain_top)
+	check(full["top"] - full["low"] < 6.0, "contínua, sem vaivém forte (%.1f dB)" % (full["top"] - full["low"]))
+
+## Esc e loja calam a chuva; ao voltar ela segue.
+func _check_quiet(when: String, quiet: bool) -> void:
+	var s := rain.get_node_or_null("Sound") as AudioStreamPlayer
+	if s == null:
+		return
+	check(s.stream_paused == quiet or (quiet and not s.playing), "%s: som %s" % [when, "parado" if quiet else "tocando"])
+	check(s.playing or quiet, "%s: sem perder o som" % when)
 
 func _test_phases() -> void:
 	for n in range(1, 8):
@@ -152,14 +264,28 @@ func _test_pause_and_shop() -> void:
 	t = rain.clock
 	await _frames(30)
 	check(rain.clock == t, "o Esc para as gotas")
+	_check_quiet("no Esc", true)
 	paused = false
+	await _frames(2)
+	_check_quiet("depois do Esc", false)
 	_clear()
 	main.open_shop()
 	t = rain.clock
 	await _frames(30)
 	check(rain.clock == t, "a loja para as gotas")
+	_check_quiet("na loja", true)
 	main.close_shop()
 	await _frames(5)
+	_check_quiet("depois da loja", false)
+	# trocar de fase com o jogo parado não solta o som
+	paused = true
+	main.start_phase(1)
+	main.start_phase(6)
+	await _frames(3)
+	_check_quiet("fase trocada com o jogo parado", true)
+	paused = false
+	await _frames(2)
+	_check_quiet("e toca quando o jogo volta", false)
 	_clear()
 
 func _test_bosses() -> void:
