@@ -38,6 +38,7 @@ const SUPPORT_BEND := 15.0 # graus: o braço de apoio não fica travado reto
 const PISTOL_BEND := 70.0 # graus: na pistola o braço vai estendido
 const MAX_JUMP := 45.0 # graus que um osso do braço pode girar de um quadro para o outro
 const HAND_STEP := 0.22 # o quanto a mão anda num quadro (13 m/s, um braço rápido)
+const HAND_LATE := 0.035 # numa troca de pose a mão de apoio pode chegar um quadro depois da arma (m)
 const SHOULDER_NEAR := 0.16 # a mão contorna o ombro, não passa por dentro
 const PART_TOUCH := 0.05 # na hora do barulho da recarga a palma está na peça
 const RELOAD_AT := {"sound:mag_out": "mag", "mag_in": "mag", "sound:bolt": "bolt", "shell": "port", "sound:pump": "left"}
@@ -276,7 +277,7 @@ func _check_transitions(k: String) -> void:
 		_le(miss_right, 0.03, 0.01, "%s: mão direita não solta a arma (m)" % who)
 		_le(jump_left, HAND_STEP, 0.03, "%s: mão esquerda não se teletransporta (m num quadro)" % who)
 		if both:
-			_le(miss_left, 0.03, 0.01, "%s: mão esquerda não solta a arma (m)" % who)
+			_le(miss_left, HAND_LATE, 0.01, "%s: mão esquerda não solta a arma (m)" % who)
 		_ge(head, HEAD_CHEEK, 0.01, "%s: arma não passa pela cabeça (m do centro)" % who)
 		if not both:
 			_le(jump_elbow, HAND_STEP, 0.03, "%s: cotovelo esquerdo não estala (m num quadro)" % who)

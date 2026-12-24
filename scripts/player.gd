@@ -1,6 +1,6 @@
 class_name Player
 extends CharacterBody3D
-## Jogador: movimento, correr (arma pra cima, sem atirar), deslizar,
+## Jogador: movimento, correr (arma no peito, sem atirar), deslizar,
 ## pistola + até duas armas principais, recarregar e granada.
 
 signal died

@@ -47,10 +47,12 @@ func _init(model: Node3D, skel: Skeleton3D) -> void:
 			_surfaces.append({"mi": m, "verts": verts, "bones": bones, "weights": weights, "n": n,
 				"bind_bone": bind_bone, "bind_pose": bind_pose, "tris": tris})
 
-## Mãos e pernas ficam de fora: a mão segura a arma (encostar é o certo).
+## Mãos, canelas e pés ficam de fora: a mão segura a arma (encostar é o certo).
 static func _part(bone: String) -> String:
 	if bone.contains("Hand"):
 		return ""
+	if bone.ends_with("UpLeg"):
+		return "thighR" if bone.begins_with("Right") else "thighL"
 	if bone.ends_with("ForeArm"):
 		return "foreR" if bone.begins_with("Right") else "foreL"
 	if bone.ends_with("Arm"):

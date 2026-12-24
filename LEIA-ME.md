@@ -26,7 +26,7 @@ Campanha de 7 fases: cada fase tem um total de infectados, e **cada um que você
 | WASD | mover |
 | Mouse | mirar |
 | Botão esquerdo | atirar (fuzis automáticos; pistola e escopetas, um tiro por clique) |
-| Shift | correr — arma vai pra cima e **não atira** |
+| Shift | correr — arma recolhida no peito e **não atira** |
 | C / Ctrl / Espaço (correndo) | deslizar |
 | R | recarregar |
 | 1 / 2 / 3 / Q / roda do mouse | 1 pistola, 2 e 3 armas principais (a 3 só com o segundo espaço); Q e roda passam por todas |

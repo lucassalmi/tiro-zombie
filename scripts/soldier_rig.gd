@@ -1,7 +1,7 @@
 class_name SoldierRig
 extends Node3D
 ## Visual do soldado: modelo + animações + arma na mão (IK nos dois braços).
-## Frente do rig = -Z. Estados: "aim" (mirando), "sprint" (arma pra cima),
+## Frente do rig = -Z. Estados: "aim" (mirando), "sprint" (arma no peito),
 ## "slide" (deslizando), "reload", "throw" e "dead".
 
 ## Um pé acabou de tocar o chão, andando, correndo ou ao parar ("Left" ou "Right").
@@ -107,6 +107,17 @@ const THROW_SIDE := Vector3(-0.45, -0.10, -0.20) # por onde a mão contorna o om
 const THROW_REACH := 0.47 # o braço tem 0,50 m: esticado até o fim, o cotovelo estala
 const GRENADE_SIZE := 0.11
 const GRENADE_IN_PALM := Vector3(0.0, 0.075, 0.045)
+## Correndo com Shift a arma vem para o peito: `_carry` vai de 0 (fora) a 1 (no peito), por um caminho só, na
+## ida e na volta. A volta é por tempo marcado (Weapons.TABLE "sprint_out", s): a boca chega na mira quando se espera.
+const CARRY_IN := 14.0
+const CARRY_OUT_TIME := 0.1
+## Shift cortado: para recarregar e deslizar a arma sai do peito mais devagar, e a granada pede o braço livre logo.
+const CARRY_CUT := {"slide": 0.2, "reload": 0.2, "throw": 0.05}
+## No corte o tronco ainda está virado da corrida: até ele desvirar (s) a arma passa um pouco mais à frente.
+const CUT_TURN_TIME := 0.35
+const CUT_CLEAR := Vector3(0, 0, -0.04)
+## O cotovelo direito (x e z no espaço do soldado, y a partir do peito); no Shift cada arma pode ter o seu.
+const RIGHT_POLE := Vector3(0.7, -0.5, 0.25)
 ## Coice: metros que a arma recua por unidade de `recoil` (no ombro ele absorve quase tudo).
 const KICK_SHOULDERED := 0.06
 const KICK_FREE := 0.12
@@ -237,6 +248,11 @@ var _since_walk := INF
 var _pose_pos := Vector3.ZERO
 var _pose_rot := Vector3.ZERO
 var _slide_w := 0.0
+var _carry := 0.0
+var _cut_w := 0.0
+var _carry_out := CARRY_OUT_TIME
+var _sprint_pole := RIGHT_POLE
+var _via := {} # por onde a arma passa no meio da troca (Weapons.TABLE "sprint_via")
 var _ik_w := 1.0
 var _chest := -1
 
@@ -474,6 +490,9 @@ func foot_position(foot: String) -> Vector3:
 
 func set_weapon(w: String) -> void:
 	weapon = w
+	_sprint_pole = Weapons.TABLE[w].get("sprint_pole", RIGHT_POLE)
+	_via = Weapons.TABLE[w].get("sprint_via", {})
+	_carry_out = Weapons.TABLE[w].get("sprint_out", CARRY_OUT_TIME)
 	for k in gun_models:
 		gun_models[k]["node"].visible = (k == w)
 	var info: Dictionary = gun_models[w]
@@ -595,7 +614,7 @@ func update_rig(delta: float) -> void:
 
 	# polos dos cotovelos (pra fora e pra baixo)
 	var chest := chest_local()
-	r_pole.position = Vector3(0.7, chest.y - 0.5, 0.25)
+	r_pole.position = RIGHT_POLE.lerp(_sprint_pole, _carry) + _via.get("pole", Vector3.ZERO) * _bump(_carry) + Vector3(0, chest.y, 0)
 	var left := Vector3(-0.7, chest.y - 0.5, 0.25)
 	if _hold() == "pistol" and state == "aim":
 		r_pole.position = Vector3(0.6, chest.y - 0.6, 0.0)
@@ -748,13 +767,24 @@ func _follow_shoulder(arm: int) -> void:
 	var before := _shoulder
 	_read_shoulder(arm)
 	if _on_shoulder:
-		gun_pivot.position += _shoulder - before
+		gun_pivot.position += (_shoulder - before) * (1.0 - _carry)
 	_aim_left_hand()
 
+## 0 nas duas pontas da troca e 1 no meio dela.
+static func _bump(t: float) -> float:
+	return 4.0 * t * (1.0 - t)
+
 ## Onde a arma fica neste quadro. Mirando, recarregando e deslizando a coronha vai no ombro;
-## nas outras poses (e na pistola) a posição é a partir do peito.
+## nas outras poses (e na pistola) a posição é a partir do peito. A corrida vai por cima (_carry), para a
+## troca seguir sempre o mesmo caminho na frente do corpo, mesmo interrompida no meio.
 func _place_gun(delta: float) -> void:
-	var key := state
+	var sprinting := state == "sprint"
+	if sprinting:
+		_carry = lerpf(_carry, 1.0, 1.0 - exp(-delta * CARRY_IN))
+	else:
+		_carry = move_toward(_carry, 0.0, delta / float(CARRY_CUT.get(state, _carry_out)))
+	_cut_w = move_toward(_cut_w, 1.0 if sprinting else 0.0, delta / CUT_TURN_TIME)
+	var key := "aim" if sprinting else state # correndo, a mira fica pronta por baixo
 	var off_shoulder: bool = Weapons.TABLE[weapon].has("reload_pose") # a bullpup tem o pente atrás do cabo
 	# no último passo da recarga ela já volta à mira, para o tiro seguinte não sair com o cano no alto
 	if key == "dead" or (key == "reload" and reload_step == "back" and off_shoulder):
@@ -772,27 +802,39 @@ func _place_gun(delta: float) -> void:
 
 	var shouldered: bool = pose.get("shoulder", false) and Weapons.TABLE[weapon]["stock"]
 	_on_shoulder = shouldered
-	var rot := _pose_rot + Vector3(recoil * 40.0, 0, 0)
+	var carry: Dictionary = poses["sprint"]
+	var carry_rot: Vector3 = (carry["rot"] as Vector3) + (turns.get("sprint", Vector3.ZERO) as Vector3)
+	var rot: Vector3 = _pose_rot.lerp(carry_rot, _carry) + _via.get("rot", Vector3.ZERO) * _bump(_carry) + Vector3(recoil * 40.0, 0, 0)
 	var turn := Basis.from_euler(rot * (PI / 180.0), EULER_ORDER_YXZ)
 	var at: Vector3
 	if shouldered:
 		# a coronha se mede com o giro já da pose: com o giro antigo a arma comprida atrás pularia na cara
 		var seat := Basis.from_euler((tr + Vector3(recoil * 40.0, 0, 0)) * (PI / 180.0), EULER_ORDER_YXZ)
 		at = _shoulder + SHOULDER_POCKET + (pose.get("pocket", Vector3.ZERO) as Vector3) - seat * (gun_models[weapon]["butt"] as Vector3)
+		if key == "aim": # andando, o tronco balança: quem encostava no colete afasta um pouco
+			at += (Weapons.TABLE[weapon].get("walk_offset", Vector3.ZERO) as Vector3) * clampf(move_speed / 3.6, 0.0, 1.0)
+			# voltando da corrida a arma chega antes de o tronco girar de volta: até lá ela fica um pouco afastada
+			at += (_via.get("settle", Vector3.ZERO) as Vector3) * (1.0 - _stance_w)
 	else:
 		var chest := chest_local()
 		var follow_z := chest.z if key == "reload" and off_shoulder else chest.z * 0.5 # andando, junto do peito
 		at = Vector3(0, chest.y, follow_z) + (pose.get("pos", SHOULDERLESS) as Vector3) + SLIDE_CHEST_OFFSET * _slide_w
 		if key == "reload" and off_shoulder:
 			at += WALK_CLEAR * clampf(move_speed / 3.6, 0.0, 1.0)
+	if CARRY_CUT.has(key):
+		at += CUT_CLEAR * _cut_w
 	# suavizar só a distância até o ombro: a troca de pose é suave e a arma não fica para trás
 	# quando o ombro anda rápido (ao deslizar)
 	var extra: Dictionary = Weapons.TABLE[weapon].get("pose_offsets", {}) # ajuste da arma numa pose
 	var rel: Vector3 = at + Weapons.TABLE[weapon]["offset"] + (extra.get(key, Vector3.ZERO) as Vector3) - _shoulder
 	_pose_pos = rel if not _placed else _pose_pos.lerp(rel, k)
 	_placed = true
+	var chest_now := chest_local()
+	var carry_at: Vector3 = Vector3(0, chest_now.y, chest_now.z * 0.5) + (carry["pos"] as Vector3) + SLIDE_CHEST_OFFSET * _slide_w \
+		+ Weapons.TABLE[weapon]["offset"] + (extra.get("sprint", Vector3.ZERO) as Vector3)
+	var held: Vector3 = _pose_pos.lerp(carry_at - _shoulder, _carry) + _via.get("pos", Vector3.ZERO) * _bump(_carry)
 	var kick := recoil * (KICK_SHOULDERED if shouldered else KICK_FREE)
-	gun_pivot.transform = Transform3D(turn, _shoulder + _pose_pos + turn.z * kick)
+	gun_pivot.transform = Transform3D(turn, _shoulder + held + turn.z * kick)
 
 ## Postura de tiro: andando de lado a animação gira o tronco; aqui o tronco volta a encarar o alvo
 ## (de lado só o quanto a pegada pede) e a cabeça olha para a frente.
