@@ -770,6 +770,12 @@ func _follow_shoulder(arm: int) -> void:
 		gun_pivot.position += (_shoulder - before) * (1.0 - _carry)
 	_aim_left_hand()
 
+## Tiro logo depois de soltar o Shift: a arma já aponta neste quadro, para o clarão e o traço saírem do cano na mira.
+func snap_to_aim() -> void:
+	if _carry > 0.0:
+		_carry = 0.0
+		_place_gun(0.0)
+
 ## 0 nas duas pontas da troca e 1 no meio dela.
 static func _bump(t: float) -> float:
 	return 4.0 * t * (1.0 - t)
@@ -781,7 +787,7 @@ func _place_gun(delta: float) -> void:
 	var sprinting := state == "sprint"
 	if sprinting:
 		_carry = lerpf(_carry, 1.0, 1.0 - exp(-delta * CARRY_IN))
-	else:
+	elif state != "dead": # caindo, a arma fica onde estava até sumir
 		_carry = move_toward(_carry, 0.0, delta / float(CARRY_CUT.get(state, _carry_out)))
 	_cut_w = move_toward(_cut_w, 1.0 if sprinting else 0.0, delta / CUT_TURN_TIME)
 	var key := "aim" if sprinting else state # correndo, a mira fica pronta por baixo
@@ -814,7 +820,8 @@ func _place_gun(delta: float) -> void:
 		if key == "aim": # andando, o tronco balança: quem encostava no colete afasta um pouco
 			at += (Weapons.TABLE[weapon].get("walk_offset", Vector3.ZERO) as Vector3) * clampf(move_speed / 3.6, 0.0, 1.0)
 			# voltando da corrida a arma chega antes de o tronco girar de volta: até lá ela fica um pouco afastada
-			at += (_via.get("settle", Vector3.ZERO) as Vector3) * (1.0 - _stance_w)
+			if _cut_w > 0.0:
+				at += (_via.get("settle", Vector3.ZERO) as Vector3) * (1.0 - _stance_w)
 	else:
 		var chest := chest_local()
 		var follow_z := chest.z if key == "reload" and off_shoulder else chest.z * 0.5 # andando, junto do peito

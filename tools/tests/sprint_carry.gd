@@ -68,6 +68,7 @@ func _initialize() -> void:
 				await _check_switching(k)
 			if full or fps == 60:
 				await _check_interrupted(k)
+				await _check_quick_shot(k)
 		_dt = 1.0 / 60.0
 	finish()
 
@@ -216,6 +217,29 @@ func _check_muzzle(k: String) -> void:
 			for n in 2:
 				check(worst[n] <= today[n] + 0.001, "%s %d q/s: boca a %d graus em %.3f s (antes %.3f)" % [k, fps, [10, 5][n], worst[n], today[n]])
 	_dt = 1.0 / 60.0
+
+## Atirando no quadro em que solta o Shift: a boca já sai na mira e a arma não fica dentro do corpo.
+func _check_quick_shot(k: String) -> void:
+	for dir: Vector2 in (DIRS if full else QUICK_DIRS):
+		for hold in [0.07, 0.8]: # no meio da subida e já correndo
+			_go("aim", dir)
+			await _wait(0.6)
+			var rest := _off_aim()
+			_go("sprint", dir)
+			await _wait(hold)
+			_go("aim", dir)
+			rig.snap_to_aim()
+			var off := _off_aim() - rest
+			var worst := {}
+			await _watch(k, SWITCH_TIME, worst)
+			var who := "%s %d q/s andando %s, Shift %.2f s e tiro" % [k, roundi(1.0 / _dt), dir, hold]
+			if measuring:
+				print("%s: boca %.1f graus da mira" % [who, off])
+			else:
+				_le(off, 5.0, 1.0, "%s: a boca já aponta (graus)" % who)
+			for bone_jump in ["braço|osso", "mão|passo", "mão|solta"]: # o pulo de um quadro é de propósito
+				worst.erase(bone_jump)
+			_judge(who, worst, true)
 
 ## Segue `seconds` conferindo quadro a quadro: nada dentro do corpo, nenhum braço salta, as mãos na arma.
 ## `worst` junta o pior de cada medida; `own` é o que a pose de destino já faz sozinha (não conta).

@@ -446,6 +446,7 @@ func _shoot() -> void:
 	var w: Dictionary = WEAPONS[weapon]
 	_fire_cd = w["rate"]
 	ammo[weapon] -= 1
+	rig.snap_to_aim()
 	var muzzle := rig.get_muzzle_transform()
 	var flash_dir := _fire_pellets(w, muzzle.origin)
 	main.fx.muzzle_flash(Transform3D(Tracer.aim_basis(flash_dir), muzzle.origin), w["kind"], rig.muzzle)

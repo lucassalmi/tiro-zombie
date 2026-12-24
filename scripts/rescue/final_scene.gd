@@ -414,7 +414,7 @@ func _start_climb() -> void:
 	var holder: Node3D = rig.gun_models["rifle"]["node"] # a arma vai das mãos para as costas enquanto ele chega à porta
 	var from := Transform3D(holder.global_basis.orthonormalized(), holder.global_position)
 	rig.gun_pivot.visible = false
-	soldier_gun.set_mode("back", 0.45, from, true)
+	soldier_gun.set_mode("back", 0.45, from, true, true)
 	rig.set_game_layers(false, 0.3)
 	rig.anim.speed_scale = 1.0
 	rig.anim.play("r/subida_soldado", 0.3)

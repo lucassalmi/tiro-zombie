@@ -6,6 +6,7 @@ extends SkeletonModifier3D
 const RIFLE := "res://assets/models/guns/rifle.fbx"
 const MUZZLE_HEIGHT := 0.64 # a boca do cano, no modelo da M4 (de 1 m de comprimento)
 const AWAY_FROM_HEAD := 0.22 # no arco para as costas a arma passa tanto para fora da cabeça
+const AWAY_FROM_BODY := 0.14 # dando a volta no corpo, tanto para fora do braço direito
 
 static var _scale := 0.0 # 0 = ainda não medido
 static var _muzzle_local := Vector3.ZERO
@@ -19,9 +20,12 @@ var _from := Transform3D.IDENTITY
 var _k := 1.0
 var _rate := 1.0
 var _last := Transform3D.IDENTITY
+var _around := false
 
 ## Troca de lugar. Com blend > 0 a arma vai do lugar de agora (ou de `from`) até o novo, nesse tempo, num arco longe da cabeça.
-func set_mode(m: String, blend := 0.0, from := Transform3D.IDENTITY, use_from := false) -> void:
+## `around`: sai do peito e dá a volta pelo lado direito, para não passar por dentro do colete.
+func set_mode(m: String, blend := 0.0, from := Transform3D.IDENTITY, use_from := false, around := false) -> void:
+	_around = around
 	if blend > 0.0:
 		_from = from if use_from else _last
 		_k = 0.0
@@ -69,14 +73,32 @@ func _process_modification_with_delta(delta: float) -> void:
 	if _k < 1.0:
 		_k = minf(1.0, _k + delta * _rate)
 		var s := smoothstep(0.0, 1.0, _k)
-		m = _from.interpolate_with(m, s)
-		var away := m.origin - bone_pos(sk, "Head")
-		away.y = 0.0
-		if away.length() > 0.01:
-			m.origin += away.normalized() * AWAY_FROM_HEAD * sin(PI * s)
+		if _around:
+			m = _go_around(sk, m, s)
+		else:
+			m = _from.interpolate_with(m, s)
+			var away := m.origin - bone_pos(sk, "Head")
+			away.y = 0.0
+			if away.length() > 0.01:
+				m.origin += away.normalized() * AWAY_FROM_HEAD * sin(PI * s)
 	gun.global_transform = m
 	gun.visible = true
 	_last = m
+
+## De `_from` até `to` girando em volta da coluna, pela direita do corpo; a arma gira junto com a volta.
+func _go_around(sk: Skeleton3D, to: Transform3D, s: float) -> Transform3D:
+	var c := bone_pos(sk, "Spine2")
+	var a := _from.origin - c
+	var b := to.origin - c
+	var side := bone_pos(sk, "RightArm") - bone_pos(sk, "LeftArm")
+	var flat := func(v: Vector3) -> Vector3: return Vector3(v.x, 0.0, v.z)
+	var half: float = flat.call(a).signed_angle_to(flat.call(side), Vector3.UP)
+	var turn: float = half + flat.call(side).signed_angle_to(flat.call(b), Vector3.UP)
+	var ring := lerpf(flat.call(a).length(), flat.call(b).length(), s) + AWAY_FROM_BODY * sin(PI * s)
+	var at: Vector3 = flat.call(a).normalized().rotated(Vector3.UP, turn * s) * ring
+	var still := Basis(Vector3.UP, -turn) * to.basis
+	var basis := Basis(Vector3.UP, turn * s) * _from.basis.slerp(still, s)
+	return Transform3D(basis, c + at + Vector3.UP * lerpf(a.y, b.y, s))
 
 static func bone_pos(sk: Skeleton3D, n: String) -> Vector3:
 	return sk.global_transform * sk.get_bone_global_pose(sk.find_bone("mixamorig_" + n)).origin
