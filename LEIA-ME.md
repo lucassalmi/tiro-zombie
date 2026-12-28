@@ -7,14 +7,10 @@ Campanha de 7 fases: cada fase tem um total de infectados, e **cada um que você
 - Precisa do **Godot 4.7** instalado (use a mesma versão em todos os PCs pra não bagunçar os arquivos do projeto):
   `winget install --id GodotEngine.GodotEngine --exact --version 4.7.2`
 - Clique duas vezes em `Jogar.bat` (ou abra o projeto no Godot com `Abrir no Godot.bat` e aperte F5).
-- O jogo abre num menu com **JOGAR** e **VÍDEO** (mouse, setas ou W/S; Enter ou clique escolhe; Esc volta). Em VÍDEO a qualidade é **ALTA** (o visual completo) ou **DESEMPENHO** (mais leve, para quando travar ou a imagem falhar); a escolha fica guardada. O menu volta depois da vitória, não depois de morrer nem no `Jogar fase.bat`.
+- O jogo abre num menu com **JOGAR** e **VÍDEO** (mouse, setas ou W/S; Enter ou clique escolhe; Esc volta). Em VÍDEO a qualidade é **ALTA** (o visual completo) ou **DESEMPENHO** (mais leve, para quando travar ou a imagem falhar); a escolha fica guardada. O menu volta depois da vitória, não depois de morrer.
 - Nas placas AMD RX 400/500 o jogo troca sozinho o jeito de suavizar as bordas (SMAA no lugar do MSAA), senão a imagem sai em blocos.
-- Para testar uma fase direto: clique duas vezes em `Jogar fase.bat` e digite o número (não conta para o recorde).
-- No `Jogar fase.bat`, a tecla T troca a arma principal (só para testar).
-- No `Jogar fase.bat`, digite **3b** para começar já no chefe (o Abominação), com a AK, ou **6b** para começar já no Rei dos Esporos, com a bullpup grande. Com duas armas principais: **3b2** (AK + M4) e **6b2** (bullpup grande + bullpup).
 - Os chefes têm mais vida para quem leva **duas** armas principais (depende de quais são); com uma só, a vida é a de sempre (Abominação 10.540, Rei 12.000). O golpe de mão dos dois tira **34** de vida: três derrubam.
-- Depois dos 250 da fase 7 vem o resgate: 60 s até um helicóptero pousar num canto sorteado, uma seta amarela mostra onde, e chegar na porta termina a campanha com a cena final. No `Jogar fase.bat`, **7r** começa direto no resgate.
-- A partir da fase 2, o Jogar fase.bat começa na loja, com o dinheiro das fases anteriores.
+- Depois dos 250 da fase 7 vem o resgate: 60 s até um helicóptero pousar num canto sorteado, uma seta amarela mostra onde, e chegar na porta termina a campanha com a cena final.
 - Os infectados nascem **perto das 4 bocas de túnel nos muros, fora da tela** (mais chance no túnel mais perto de você), e a boca geme quando solta um. Parado em cima de uma boca, a horda vem dos outros túneis.
 - Os `.bat` acham o Godot sozinhos (`tools/achar-godot.bat`): procuram a instalação do winget, as pastas Downloads, Desktop e Documentos (e as do OneDrive), `C:\Godot`, `Arquivos de Programas\Godot` e o PATH.
   Se não acharem, pedem para você **arrastar o `.exe` do Godot para a janela** e apertar Enter; o caminho fica guardado em `godot-caminho.txt` (só neste PC, não vai para o GitHub) e não pergunta de novo.
