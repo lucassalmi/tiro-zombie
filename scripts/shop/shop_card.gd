@@ -17,7 +17,7 @@ var button: Button
 var new_tag: Label # null quando a arma não é a novidade da loja
 var slot_number := 0 # 1 ou 2: em qual espaço a arma levada está (0 = só há um espaço)
 
-func setup(gun_id: String, card_state: String, new_here: bool, width: float, u: float, compact: bool, number := 0) -> void:
+func setup(gun_id: String, card_state: String, new_here: bool, width: float, u: float, compact: bool, number := 0, splattered := false) -> void:
 	slot_number = number
 	id = gun_id
 	state = card_state
@@ -34,6 +34,8 @@ func setup(gun_id: String, card_state: String, new_here: bool, width: float, u: 
 	add_child(column)
 	var photo := ShopWidgets.photo(id, Vector2(0, u * m[0]), u, u * (0.5 if compact else 1.0))
 	column.add_child(photo)
+	if splattered:
+		ShopWidgets.splat(photo, u)
 	if is_new:
 		new_tag = _new_tag(u)
 		photo.add_child(new_tag)
@@ -44,7 +46,7 @@ func setup(gun_id: String, card_state: String, new_here: bool, width: float, u: 
 	pad.add_child(body)
 	var texts := ShopWidgets.box(true, ShopWidgets.px(u, 0.2))
 	body.add_child(texts)
-	texts.add_child(ShopWidgets.label(w["name"], HudStyle.stencil(), ShopWidgets.px(u, m[1]), HudStyle.CREAM))
+	texts.add_child(ShopWidgets.label(w["name"], ShopWidgets.Paint.bold(), ShopWidgets.px(u, m[1]), HudStyle.CREAM))
 	_add_stat(texts, Shop.POWER_LABEL, power_text, float(Weapons.power(id)) / Weapons.max_power(), u, m)
 	_add_stat(texts, Shop.MAG_LABEL, mag_text, float(w["mag"]) / Weapons.max_mag(), u, m)
 
@@ -59,23 +61,23 @@ func setup(gun_id: String, card_state: String, new_here: bool, width: float, u: 
 		var grey := ShaderMaterial.new()
 		grey.shader = load(GREY_SHADER)
 		(photo.get_child(0) as TextureRect).material = grey
-		photo.add_theme_stylebox_override("panel", ShopWidgets.flat(Color(0.45, 0.45, 0.45), ShopWidgets.px(u, 0.35)))
+		ShopWidgets.grey_canvas(photo)
 
 ## Rótulo à esquerda, número à direita e a barra embaixo.
 func _add_stat(into: Control, title: String, value: String, ratio: float, u: float, m: Array) -> void:
 	var line := ShopWidgets.box(false, 0)
 	var size := ShopWidgets.px(u, m[2])
-	var left := ShopWidgets.label(title, HudStyle.label(), size, Color(HudStyle.CREAM, 0.8))
+	var left := ShopWidgets.label(title, ShopWidgets.Paint.bold(), size, Color(HudStyle.CREAM, 0.8))
 	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	line.add_child(left)
-	line.add_child(ShopWidgets.label(value, HudStyle.label(), size, Color(HudStyle.CREAM, 0.8)))
+	line.add_child(ShopWidgets.label(value, ShopWidgets.Paint.bold(), size, Color(HudStyle.CREAM, 0.8)))
 	into.add_child(line)
 	into.add_child(ShopWidgets.bar(ratio, ShopWidgets.px(u, m[3])))
 
 ## A etiqueta vermelha torta no canto da foto.
 func _new_tag(u: float) -> Label:
-	var tag := ShopWidgets.label(Shop.NEW_TAG, HudStyle.stencil(), ShopWidgets.px(u, 1.1), Color.WHITE)
-	var box := ShopWidgets.flat(HudStyle.RED)
+	var tag := ShopWidgets.label(Shop.NEW_TAG, ShopWidgets.Paint.bold(), ShopWidgets.px(u, 1.1), Color.WHITE)
+	var box := ShopWidgets.Paint.style("vermelho", u * 0.15)
 	box.content_margin_left = u * 0.7
 	box.content_margin_right = u * 0.7
 	box.content_margin_top = u * 0.2

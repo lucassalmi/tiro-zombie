@@ -27,11 +27,7 @@ func _have(main: Node, id: String) -> float:
 func _build(main: Node, id: String, u: float) -> void:
 	var carried: bool = main.shop.carried == id
 	var panel := PanelContainer.new()
-	var style := ShopWidgets.card_box(u)
-	if carried:
-		style.border_color = HudStyle.YELLOW
-		style.set_border_width_all(ShopWidgets.px(u, 0.2))
-	panel.add_theme_stylebox_override("panel", style)
+	panel.add_theme_stylebox_override("panel", ShopWidgets.card_box(u, carried))
 	panel.custom_minimum_size = Vector2(WIDTHS[id], HEIGHT) * u
 	add_child(panel)
 	panels[id] = panel
@@ -47,9 +43,9 @@ func _build(main: Node, id: String, u: float) -> void:
 	var names := ShopWidgets.box(true, ShopWidgets.px(u, 0.25))
 	names.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	head.add_child(names)
-	names.add_child(ShopWidgets.label(id.to_upper(), HudStyle.stencil(), ShopWidgets.px(u, 1.35), HudStyle.CREAM))
+	names.add_child(ShopWidgets.label(id.to_upper(), ShopWidgets.Paint.bold(), ShopWidgets.px(u, 1.35), HudStyle.CREAM))
 	if carried:
-		names.add_child(ShopWidgets.label(Shop.GEAR_KEY, HudStyle.label(), ShopWidgets.px(u, BUTTON_FONT), HudStyle.YELLOW))
+		names.add_child(ShopWidgets.label(Shop.GEAR_KEY, ShopWidgets.Paint.bold(), ShopWidgets.px(u, BUTTON_FONT), HudStyle.YELLOW))
 	var have := _have(main, id)
 	var total: int = VEST_PIPS if id == Shop.VEST else Shop.GEAR[id]["max"]
 	var filled := ceili(have * total / Shop.GEAR[id]["max"])

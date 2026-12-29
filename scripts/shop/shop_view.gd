@@ -14,6 +14,8 @@ const SLOTS_AT := Vector2(46.9, 2.1) # os quadros das duas armas, entre a fita (
 const ShopSlots := preload("res://scripts/shop/shop_slots.gd")
 const ShopGear := preload("res://scripts/shop/shop_gear.gd")
 const PISTOL_WIDTH := 16.4 # em u
+const BACKGROUND := preload("res://assets/ui/shop_background.gdshader")
+const SPLAT_CARD := 2 # o respingo de tinta fica num cartão só
 
 var main: Node
 var cards: Array[ShopCard] = []
@@ -21,6 +23,7 @@ var next_button: Button
 var pistol_button: Button # null quando a pistola mostra só texto
 var pistol_action := ""
 var money_label: Label
+var dim: ColorRect # o jogo atrás, pintado
 var subtitle_text := ""
 var title_tape: Control
 var subtitle_box: Control
@@ -62,8 +65,10 @@ func build(vs: Vector2) -> void:
 	_content = Control.new()
 	_content.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_content)
-	var dim := ColorRect.new()
-	dim.color = ShopWidgets.DIM
+	dim = ColorRect.new()
+	var paint := ShaderMaterial.new()
+	paint.shader = BACKGROUND
+	dim.material = paint
 	dim.size = vs
 	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_content.add_child(dim)
@@ -93,12 +98,12 @@ func _build_title(u: float, left: float) -> void:
 	var parts := subtitle_text.split(money) if reward > 0 else PackedStringArray([subtitle_text])
 	for i in parts.size():
 		if i > 0: # o dinheiro que entrou, em verde
-			subtitle_box.add_child(ShopWidgets.label(money, HudStyle.label(), ShopWidgets.px(u, 1.5), HudStyle.SPORE))
-		subtitle_box.add_child(ShopWidgets.label(parts[i], HudStyle.label(), ShopWidgets.px(u, 1.5), Color(HudStyle.CREAM, 0.9)))
+			subtitle_box.add_child(ShopWidgets.label(money, ShopWidgets.Paint.bold(), ShopWidgets.px(u, 1.5), HudStyle.SPORE))
+		subtitle_box.add_child(ShopWidgets.label(parts[i], ShopWidgets.Paint.bold(), ShopWidgets.px(u, 1.5), Color(HudStyle.CREAM, 0.9)))
 
 func _build_money(u: float, left: float) -> void:
 	money_box = ShopWidgets.box(true, 0)
-	var small := ShopWidgets.label(Shop.MONEY_LABEL, HudStyle.label(), ShopWidgets.px(u, 1.2), Color(HudStyle.CREAM, 0.75))
+	var small := ShopWidgets.label(Shop.MONEY_LABEL, ShopWidgets.Paint.bold(), ShopWidgets.px(u, 1.2), Color(HudStyle.CREAM, 0.75))
 	small.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	money_box.add_child(small)
 	money_label = ShopWidgets.label(Shop.money_text(main.shop.money), HudStyle.stencil(), ShopWidgets.px(u, 3.6), HudStyle.CREAM)
@@ -134,7 +139,7 @@ func _build_cards(u: float, left: float) -> void:
 		grid.add_child(card)
 		var held: int = main.player.primaries.find(id)
 		var number := held + 1 if main.shop.extra_slot else 0
-		card.setup(id, main.shop.card_state(id, phase, id if held >= 0 else ""), Shop.is_new(id, phase), width, u, columns == NARROW, number)
+		card.setup(id, main.shop.card_state(id, phase, id if held >= 0 else ""), Shop.is_new(id, phase), width, u, columns == NARROW, number, cards.size() == SPLAT_CARD)
 		match card.state:
 			"buy":
 				card.button.pressed.connect(func() -> void: main.shop_buy(id))
@@ -159,8 +164,8 @@ func _build_pistol(u: float, left: float, height: float) -> void:
 	var names := ShopWidgets.box(true, ShopWidgets.px(u, 0.25))
 	names.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	head.add_child(names)
-	names.add_child(ShopWidgets.label(Weapons.TABLE["pistol"]["name"], HudStyle.stencil(), ShopWidgets.px(u, 1.35), HudStyle.CREAM))
-	names.add_child(ShopWidgets.label(Shop.pistol_line(level), HudStyle.label(), ShopWidgets.px(u, 0.95), Color(HudStyle.CREAM, 0.8)))
+	names.add_child(ShopWidgets.label(Weapons.TABLE["pistol"]["name"], ShopWidgets.Paint.bold(), ShopWidgets.px(u, 1.35), HudStyle.CREAM))
+	names.add_child(ShopWidgets.label(Shop.pistol_line(level), ShopWidgets.Paint.bold(), ShopWidgets.px(u, 0.95), Color(HudStyle.CREAM, 0.8)))
 	var pips := ShopWidgets.box(false, ShopWidgets.px(u, 0.25))
 	for i in Weapons.pistol_max_level() + 1:
 		var pip := ColorRect.new()
@@ -173,7 +178,7 @@ func _build_pistol(u: float, left: float, height: float) -> void:
 	gear = ShopGear.new()
 	_content.add_child(gear)
 	gear.setup(main, u, panel)
-	gear.position = Vector2(left + 3.0 * u, height - 2.6 * u - gear.get_combined_minimum_size().y)
+	gear.position = Vector2(left + 3.0 * u, height - 2.3 * u - gear.get_combined_minimum_size().y)
 
 ## Botão de melhorar, ou só o texto quando não há o que vender agora.
 func _pistol_action(u: float, level: int) -> Control:
@@ -181,7 +186,7 @@ func _pistol_action(u: float, level: int) -> Control:
 	pistol_action = Shop.pistol_action_text(state, level)
 	pistol_button = null
 	if state == "later" or state == "max":
-		var text := ShopWidgets.label(pistol_action, HudStyle.label(), ShopWidgets.px(u, 0.95), HudStyle.CREAM)
+		var text := ShopWidgets.label(pistol_action, ShopWidgets.Paint.bold(), ShopWidgets.px(u, 0.95), HudStyle.CREAM)
 		text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		text.custom_minimum_size.y = 1.9 * u

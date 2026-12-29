@@ -250,6 +250,8 @@ func _test_slot_sizes() -> void:
 			check(view.cards.size() == 6, "%s: 6 cartões" % who)
 			for id in view.gear.panels:
 				boxes[id] = view.gear.panels[id]
+			var cards_end: float = view.cards.reduce(func(low: float, c: ShopCard) -> float: return maxf(low, c.get_global_rect().end.y), 0.0)
+			check(view.gear.get_global_rect().position.y - cards_end >= 0.5 * u, "%s: folga entre os cartões e a faixa (%.1f de %.1f)" % [who, view.gear.get_global_rect().position.y - cards_end, 0.5 * u])
 			var screen := Rect2(Vector2.ZERO, vs)
 			var names: Array = boxes.keys()
 			for i in names.size():

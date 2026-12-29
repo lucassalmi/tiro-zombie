@@ -1,12 +1,18 @@
 extends SceneTree
-## Fotografa cada arma da Weapons.TABLE de lado (e o molotov, a mina e o colete), com fundo transparente, para os cartões da loja.
-## Uso (com janela): godot --path . -s res://tools/shop_icons.gd  e depois  godot --headless --path . --import
+## Fotografa cada arma da Weapons.TABLE de lado (e o molotov, a mina e o colete), com fundo transparente: a cor
+## e, para as que têm modelo, uma segunda foto de onde saem os contornos. Quem pinta é o build_shop_paint.py.
+## Uso (com janela): godot --path . -s res://tools/shop_icons.gd -- <pasta_das_fotos>
 
-const SIZE := Vector2i(720, 300)
+const SIZE := Vector2i(1440, 640)
+const GEAR_SIZE := Vector2i(600, 600)
 const MARGIN := 1.08 # folga em volta da arma
 const AMBIENT := 0.8
-const SUN_ENERGY := 1.1
-const SUN_ANGLE := Vector3(-35.0, 30.0, 0.0)
+const AMBIENT_COLOR := Color(0.75, 0.82, 1.0)
+const SUNS := [[Vector3(-60, 25, 0), 2.6, Color(1.0, 0.95, 0.85)], [Vector3(-15, -50, 0), 1.6, Color(0.8, 0.9, 1.0)]]
+## Segunda foto: para onde cada face olha e a que distância está, para achar os contornos de dentro.
+const LINES_SHADER := "shader_type spatial; render_mode unshaded, cull_disabled; varying float d; void vertex(){ d = (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).z; } void fragment(){ ALBEDO = vec3(NORMAL.x * 0.5 + 0.5, NORMAL.y * 0.5 + 0.5, fract(d * 6.0)); }"
+
+var out_dir := ""
 ## O colete não tem modelo 3D: é o desenho aprovado na prévia.
 const VEST_SVG := """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300" width="600" height="600">
 <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6a7050"/><stop offset="1" stop-color="#333826"/></linearGradient>
@@ -20,15 +26,21 @@ const VEST_SVG := """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 30
 <path d="M47 128 L30 138 L30 226 L46 236 M253 128 L270 138 L270 226 L254 236" fill="none" stroke="#2c3021" stroke-width="13"/></svg>"""
 
 func _initialize() -> void:
+	var args := OS.get_cmdline_user_args()
+	if args.is_empty():
+		print("falta a pasta das fotos: -- <pasta>")
+		quit(1)
+		return
+	out_dir = args[0]
 	await process_frame
-	DirAccess.make_dir_recursive_absolute(Shop.ICON_DIR)
+	DirAccess.make_dir_recursive_absolute(out_dir)
 	for id in Weapons.TABLE:
 		await _shoot(id)
 	await _shoot_gear("molotov", _bottle(), Vector3.ZERO)
 	await _shoot_gear("mina", _mine(), Vector3(-0.75, 0.5, 0))
 	var vest := Image.new()
 	vest.load_svg_from_string(VEST_SVG)
-	vest.get_region(vest.get_used_rect()).save_png(Shop.icon_path(Shop.VEST))
+	vest.save_png(out_dir.path_join(Shop.VEST + ".png"))
 	quit()
 
 func _bottle() -> Node3D:
@@ -46,7 +58,7 @@ func _mine() -> Node3D:
 
 ## Molotov e mina: os mesmos modelos do jogo, vistos um pouco de cima quando "tilt" pede.
 func _shoot_gear(id: String, model: Node3D, tilt: Vector3) -> void:
-	var view := _studio()
+	var view := _studio(GEAR_SIZE)
 	view.add_child(model)
 	var box := SoldierRig.local_aabb(model)
 	var cam := Camera3D.new()
@@ -81,34 +93,43 @@ func _shoot(id: String) -> void:
 	await _save(view, id)
 
 ## Um estúdio de foto: mundo próprio, fundo transparente e a mesma luz para tudo.
-func _studio() -> SubViewport:
+func _studio(size := SIZE) -> SubViewport:
 	var view := SubViewport.new()
-	view.size = SIZE
+	view.size = size
 	view.transparent_bg = true
 	view.own_world_3d = true
-	view.msaa_3d = Viewport.MSAA_4X
+	view.msaa_3d = Viewport.MSAA_8X
 	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	root.add_child(view)
-
 	var env := WorldEnvironment.new()
 	env.environment = Environment.new()
 	env.environment.background_mode = Environment.BG_CLEAR_COLOR
 	env.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.environment.ambient_light_color = Color.WHITE
+	env.environment.ambient_light_color = AMBIENT_COLOR
 	env.environment.ambient_light_energy = AMBIENT
 	view.add_child(env)
-	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = SUN_ANGLE
-	sun.light_energy = SUN_ENERGY
-	view.add_child(sun)
+	for l in SUNS:
+		var sun := DirectionalLight3D.new()
+		sun.rotation_degrees = l[0]
+		sun.light_energy = l[1]
+		sun.light_color = l[2]
+		view.add_child(sun)
 	return view
 
 func _save(view: SubViewport, id: String) -> void:
+	await _picture(view, out_dir.path_join(id + ".png"))
+	var lines := Shader.new()
+	lines.code = LINES_SHADER
+	var mat := ShaderMaterial.new()
+	mat.shader = lines
+	for mi: MeshInstance3D in view.find_children("*", "MeshInstance3D", true, false):
+		mi.material_override = mat
+	await _picture(view, out_dir.path_join("lines_" + id + ".png"))
+	print(id)
+	view.queue_free()
+
+func _picture(view: SubViewport, path: String) -> void:
 	for i in 4:
 		await process_frame
 	await RenderingServer.frame_post_draw
-	var img := view.get_texture().get_image()
-	var used := img.get_used_rect()
-	img.get_region(used).save_png(Shop.icon_path(id))
-	print("%s: %dx%d" % [id, used.size.x, used.size.y])
-	view.queue_free()
+	view.get_texture().get_image().save_png(path)

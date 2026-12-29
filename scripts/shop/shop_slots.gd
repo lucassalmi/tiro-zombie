@@ -26,9 +26,9 @@ func setup(main: Node, u: float) -> void:
 			_offer(main, column, u)
 		elif i < held.size():
 			column.add_child(ShopWidgets.photo(held[i], Vector2(0, u * PHOTO_HEIGHT), u, u * 0.4))
-			column.add_child(_centered(Weapons.TABLE[held[i]]["name"], HudStyle.stencil(), ShopWidgets.px(u, 1.08), HudStyle.CREAM))
+			column.add_child(_centered(Weapons.TABLE[held[i]]["name"], ShopWidgets.Paint.bold(), ShopWidgets.px(u, 1.08), HudStyle.CREAM))
 		else:
-			var empty := _centered(Shop.SLOT_EMPTY, HudStyle.stencil(), ShopWidgets.px(u, 1.15), Color(HudStyle.CREAM, 0.7))
+			var empty := _centered(Shop.SLOT_EMPTY, ShopWidgets.Paint.bold(), ShopWidgets.px(u, 1.15), Color(HudStyle.CREAM, 0.7))
 			empty.size_flags_vertical = Control.SIZE_EXPAND_FILL
 			empty.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 			column.add_child(empty)
@@ -42,11 +42,7 @@ func is_picked(i: int) -> bool:
 ## O quadro escuro com o cabeçalho "ARMA n ... TECLA n+1" (ou "TROCAR ESTA").
 func _box(i: int, u: float) -> PanelContainer:
 	var box := PanelContainer.new()
-	var style := ShopWidgets.card_box(u)
-	if i == _picked:
-		style.border_color = HudStyle.YELLOW
-		style.set_border_width_all(ShopWidgets.px(u, 0.2))
-	box.add_theme_stylebox_override("panel", style)
+	box.add_theme_stylebox_override("panel", ShopWidgets.card_box(u, i == _picked))
 	box.custom_minimum_size = SIZE * u
 	add_child(box)
 	boxes.append(box)
@@ -55,18 +51,18 @@ func _box(i: int, u: float) -> PanelContainer:
 	var column := ShopWidgets.box(true, ShopWidgets.px(u, 0.2))
 	pad.add_child(column)
 	var header := ShopWidgets.box(false, 0)
-	var title := ShopWidgets.label(Shop.slot_title(i), HudStyle.label(), ShopWidgets.px(u, 1.0), HudStyle.YELLOW if i == _picked else Color(HudStyle.CREAM, 0.85))
+	var title := ShopWidgets.label(Shop.slot_title(i), ShopWidgets.Paint.bold(), ShopWidgets.px(u, 1.0), HudStyle.YELLOW if i == _picked else Color(HudStyle.CREAM, 0.85))
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(title)
 	var replaces := _full and i == _picked
-	header.add_child(ShopWidgets.label(Shop.SLOT_REPLACE if replaces else Shop.slot_key(i), HudStyle.label(), ShopWidgets.px(u, 0.85), HudStyle.YELLOW if replaces else Color(HudStyle.CREAM, 0.55)))
+	header.add_child(ShopWidgets.label(Shop.SLOT_REPLACE if replaces else Shop.slot_key(i), ShopWidgets.Paint.bold(), ShopWidgets.px(u, 0.85), HudStyle.YELLOW if replaces else Color(HudStyle.CREAM, 0.55)))
 	column.add_child(header)
 	return box
 
 ## O segundo quadro antes da compra.
 func _offer(main: Node, column: VBoxContainer, u: float) -> void:
-	column.add_child(ShopWidgets.label(Shop.SLOT_OFFER, HudStyle.stencil(), ShopWidgets.px(u, 1.08), HudStyle.CREAM))
-	column.add_child(ShopWidgets.label(Shop.SLOT_OFFER_LINE, HudStyle.label(), ShopWidgets.px(u, 0.9), Color(HudStyle.CREAM, 0.8)))
+	column.add_child(ShopWidgets.label(Shop.SLOT_OFFER, ShopWidgets.Paint.bold(), ShopWidgets.px(u, 1.08), HudStyle.CREAM))
+	column.add_child(ShopWidgets.label(Shop.SLOT_OFFER_LINE, ShopWidgets.Paint.bold(), ShopWidgets.px(u, 0.9), Color(HudStyle.CREAM, 0.8)))
 	var state: String = main.shop.slot_state(main.campaign.phase)
 	buy_button = ShopWidgets.button(Shop.slot_button_text(state), state, u, ShopWidgets.px(u, 1.1), Vector2(u * 0.9, u * 0.45))
 	buy_button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
