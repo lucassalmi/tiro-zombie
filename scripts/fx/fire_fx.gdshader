@@ -1,6 +1,6 @@
 // O fogo do molotov num desenho só (poças e corpos). INSTANCE_CUSTOM: x = quando nasceu (relógio do fogo),
 // y = sorteio, z = tipo (0 fumaça, 1 labareda no chão, 2 labareda no corpo, 3 caco de vidro, 4 fagulha,
-// 5 clarão, 6 o combustível queimando deitado no chão), w = quando apaga. A posição de cada quadrinho é a da própria instância. Cor já multiplicada
+// 5 clarão), w = quando apaga. A posição de cada quadrinho é a da própria instância. Cor já multiplicada
 // pela cobertura: alfa baixo soma luz (fogo), alfa maior cobre o que está atrás (fumaça).
 shader_type spatial;
 render_mode unshaded, blend_premul_alpha, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled, skip_vertex_transform;
@@ -81,11 +81,6 @@ void vertex() {
 		p.z += cos(u_now * mix(2.0, 5.0, h3) + h2 * TAU) * 0.18 * ph;
 		size = vec2(mix(0.035, 0.07, h4));
 		v_alpha = (1.0 - smoothstep(0.6, 1.0, ph)) * (1.0 - ending);
-	} else if (kind > 5.5) {
-		// combustível queimando: chapa deitada no chão
-		size = vec2(mix(1.3, 2.2, h1) * grow * (1.0 - 0.35 * ending));
-		v_alpha = grow * (1.0 - smoothstep(0.4, 1.0, ending));
-		p.y = 0.04 + 0.02 * h2;
 	} else {
 		// clarão de quando quebra
 		float life = 0.2;
@@ -107,11 +102,6 @@ void vertex() {
 	VERTEX = (VIEW_MATRIX * vec4(p, 1.0)).xyz + vec3(off, 0.0);
 	if (kind > 4.5 && kind < 5.5) {
 		VERTEX *= 1.0 - size.x * 0.6 / length(VERTEX); // clarão puxado para a câmera: o chão não corta numa linha reta
-	}
-	if (kind > 5.5) { // deitado, não de frente para a câmera
-		float turn = h3 * TAU;
-		vec2 q = mat2(vec2(cos(turn), sin(turn)), vec2(-sin(turn), cos(turn))) * (alive ? c * size.x : vec2(0.0));
-		VERTEX = (VIEW_MATRIX * vec4(p + vec3(q.x, 0.0, q.y), 1.0)).xyz;
 	}
 	NORMAL = vec3(0.0, 0.0, 1.0);
 }
@@ -143,14 +133,6 @@ void fragment() {
 		float m = 1.0 - smoothstep(0.5, 1.0, abs(c.x) + abs(c.y));
 		col = vec3(1.2, 1.7, 1.3) * m * v_alpha;
 		a = m * 0.5;
-	} else if (v_kind > 5.5) {
-		// manchas de brasa que se mexem, com buracos escuros
-		float n = texture(u_noise, v_c * 0.6 + vec2(v_seed * 7.0 + u_now * 0.11, v_seed * 3.0 - u_now * 0.07)).r;
-		float n2 = texture(u_noise, v_c * 1.4 + vec2(-u_now * 0.23, v_seed + u_now * 0.17)).r;
-		float m = 1.0 - smoothstep(0.35, 1.0, r + (n - 0.5) * 1.2);
-		float temp = 0.18 + (n2 - 0.35) * 1.5 + (n - 0.5) * 0.6;
-		col = fire_ramp(temp) * m * v_alpha * 0.55;
-		a = m * v_alpha * 0.45;
 	} else if (v_kind < 4.5) {
 		float m = 1.0 - smoothstep(0.3, 1.0, r);
 		col = fire_ramp(0.95 - v_age * 0.5) * 2.2 * m * v_alpha;

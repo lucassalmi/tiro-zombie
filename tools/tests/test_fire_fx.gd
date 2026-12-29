@@ -27,6 +27,7 @@ func _initialize() -> void:
 		return
 	await _test_nothing_without_fire()
 	await _test_break_lights_it()
+	await _test_ground()
 	await _test_reuse_oldest()
 	await _test_pause()
 	await _test_burns_out()
@@ -89,6 +90,26 @@ func _test_break_lights_it() -> void:
 	var cloud: MultiMeshInstance3D = fire.get_node("Cloud")
 	var mark: Decal = main.fx._decals.back()
 	check(mark.cull_mask & cloud.layers == 0, "a marca de queimado não escurece as chamas (buraco no meio do fogo)")
+
+## O chão queimado com borda em brasa: um quadrado por poça, num desenho só, fora da marca de queimado.
+func _test_ground() -> void:
+	await _reset()
+	var ground: MultiMeshInstance3D = fire.get_node_or_null("Ground")
+	check(ground != null, "existe o chão do fogo (Ground)")
+	if ground == null:
+		return
+	check(not ground.visible, "sem fogo o chão não é desenhado")
+	main.break_molotov(OPEN)
+	await _frames(3)
+	check(ground.visible and ground.layers & 1 == 0 and ground.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF,
+		"com fogo aparece, fora da camada 1 e sem sombra")
+	var shader: Shader = (ground.material_override as ShaderMaterial).shader
+	check(RenderingServer.get_shader_parameter_list(shader.get_rid()).size() > 0, "o shader do chão compila")
+	check(ground.multimesh.instance_count == 3, "um quadrado por vaga")
+	check(is_equal_approx(fire.ground_data[fire.latest_slot()].a, Molotov.FIRE_RADIUS), "com o raio da poça")
+	main.open_shop()
+	check(not ground.visible, "a loja apaga o chão")
+	main.close_shop()
 
 func _test_reuse_oldest() -> void:
 	await _reset()

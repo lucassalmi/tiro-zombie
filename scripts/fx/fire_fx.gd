@@ -4,6 +4,7 @@ extends Node3D
 ## por poça. Sem fogo nada é desenhado; o relógio é do jogo, então congela na pausa.
 
 const SHADER := preload("res://scripts/fx/fire_fx.gdshader")
+const GROUND_SHADER := preload("res://scripts/fx/fire_ground.gdshader")
 
 const MAX_POOLS := 3
 const MAX_BODIES := 16
@@ -13,9 +14,8 @@ const BODY := 2
 const SHARD := 3
 const EMBER := 4
 const FLASH := 5
-const GLOW := 6 # o combustível queimando no chão
-const POOL_PARTS := [[GLOW, 34], [SMOKE, 16], [FLAME, 130], [SHARD, 14], [EMBER, 36], [FLASH, 1]]
-const PER_POOL := 231 # a soma
+const POOL_PARTS := [[SMOKE, 16], [FLAME, 130], [SHARD, 14], [EMBER, 36], [FLASH, 1]]
+const PER_POOL := 197 # a soma
 const CLUSTERS := 24 # moitas de labaredas
 const BODY_FLAMES := 9
 const SPREAD_TIME := 0.35 # o fogo corre do meio para a beira
@@ -33,6 +33,7 @@ var loop: AudioStream ## o fogo queimando (quando houver a gravação)
 var slot_pos := PackedVector3Array()
 var slot_birth := PackedFloat32Array()
 var slot_end := PackedFloat32Array()
+var ground_data: Array[Color] = [] ## o que cada quadrado do chão recebeu (sem janela o MultiMesh não devolve)
 
 var _clock := 0.0
 var _latest := -1
@@ -41,6 +42,8 @@ var _spots: Array[PackedVector3Array] = []
 var _bodies: Array = []
 var _mm: MultiMesh
 var _cloud: MultiMeshInstance3D
+var _ground: MultiMeshInstance3D
+var _ground_mat: ShaderMaterial
 var _mat: ShaderMaterial
 var _lights: Array[OmniLight3D] = []
 var _players: Array[AudioStreamPlayer3D] = []
@@ -67,6 +70,7 @@ func _ready() -> void:
 	_cloud.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	_cloud.visible = false
 	add_child(_cloud)
+	_build_ground()
 	for i in MAX_POOLS:
 		var l := OmniLight3D.new()
 		l.light_color = LIGHT_COLOR
@@ -89,6 +93,64 @@ func _ready() -> void:
 	# ensaio escondido debaixo do chão: sem ele o primeiro molotov travava a tela
 	_warm_slot = _take_slot()
 	_fill(_warm_slot, WARM_AT, 3.0, WARM_TIME)
+
+## Uma textura de ruído sem emenda (macia, ou em células para as rachaduras).
+static func _noise_texture(cells: bool) -> ImageTexture:
+	var n := FastNoiseLite.new()
+	n.seed = 1234
+	if cells:
+		n.noise_type = FastNoiseLite.TYPE_CELLULAR
+		n.cellular_return_type = FastNoiseLite.RETURN_DISTANCE2_SUB
+		n.fractal_type = FastNoiseLite.FRACTAL_NONE
+		n.cellular_jitter = 1.0
+	else:
+		n.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+		n.fractal_type = FastNoiseLite.FRACTAL_FBM
+		n.fractal_octaves = 3
+	n.frequency = 1.0 / (28.0 if cells else 32.0)
+	var img := n.get_seamless_image(256, 256)
+	img.convert(Image.FORMAT_L8)
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
+
+## O chão queimado: um quadrado por vaga, que o shader recorta nas bocas de túnel e no muro.
+func _build_ground() -> void:
+	_ground_mat = ShaderMaterial.new()
+	_ground_mat.shader = GROUND_SHADER
+	_ground_mat.render_priority = -1 # antes das chamas
+	_ground_mat.set_shader_parameter("u_noise", _noise_texture(false))
+	_ground_mat.set_shader_parameter("u_cell", _noise_texture(true))
+	var holes: Array[Vector4] = []
+	for t in ArenaLayout.TUNNELS:
+		var rc := ArenaLayout.tunnel_hole_rect(t)
+		holes.append(Vector4(rc.position.x, rc.position.y, rc.end.x, rc.end.y))
+	_ground_mat.set_shader_parameter("u_holes", holes)
+	_ground_mat.set_shader_parameter("u_edge", ArenaLayout.HALF_SIZE - 0.1)
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_custom_data = true
+	var plane := PlaneMesh.new()
+	plane.size = Vector2.ONE
+	mm.mesh = plane
+	mm.instance_count = MAX_POOLS
+	_ground = MultiMeshInstance3D.new()
+	_ground.name = "Ground"
+	_ground.multimesh = mm
+	_ground.material_override = _ground_mat
+	_ground.layers = 2
+	_ground.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_ground.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	_ground.visible = false
+	add_child(_ground)
+	ground_data.resize(MAX_POOLS)
+	for slot in MAX_POOLS:
+		_set_ground(slot, Vector3.ZERO, Color(FREE, FREE, 0.0, 0.0))
+
+func _set_ground(slot: int, pos: Vector3, data: Color) -> void:
+	var span := (data.a + 0.6) * 2.0
+	ground_data[slot] = data
+	_ground.multimesh.set_instance_transform(slot, Transform3D(Basis.from_scale(Vector3(span, 1.0, span)), pos + Vector3(0.0, 0.025, 0.0)))
+	_ground.multimesh.set_instance_custom_data(slot, data)
 
 ## Abre o fogo no chão: `radius` metros por `life` segundos.
 func add_pool(pos: Vector3, radius: float, life: float) -> void:
@@ -183,6 +245,7 @@ func _fill(slot: int, pos: Vector3, radius: float, life: float) -> void:
 	slot_pos[slot] = pos
 	slot_birth[slot] = _clock
 	slot_end[slot] = end
+	_set_ground(slot, pos, Color(_clock, end, randf(), radius))
 	var spots := PackedVector3Array()
 	var k := slot * PER_POOL
 	var smoke_first := -1
@@ -193,14 +256,13 @@ func _fill(slot: int, pos: Vector3, radius: float, life: float) -> void:
 			var at := pos
 			var born := _clock
 			match kind:
-				FLAME, GLOW:
+				FLAME:
 					var around: Vector3 = clumps[i % clumps.size()]
 					at = _free_spot(around, 0.3, randf() * 0.3, randf() * TAU)
 					if at != Vector3.INF and Vector2(at.x - pos.x, at.z - pos.z).length() > radius:
 						at = around
 					if at != Vector3.INF:
-						if kind == FLAME:
-							spots.append(at)
+						spots.append(at)
 						born += SPREAD_TIME * Vector2(at.x - pos.x, at.z - pos.z).length() / radius
 				SMOKE, EMBER:
 					if kind == SMOKE and smoke_first < 0:
@@ -213,7 +275,7 @@ func _fill(slot: int, pos: Vector3, radius: float, life: float) -> void:
 				_put(k, at, kind, born, end)
 			k += 1
 	# a fumaça vem antes das labaredas no desenho, mas nasce em cima delas
-	for i in POOL_PARTS[1][1]:
+	for i in POOL_PARTS[0][1]:
 		if not spots.is_empty():
 			_put(smoke_first + i, spots[randi() % spots.size()], SMOKE, _clock, end)
 	_spots[slot] = spots
@@ -228,6 +290,7 @@ func _free_slot(slot: int) -> void:
 	_spots[slot] = PackedVector3Array()
 	_lights[slot].visible = false
 	_players[slot].stop()
+	_set_ground(slot, Vector3.ZERO, Color(FREE, FREE, 0.0, 0.0))
 
 func _free_body(i: int) -> void:
 	if _bodies[i] == null:
@@ -278,6 +341,9 @@ func _refresh() -> void:
 	if any:
 		_cloud.custom_aabb = box
 	_cloud.visible = any
+	_ground.visible = active_pools() > 0 or _warm_slot >= 0
+	if _ground.visible:
+		_ground.custom_aabb = _cloud.custom_aabb
 
 func _process(delta: float) -> void:
 	_track_bodies()
@@ -297,6 +363,7 @@ func _process(delta: float) -> void:
 			_lights[slot].light_energy = LIGHT_ENERGY * (flicker + burst) * clampf(slot_end[slot] - _clock, 0.0, 1.0)
 	_refresh()
 	_mat.set_shader_parameter("u_now", _clock)
+	_ground_mat.set_shader_parameter("u_now", _clock)
 	var env := get_world_3d().environment # a luz da fase: a fumaça de noite é mais escura
 	if env != null:
 		var c := env.ambient_light_color * env.ambient_light_energy
