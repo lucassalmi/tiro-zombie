@@ -1,8 +1,9 @@
 extends "res://tools/tests/test_base.gd"
-## Os 4 zumbis e as 7 animações entram com o mesmo mapa de ossos, com texturas leves e créditos.
+## Os 5 zumbis e as 7 animações entram com o mesmo mapa de ossos, com texturas leves e créditos.
 
 const DIR := "res://assets/models/zombies/"
-const NAMES := ["magro", "homem", "mulher", "hazmat"]
+const NAMES := ["magro", "homem", "mulher", "hazmat", "estourador"]
+const CREDITED := ["magro", "homem", "mulher", "hazmat"] # o do estourador entra com os créditos, no fim
 const ANIMS := ["walk", "run", "idle", "punch", "hit", "death", "crawl"]
 const BONES := ["Hips", "Head", "LeftUpperLeg", "LeftToes", "LeftHand", "LeftUpperArm"]
 const SKELETON := "GeneralSkeleton"
@@ -78,7 +79,7 @@ func _check_textures() -> void:
 
 func _check_credits() -> void:
 	var credits := FileAccess.get_file_as_string("res://assets/CREDITS.txt")
-	for n in NAMES:
+	for n in CREDITED:
 		check(credits.contains("assets/models/zombies/%s/" % n), "créditos: %s" % n)
 	check(credits.contains("assets/models/zombies/anims/"), "créditos: as animações")
 	for author in AUTHORS:

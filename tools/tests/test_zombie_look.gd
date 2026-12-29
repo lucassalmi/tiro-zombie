@@ -72,7 +72,7 @@ func _check_pick() -> void:
 	check(walkers.size() == 3, "quem anda sorteia entre 3 (%s)" % str(walkers))
 	for n in ZombieLook.WALKER_MODELS:
 		check(walkers.get(n, 0) >= 150 and walkers.get(n, 0) <= 250, "%s sai por igual (%d de 600)" % [n, walkers.get(n, 0)])
-	check(ZombieLook.MODELS.size() == 4, "4 modelos na tabela")
+	check(ZombieLook.MODELS.size() == 5, "5 modelos na tabela")
 	for n in [ZombieLook.RUNNER_MODEL] + ZombieLook.WALKER_MODELS:
 		check(ZombieLook.MODELS.has(n), "%s está na tabela" % n)
 
@@ -86,8 +86,16 @@ func _check_materials(n: String) -> void:
 		if mi.layers != ZombieLook.RENDER_LAYER:
 			layer += 1
 		for s in mi.mesh.get_surface_count():
-			var mat := mi.get_surface_override_material(s) as StandardMaterial3D
 			var part: String = row["parts"].get(mi.mesh.surface_get_material(s).resource_name, "")
+			if row.get("swells", false):
+				var swelling := mi.get_surface_override_material(s) as ShaderMaterial
+				if part == "" or swelling == null or swelling.shader != ZombieLook.SWELL_SHADER:
+					missing += 1
+					continue
+				for tex in ["albedo_tex", "normal_tex", "rough_tex", "mask_tex"]:
+					check(swelling.get_shader_parameter(tex) is Texture2D, "%s: %s posta" % [n, tex])
+				continue
+			var mat := mi.get_surface_override_material(s) as StandardMaterial3D
 			if mat == null or part == "":
 				missing += 1
 				continue

@@ -1,21 +1,24 @@
 class_name ZombieLook
 extends RefCounted
-## Visual dos zumbis: 4 modelos do Sketchfab (o magro de olho vermelho é quem corre) com o esqueleto do
+## Visual dos zumbis: 5 modelos do Sketchfab (o magro de olho vermelho é quem corre, o inchado estoura) com o esqueleto do
 ## Mixamo e as animações com os nomes do jogo (Walk, Run, Idle, Punch, HitReact, Death, Crawl, CrawlHalf).
 ## Materiais, animações e medidas são feitos uma vez só e divididos por todos os zumbis.
 
 const MODEL_DIR := "res://assets/models/zombies/"
 const ANIM_DIR := MODEL_DIR + "anims/"
 ## Uma linha por modelo: material do arquivo -> parte (nome das texturas), partes recortadas pela
-## transparência (e o corte de cada uma) e, no magro, a parte cujos olhos brilham.
+## transparência (e o corte de cada uma), no magro a parte cujos olhos brilham e no estourador o material que incha.
 const MODELS := {
 	"magro": {"parts": {"object_0": "pele", "object_1": "cabelo"}, "cut": {"cabelo": 0.17}, "eyes": "pele"},
 	"homem": {"parts": {"Body": "pele", "Top": "camisa", "Bottom": "calca", "Hair": "cabelo"}, "cut": {"cabelo": 0.5}},
 	"mulher": {"parts": {"Body": "pele", "Top": "camisa", "Bottom": "calca", "Hair": "cabelo"}, "cut": {"cabelo": 0.5}},
 	"hazmat": {"parts": {"HazMatSuit": "roupa", "ZombieHead": "cabeca"}, "cut": {"roupa": 0.18}},
+	"estourador": {"parts": {"Estouradormat": "pele"}, "cut": {}, "swells": true},
 }
 const RUNNER_MODEL := "magro" # quem corre
 const WALKER_MODELS := ["homem", "mulher", "hazmat"]
+const BURSTER_MODEL := "estourador" # fora do sorteio: quem decide é o main
+const SWELL_SHADER := preload("res://scripts/zombie_swell.gdshader")
 const TARGET_HEIGHT := 1.85
 ## Onde o tronco fica deitado no fim da morte, no espaço do zumbi (cai de costas). A poça nasce ali.
 const TORSO := Vector3(0.0, 0.0, 1.15)
@@ -149,12 +152,15 @@ static func _to_root(skel: Skeleton3D, root: Node3D) -> Transform3D:
 		n = n.get_parent()
 	return to_root
 
-static func _material(model_name: String, part: String) -> StandardMaterial3D:
+static func _material(model_name: String, part: String) -> Material:
 	var key := model_name + "/" + part
 	if _materials.has(key):
 		return _materials[key]
 	var row: Dictionary = MODELS[model_name]
 	var base := MODEL_DIR + key
+	if row.get("swells", false):
+		_materials[key] = _swell_material(base)
+		return _materials[key]
 	var mat := StandardMaterial3D.new()
 	mat.albedo_texture = load(base + "_cor.png")
 	if ResourceLoader.exists(base + "_normal.png"):
@@ -175,6 +181,13 @@ static func _material(model_name: String, part: String) -> StandardMaterial3D:
 		mat.emission_texture = load(base + "_brilho.png")
 		mat.emission_energy_multiplier = EYE_GLOW
 	_materials[key] = mat
+	return mat
+
+static func _swell_material(base: String) -> ShaderMaterial:
+	var mat := ShaderMaterial.new()
+	mat.shader = SWELL_SHADER
+	for pair in [["albedo_tex", "_cor"], ["normal_tex", "_normal"], ["rough_tex", "_aspereza"], ["mask_tex", "_mascara"]]:
+		mat.set_shader_parameter(pair[0], load(base + pair[1] + ".png"))
 	return mat
 
 static func _get_library() -> AnimationLibrary:
