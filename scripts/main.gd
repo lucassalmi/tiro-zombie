@@ -490,6 +490,7 @@ func open_shop() -> void:
 	fx.smoke.cut()
 	_clear_fire()
 	_pick_up_mines()
+	player.cancel_gear()
 	shop.stow(player.gear, player.gear_count)
 	player.gear = ""
 	player.gear_count = 0

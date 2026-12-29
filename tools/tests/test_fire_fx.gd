@@ -34,6 +34,8 @@ func _initialize() -> void:
 	await _test_burns_out()
 	await _test_no_flame_inside_pieces()
 	await _test_bodies()
+	await _test_body_fade_and_free()
+	await _test_cheap_near_pieces()
 	await _test_phase_change()
 	await _test_burning_sound()
 	await _test_grenade_unchanged()
@@ -201,7 +203,7 @@ func _test_bodies() -> void:
 	check(_drawing(), "desenha o fogo nos corpos")
 	for z in get_nodes_in_group("zombies"):
 		z.set_physics_process(true)
-	await _frames(150)
+	await _frames(220) # apaga o fogo e, um segundo depois, as labaredas
 	check(fire.burning_bodies() == 0 and not _drawing(), "apagou o fogo, some (%d)" % fire.burning_bodies())
 
 func _test_phase_change() -> void:
@@ -242,3 +244,38 @@ func _test_grenade_unchanged() -> void:
 	await _frames(2)
 	check(main.fx.blasts.active_count() >= 1, "a granada continua com a explosão dela")
 	check(fire.active_pools() == 0 and fire.burning_bodies() == 0, "e não acende fogo")
+
+## Quem morre queimando apaga aos poucos; quem é apagado do mundo libera a vaga na hora.
+func _test_body_fade_and_free() -> void:
+	await _reset()
+	var z := _zombie(FAR_SPOT)
+	z.catch_fire(1.0, 5.0, 1.0)
+	await _frames(5)
+	z.die_whole(Vector3.FORWARD)
+	await _frames(10)
+	check(fire.burning_bodies() == 1, "morreu queimando: as labaredas não somem de uma vez (%d)" % fire.burning_bodies())
+	await _frames(90)
+	check(fire.burning_bodies() == 0, "e acabam em um segundo (%d)" % fire.burning_bodies())
+	var other := _zombie(FAR_SPOT)
+	other.catch_fire(1.0, 5.0, 1.0)
+	await _frames(5)
+	other.remove_from_group("zombies")
+	other.free()
+	await _frames(5)
+	check(fire.burning_bodies() == 0, "apagado do mundo queimando: a vaga é devolvida (%d)" % fire.burning_bodies())
+
+## Garrafa quebrando ao lado de uma peça não pode dar tranco.
+func _test_cheap_near_pieces() -> void:
+	await _reset()
+	var piece: Dictionary = ArenaLayout.OBSTACLES[0]
+	var at: Vector3 = (piece["pos"] as Vector3) + Vector3(2.2, 0, 0)
+	at.y = 0.0
+	var times: Array[int] = []
+	for i in 9:
+		var t := Time.get_ticks_usec()
+		fire.add_pool(at, Molotov.FIRE_RADIUS, 6.0)
+		times.append(Time.get_ticks_usec() - t)
+	times.sort()
+	check(ArenaLayout.is_blocked(at, Molotov.FIRE_RADIUS + 0.5), "o ponto medido fica junto de uma peça")
+	check(times[4] < 4000, "montar a poça junto de uma peça custa menos de 4 ms (%.1f)" % (times[4] / 1000.0))
+	fire.clear()

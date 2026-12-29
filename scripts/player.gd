@@ -568,6 +568,13 @@ func _start_throw(kind: String) -> void:
 	_throwing = kind
 	rig.thrown = kind
 
+## A loja abriu no meio do gesto: a garrafa ou a mina que ainda não saiu da mão volta, sem gastar.
+func cancel_gear() -> void:
+	if _threw or (state != "place" and (state != "throw" or _throwing != "molotov")):
+		return
+	state = "aim"
+	_threw = true
+
 func _mine_spot() -> Vector3:
 	var at := global_position - global_basis.z * PLACE_AHEAD
 	return Vector3(at.x, 0.0, at.z)

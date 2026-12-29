@@ -8,6 +8,7 @@ const WIDTHS := {"molotov": 15.6, "mina": 15.6, "colete": 13.6} # em u
 const PHOTO := Vector2(3.7, 3.5)
 const VEST_PIPS := 5
 const BUTTON_FONT := 0.95
+const TIGHT_FONT := 0.74 # "SEM $ SUFICIENTES" ao lado de LEVAR ou LEVANDO
 
 var panels := {} # id -> PanelContainer
 var buy_buttons := {}
@@ -54,20 +55,23 @@ func _build(main: Node, id: String, u: float) -> void:
 	var row := ShopWidgets.box(false, ShopWidgets.px(u, 0.4))
 	column.add_child(row)
 	var state: String = main.shop.gear_state(id, have, main.campaign.phase)
-	var buy := _button(u, Shop.gear_button_text(state, id), "buy" if state == "buy" else "poor")
+	var tight := state == "poor" and id != Shop.VEST and have > 0
+	var font: float = TIGHT_FONT if tight else BUTTON_FONT
+	var buy := _button(u, Shop.gear_button_text(state, id), "buy" if state == "buy" else "poor", font)
 	if state == "buy":
 		buy.pressed.connect(func() -> void: main.shop_buy_gear(id))
 	row.add_child(buy)
 	buy_buttons[id] = buy
 	if id != Shop.VEST and have > 0:
-		var carry := _button(u, Shop.CARRYING if carried else Shop.CARRY, "equipped" if carried else "outline")
+		var carry := _button(u, Shop.CARRYING if carried else Shop.CARRY, "equipped" if carried else "outline", font)
 		if not carried:
 			carry.pressed.connect(func() -> void: main.shop_carry_gear(id))
 		row.add_child(carry)
 		carry_buttons[id] = carry
 
-func _button(u: float, text: String, kind: String) -> Button:
-	var b := ShopWidgets.button(text, kind, u, ShopWidgets.px(u, BUTTON_FONT), Vector2(u * 0.4, u * 0.32))
+func _button(u: float, text: String, kind: String, font: float) -> Button:
+	var pad := u * (0.4 if font == BUTTON_FONT else 0.1)
+	var b := ShopWidgets.button(text, kind, u, ShopWidgets.px(u, font), Vector2(pad, u * 0.32))
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	return b
 

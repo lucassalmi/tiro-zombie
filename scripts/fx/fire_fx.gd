@@ -21,6 +21,7 @@ const EMBERS := 40
 const SPOTS := 128 # pontos onde as labaredas nascem, por poça
 const RIM_SPOTS := 32 # e os da beira
 const BODY_FLAMES := 9
+const BODY_FADE := 1.0 # quanto as labaredas duram depois que o corpo morre
 const SPREAD_TIME := 0.35 # o fogo corre do meio para a beira
 const FREE := -10000.0
 const WARM_AT := Vector3(0.0, -8.0, 0.0)
@@ -40,10 +41,14 @@ var ground_data: Array[Color] = [] ## o que cada quadrado do chão recebeu (sem 
 
 var _clock := 0.0
 var _latest := -1
-var _open_ground := false # sem peça nem boca de túnel por perto: não precisa conferir ponto a ponto
+var _pieces: Array[Dictionary] = [] # as caixas das peças ao alcance da poça que está nascendo
+var _near_hole := false # há boca de túnel ou bloco provisório ao alcance
 var _warm_slot := -1
 var _spots: Array[PackedVector3Array] = []
 var _bodies: Array = []
+var _used: Array[bool] = [] # vaga ocupada (um nó já apagado parece null, então não dá para perguntar a ele)
+var _born := PackedFloat32Array() # quando cada corpo pegou fogo
+var _out := PackedFloat32Array() # quando as labaredas dele acabam (FREE = ainda queimando)
 var _mm: MultiMesh
 var _cloud: MultiMeshInstance3D
 var _ground: MultiMeshInstance3D
@@ -100,6 +105,10 @@ func _ready() -> void:
 	slot_birth.fill(FREE)
 	slot_end.resize(MAX_POOLS)
 	_bodies.resize(MAX_BODIES)
+	_used.resize(MAX_BODIES)
+	_used.fill(false)
+	_born.resize(MAX_BODIES)
+	_out.resize(MAX_BODIES)
 	# ensaio escondido debaixo do chão: sem ele o primeiro molotov travava a tela
 	_warm_slot = _take_slot()
 	_fill(_warm_slot, WARM_AT, 3.0, WARM_TIME)
@@ -226,7 +235,7 @@ func active_pools() -> int:
 	return n
 
 func burning_bodies() -> int:
-	return _bodies.size() - _bodies.count(null)
+	return _used.count(true)
 
 func clock() -> float:
 	return _clock
@@ -263,17 +272,32 @@ func _free_spot(center: Vector3, radius: float, r: float, angle: float) -> Vecto
 	var edge := ArenaLayout.HALF_SIZE - 0.15
 	for attempt in 6:
 		var p := center + Vector3(cos(angle), 0.0, sin(angle)) * r
-		if absf(p.x) < edge and absf(p.z) < edge and (_open_ground or not ArenaLayout.is_blocked(p, 0.0)):
+		if absf(p.x) < edge and absf(p.z) < edge and not _covered(p):
 			return p
 		r = radius * sqrt(randf())
 		angle = randf() * TAU
 	return Vector3.INF
 
+## Separa só o que pode cobrir um ponto desta poça: conferir a arena inteira a cada ponto dava um tranco.
+func _look_around(pos: Vector3, reach: float) -> void:
+	_pieces.clear()
+	for o in ArenaLayout.OBSTACLES:
+		for part in ArenaLayout.boxes(o):
+			if ArenaLayout.in_footprint(part, pos, reach):
+				_pieces.append(part)
+	_near_hole = ArenaLayout.in_any_tunnel(pos, reach) or ArenaLayout.in_temp_block(pos, reach)
+
+func _covered(at: Vector3) -> bool:
+	for part in _pieces:
+		if ArenaLayout.in_footprint(part, at, 0.0):
+			return true
+	return _near_hole and (ArenaLayout.in_any_tunnel(at, 0.0) or ArenaLayout.in_temp_block(at, 0.0))
+
 ## Onde as labaredas nascem: moitas grandes no meio, menores para fora, e foguinhos soltos perto da beira.
 ## O resto da poça fica no carvão. Nenhum ponto cai em peça, muro ou boca de túnel.
 func _fill_spots(slot: int, pos: Vector3, radius: float) -> void:
 	var clumps: Array = [] # [centro, tamanho, raio da moita, peso]
-	_open_ground = not ArenaLayout.is_blocked(pos, radius + 0.5)
+	_look_around(pos, radius + 0.5)
 	var front := pos + Vector3(0.0, 0.0, radius * 0.12) # a labareda sobe na tela: a base vai um pouco para a câmera
 	for i in 7:
 		var r := radius * 0.7 * sqrt((i + 0.5) / 7.0)
@@ -351,34 +375,64 @@ func _free_slot(slot: int) -> void:
 	_push_pools()
 
 func _free_body(i: int) -> void:
-	if _bodies[i] == null:
+	if not _used[i]:
 		return
+	_used[i] = false
 	_bodies[i] = null
 	for j in BODY_FLAMES:
 		_hide(MAX_POOLS * PER_POOL + i * BODY_FLAMES + j)
 
-## Quem pega e quem deixa de pegar fogo, e as labaredas indo junto com o corpo.
+## (Re)põe as labaredas de um corpo: nascem quando ele pegou fogo e somem em `_out`.
+func _light_body(i: int, at: Vector3) -> void:
+	var death := 1.0e9 if _out[i] == FREE else _out[i]
+	for j in BODY_FLAMES:
+		_put(MAX_POOLS * PER_POOL + i * BODY_FLAMES + j, at, BODY, _born[i] + j * 0.03, death)
+
+## Uma vaga para quem acabou de pegar fogo: livre, ou a de um corpo que já está apagando.
+func _body_slot() -> int:
+	var i := _used.find(false)
+	if i >= 0:
+		return i
+	for k in MAX_BODIES:
+		if _out[k] != FREE:
+			return k
+	return -1
+
+## Quem pega e quem deixa de pegar fogo, e as labaredas indo junto com o corpo. Quem morre ou se apaga
+## queima mais um instante; quem some do mundo leva o fogo junto.
 func _track_bodies() -> void:
 	for i in MAX_BODIES:
-		var z = _bodies[i]
-		if z != null and (not is_instance_valid(z) or not z.is_in_group("zombies") or not z.on_fire()):
+		if not _used[i]:
+			continue
+		if not is_instance_valid(_bodies[i]) or (_out[i] != FREE and _clock >= _out[i]):
 			_free_body(i)
+			continue
+		var z: Node3D = _bodies[i]
+		var burning: bool = z.is_in_group("zombies") and z.on_fire()
+		if burning != (_out[i] == FREE):
+			_out[i] = FREE if burning else _clock + BODY_FADE
+			_light_body(i, z.global_position)
 	for z in get_tree().get_nodes_in_group("zombies"):
 		if not z.on_fire() or _bodies.has(z):
 			continue
-		var i := _bodies.find(null)
+		var i := _body_slot()
 		if i < 0:
 			break
+		_used[i] = true
 		_bodies[i] = z
-		for j in BODY_FLAMES:
-			_put(MAX_POOLS * PER_POOL + i * BODY_FLAMES + j, z.global_position, BODY, _clock + j * 0.03, 1.0e9)
+		_born[i] = _clock
+		_out[i] = FREE
+		_light_body(i, z.global_position)
 	for i in MAX_BODIES:
-		if _bodies[i] == null:
+		if not _used[i]:
 			continue
 		var z: Node3D = _bodies[i]
+		# apagando, o corpo está caindo: as labaredas descem com ele
+		var height := 1.0 if _out[i] == FREE else clampf((_out[i] - _clock) / BODY_FADE, 0.3, 1.0)
 		for j in BODY_FLAMES:
-			var at: Vector3 = z.global_position + (ON_BODY[j] as Vector3).rotated(Vector3.UP, z.rotation.y)
-			_mm.set_instance_transform(MAX_POOLS * PER_POOL + i * BODY_FLAMES + j, Transform3D(Basis(), at))
+			var on: Vector3 = (ON_BODY[j] as Vector3).rotated(Vector3.UP, z.rotation.y)
+			on.y *= height
+			_mm.set_instance_transform(MAX_POOLS * PER_POOL + i * BODY_FLAMES + j, Transform3D(Basis(), z.global_position + on))
 
 ## A caixa de visão acompanha o que está aceso; sem nada, nem é desenhado.
 func _refresh() -> void:
@@ -390,8 +444,9 @@ func _refresh() -> void:
 		var mine := AABB(slot_pos[slot] - Vector3(5.0, 1.0, 5.0), Vector3(10.0, 7.0, 10.0))
 		box = box.merge(mine) if any else mine
 		any = true
-	for z in _bodies:
-		if z == null or not is_instance_valid(z):
+	for i in MAX_BODIES:
+		var z = _bodies[i]
+		if not _used[i] or not is_instance_valid(z):
 			continue
 		var mine := AABB((z as Node3D).global_position - Vector3(1.2, 0.5, 1.2), Vector3(2.4, 3.5, 2.4))
 		box = box.merge(mine) if any else mine

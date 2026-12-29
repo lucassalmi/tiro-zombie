@@ -48,6 +48,7 @@ func _initialize() -> void:
 	await _test_slot_sizes()
 	await _test_replace()
 	await _test_gear()
+	await _test_motion_cut()
 	_test_close()
 	main.queue_free()
 	await process_frame
@@ -361,6 +362,44 @@ func _test_gear() -> void:
 				check(r.encloses(c.get_global_rect()), "%s: \"%s\" dentro do quadro %s" % [vs, c.get("text"), id])
 		check(right < view.next_button.get_global_rect().position.x, "%s: a faixa acaba antes do PRÓXIMA FASE" % vs)
 	check(gear.buy_buttons["molotov"].text == "CHEIO", "com 3, CHEIO")
+	shop.money = 100
+	shop.stock = {"molotov": 1, "mina": 1}
+	shop.carried = "molotov"
+	main.shop_changed.emit()
+	for vs in SIZES:
+		view.build(vs)
+		await _frames(2)
+		var u := minf(HudStyle.scale_for(vs) * ShopView.DESIGN_U, minf(vs.x / 100.0, vs.y / ShopView.DESIGN_HEIGHT))
+		for id in ["molotov", "mina"]:
+			var width: float = view.gear.panels[id].get_global_rect().size.x
+			check(width <= view.gear.WIDTHS[id] * u + 1.0, "%s: o quadro %s não estica sem dinheiro (%.0f de %.0f)" % [vs, id, width, view.gear.WIDTHS[id] * u])
+	check(view.texture_filter == CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS, "as fotos pequenas usam os mipmaps")
+
+## Loja abrindo com a garrafa ou a mina ainda na mão: nada se gasta nem se duplica.
+func _test_motion_cut() -> void:
+	var shop: Shop = main.shop
+	for kind in [["molotov", "throw", "mina"], ["mina", "place", "molotov"]]:
+		main.close_shop()
+		main.start_phase(4)
+		main.pending = 0
+		await _frames(40)
+		shop.stock = {"molotov": 0, "mina": 0}
+		shop.stock[kind[2]] = 2
+		shop.carried = kind[0]
+		p.gear = kind[0]
+		p.gear_count = 3
+		if kind[1] == "throw":
+			p._start_throw("molotov")
+		else:
+			p.state = "place"
+			p._place_t = 0.0
+			p._threw = false
+		main.open_shop()
+		shop.carry(kind[2])
+		main.close_shop()
+		await _frames(60)
+		check(shop.stock[kind[0]] == 3 and p.gear == kind[2] and p.gear_count == 2,
+			"%s cortado pela loja: nada some nem dobra (posto %s, na mão %s %d)" % [kind[0], shop.stock, p.gear, p.gear_count])
 
 func _click_after_frames(b: Button) -> void:
 	await _frames(2)

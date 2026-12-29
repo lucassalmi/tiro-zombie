@@ -38,6 +38,7 @@ func setup(main_node: Node) -> void:
 	main = main_node
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS # as fotos encolhidas não serrilham
 	visible = false
 	main.shop_opened.connect(_open)
 	main.shop_changed.connect(_rebuild)

@@ -220,10 +220,7 @@ static func gear_button_text(state: String, id: String) -> String:
 	return NO_MONEY_TEXT
 
 static func pistol_line(level: int) -> String:
-	var dmg := roundi(Weapons.damage("pistol", level))
-	if level <= 0:
-		return "dano %d" % dmg
-	return "nível %d · dano %d" % [level, dmg]
+	return "dano %d" % roundi(Weapons.damage("pistol", level))
 
 static func pistol_action_text(state: String, level: int) -> String:
 	match state:

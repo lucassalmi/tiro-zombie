@@ -173,6 +173,7 @@ static func tree_positions() -> Array[Vector3]:
 var _material: ShaderMaterial # um só para todo o mato
 var _clock := 1.0 # relógio da queima; 0 nas plantas quer dizer "nunca pegou"
 var _burn_until := 0.0
+var _ground := PackedVector2Array() # onde está cada item de _tufts, para achar depressa quem pega fogo
 
 func build() -> void:
 	name = "Vegetation"
@@ -225,6 +226,7 @@ func _add_plants(positions: Array[Vector3], smin: float, smax: float, rng: Rando
 			mm.set_instance_custom_data(i, Color(0.0, leaf, 0.0, 0.0))
 			if roof < 0.0:
 				_tufts.append({"mm": mm, "i": i, "xf": xf, "at": mine[i], "hidden": false, "leaf": leaf, "burn": 0.0})
+				_ground.append(Vector2(mine[i].x, mine[i].z))
 		var node := MultiMeshInstance3D.new()
 		node.multimesh = mm
 		node.material_override = _material
@@ -257,10 +259,14 @@ func restore_grass() -> void:
 ## Põe fogo no mato do chão num círculo; o fogo vai do meio para a beira. Devolve quantas pegaram.
 func burn_circle(center: Vector3, radius: float) -> int:
 	var n := 0
-	for t in _tufts:
-		var at: Vector3 = t["at"]
-		var d := Vector2(at.x - center.x, at.z - center.z).length()
-		if t["burn"] > 0.0 or d >= radius:
+	var middle := Vector2(center.x, center.z)
+	var reach := radius * radius
+	for k in _ground.size():
+		if _ground[k].distance_squared_to(middle) >= reach:
+			continue
+		var t := _tufts[k]
+		var d := _ground[k].distance_to(middle)
+		if t["burn"] > 0.0:
 			continue
 		_set_burn(t, _clock + BURN_SPREAD * d / radius)
 		_burn_until = maxf(_burn_until, t["burn"] + BURN_TIME)
