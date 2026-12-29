@@ -2,11 +2,11 @@
 
 blender --background --python tools/estourador_blender.py
 
-Sai: saidas/zumbi/para-mixamo/zumbi_estourador.fbx (com a cor embutida) e
+Sai: saidas/zumbi/para-mixamo/zumbi_estourador.zip (e .fbx de reserva) e
 saidas/zumbi/texturas-prontas/estourador/pele_{cor,normal,aspereza,mascara}.png
 Máscara: vermelho = onde incha, verde = onde brilha.
 """
-import bpy, bmesh, math, os, random
+import bpy, bmesh, math, os, random, zipfile
 import numpy as np
 from mathutils import Vector, Matrix, noise
 from mathutils.bvhtree import BVHTree
@@ -426,12 +426,25 @@ def dress(mat, images):
 
 
 def export(low):
+    """Para o Mixamo: um .zip com OBJ (não guarda esqueleto) e um FBX de reserva, os dois só com a cor."""
+    mat = low.data.materials[0]
+    for node in [n for n in mat.node_tree.nodes if n.type == "TEX_IMAGE" and n.image.name != "pele_cor"]:
+        mat.node_tree.nodes.remove(node)
+    low.name = low.data.name = "Zumbi"
     bpy.ops.object.select_all(action="DESELECT")
     low.select_set(True)
     bpy.context.view_layer.objects.active = low
-    os.makedirs(os.path.dirname(FBX), exist_ok=True)
+    folder = os.path.dirname(FBX)
+    os.makedirs(folder, exist_ok=True)
     bpy.ops.export_scene.fbx(filepath=FBX, use_selection=True, object_types={"MESH"}, path_mode="COPY",
                              embed_textures=True, apply_scale_options="FBX_SCALE_ALL", add_leaf_bones=False, bake_anim=False)
+    base = os.path.splitext(FBX)[0]
+    bpy.ops.wm.obj_export(filepath=base + ".obj", export_selected_objects=True, global_scale=100.0, path_mode="STRIP")
+    with zipfile.ZipFile(base + ".zip", "w", zipfile.ZIP_DEFLATED) as pack:
+        for ext in (".obj", ".mtl"):
+            pack.write(base + ext, "zumbi_estourador" + ext)
+            os.remove(base + ext)
+        pack.write(TEXTURES + "/pele_cor.png", "pele_cor.png")
 
 
 def main():
