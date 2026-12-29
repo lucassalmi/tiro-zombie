@@ -1,0 +1,200 @@
+extends "res://tools/tests/test_base.gd"
+## O fogo do molotov na tela: até 3 poças e 16 corpos num desenho só, nada sem fogo, congela na pausa,
+## some na troca de fase, sem chama dentro de peça ou poço, e a explosão da granada continua a mesma.
+## Rodar com: --fixed-fps 60
+
+const MAIN := "res://scenes/main.tscn"
+const TMP := "user://teste_fogo_visual.txt" # nunca o recorde de verdade
+const OPEN := Vector3(12, 0, 8)
+
+var main: Node
+var p: Player
+var fire: Node3D
+
+func _initialize() -> void:
+	await process_frame
+	load("res://scripts/main.gd").set("intro_done", true)
+	main = load(MAIN).instantiate()
+	main.best_path = TMP
+	root.add_child(main)
+	current_scene = main
+	p = main.player
+	await _frames(20)
+	fire = main.fx.get_node_or_null("Fire")
+	if fire == null:
+		check(false, "existe o fogo (Fx/Fire)")
+		finish()
+		return
+	await _test_nothing_without_fire()
+	await _test_break_lights_it()
+	await _test_reuse_oldest()
+	await _test_pause()
+	await _test_burns_out()
+	await _test_no_flame_inside_pieces()
+	await _test_bodies()
+	await _test_phase_change()
+	await _test_burning_sound()
+	await _test_grenade_unchanged()
+	DirAccess.remove_absolute(TMP)
+	main.queue_free()
+	await process_frame
+	finish()
+
+func _frames(n: int) -> void:
+	for i in n:
+		await process_frame
+
+func _reset() -> void:
+	paused = false
+	main.shop_open = false
+	main._shop_wait = -1.0
+	main.start_phase(1)
+	main.pending = 0
+	p.dead = false
+	p.health = p.max_health
+	p.global_position = Vector3.ZERO
+	await _frames(40) # o ensaio de abertura acaba
+
+func _lights_on() -> int:
+	return fire.get_children().filter(func(n: Node) -> bool: return n is OmniLight3D and n.visible).size()
+
+func _drawing() -> bool:
+	return fire.get_children().any(func(n: Node) -> bool: return n is MultiMeshInstance3D and n.visible)
+
+func _zombie(at: Vector3) -> Zombie:
+	var z: Zombie = main._make_zombie(at)
+	z.hp = 100000.0
+	z.speed = 0.0
+	z.state = "chase"
+	z.set_physics_process(false)
+	return z
+
+# ---------------- testes ----------------
+
+func _test_nothing_without_fire() -> void:
+	await _reset()
+	check(not _drawing() and _lights_on() == 0, "sem fogo não se desenha nada")
+	check(fire.get_children().filter(func(n: Node) -> bool: return n is CPUParticles3D).is_empty(), "sem partícula parada")
+
+func _test_break_lights_it() -> void:
+	await _reset()
+	var burns: int = main.fx._decals.size()
+	main.break_molotov(OPEN)
+	await _frames(2)
+	check(fire.active_pools() == 1, "a garrafa quebrando acende uma poça (%d)" % fire.active_pools())
+	check(_drawing() and _lights_on() == 1, "desenha o fogo, com uma luz")
+	check(main.fx._decals.size() == burns + 1, "e deixa o chão queimado")
+	var light: OmniLight3D = fire.get_children().filter(func(n: Node) -> bool: return n is OmniLight3D and n.visible)[0]
+	check(not light.shadow_enabled, "a luz não faz sombra")
+	var cloud: MultiMeshInstance3D = fire.get_node("Cloud")
+	var mark: Decal = main.fx._decals.back()
+	check(mark.cull_mask & cloud.layers == 0, "a marca de queimado não escurece as chamas (buraco no meio do fogo)")
+
+func _test_reuse_oldest() -> void:
+	await _reset()
+	for i in 4:
+		main.break_molotov(Vector3(-15.0 + i * 8.0, 0, 15))
+		await _frames(10)
+	check(fire.active_pools() == 3, "no máximo 3 poças (%d)" % fire.active_pools())
+	var xs: Array = fire.slot_pos.duplicate()
+	var has_first := xs.any(func(v: Vector3) -> bool: return is_equal_approx(v.x, -15.0))
+	check(not has_first, "a quarta toma o lugar da mais antiga")
+	check(_lights_on() == 3, "uma luz por poça (%d)" % _lights_on())
+
+func _test_pause() -> void:
+	await _reset()
+	main.break_molotov(OPEN)
+	await _frames(10)
+	var t: float = fire.clock()
+	paused = true
+	await _frames(30)
+	check(fire.clock() == t, "na pausa o fogo congela (%.2f e %.2f)" % [t, fire.clock()])
+	paused = false
+	await _frames(10)
+	check(fire.clock() > t, "depois volta a andar")
+
+func _test_burns_out() -> void:
+	await _reset()
+	main.break_molotov(OPEN)
+	await _frames(330)
+	check(fire.active_pools() == 1, "com 5,5 s ainda queima")
+	await _frames(60)
+	check(fire.active_pools() == 0 and not _drawing() and _lights_on() == 0, "depois de 6 s apaga tudo")
+
+## Uma poça encostada numa peça e outra na boca de um túnel: nenhuma chama nasce dentro delas.
+func _test_no_flame_inside_pieces() -> void:
+	await _reset()
+	var o: Dictionary = ArenaLayout.OBSTACLES[0]
+	var near_piece: Vector3 = (ArenaLayout.boxes(o)[0]["pos"] as Vector3) + Vector3(1.4, 0, 0.3)
+	var t: Dictionary = ArenaLayout.TUNNELS[0]
+	var near_pit: Vector3 = (t["pos"] as Vector3) + ArenaLayout.tunnel_dir(t) * (ArenaLayout.TUNNEL_DEPTH + 1.0)
+	for at in [near_piece, near_pit]:
+		at.y = 0.0
+		main.break_molotov(at)
+		await _frames(2)
+		var slot: int = fire.latest_slot()
+		var spots: PackedVector3Array = fire.flame_spots(slot)
+		check(spots.size() > 30, "a poça tem muitas chamas (%d)" % spots.size())
+		var inside := 0
+		var far := 0
+		var box: AABB = fire.bounds()
+		var outside_box := 0
+		for s in spots:
+			inside += int(ArenaLayout.is_blocked(s, 0.0))
+			far += int(Vector2(s.x - at.x, s.z - at.z).length() > 3.05)
+			outside_box += int(not box.has_point(s + Vector3(0, 1.2, 0)))
+		check(inside == 0, "nenhuma chama dentro de peça ou poço (%d em %s)" % [inside, at])
+		check(far == 0, "chamas só dentro dos 3 m (%d fora)" % far)
+		check(outside_box == 0, "a caixa de visão cobre as chamas (%d fora)" % outside_box)
+
+func _test_bodies() -> void:
+	await _reset()
+	for i in 20:
+		var z := _zombie(Vector3(-12.0 + i * 0.5, 0, -12))
+		z.catch_fire(1.0, 0.5, 1.0)
+	await _frames(3)
+	check(fire.burning_bodies() == 16, "no máximo 16 corpos pegando fogo (%d)" % fire.burning_bodies())
+	check(_drawing(), "desenha o fogo nos corpos")
+	for z in get_nodes_in_group("zombies"):
+		z.set_physics_process(true)
+	await _frames(150)
+	check(fire.burning_bodies() == 0 and not _drawing(), "apagou o fogo, some (%d)" % fire.burning_bodies())
+
+func _test_phase_change() -> void:
+	await _reset()
+	main.break_molotov(OPEN)
+	var z := _zombie(FAR_SPOT)
+	z.catch_fire(1.0, 5.0, 1.0)
+	await _frames(3)
+	check(fire.active_pools() == 1 and fire.burning_bodies() == 1, "poça e um corpo queimando")
+	main.open_shop()
+	check(fire.active_pools() == 0 and fire.burning_bodies() == 0 and _lights_on() == 0, "a loja apaga todo o fogo")
+	z.free() # na loja não sobra infectado vivo
+	main.close_shop()
+	await _frames(5)
+	check(not _drawing() and _lights_on() == 0, "a fase nova começa sem fogo")
+
+const FAR_SPOT := Vector3(-14, 0, 14)
+
+## A gravação do fogo queimando ainda não chegou: com ela (aqui, um som qualquer no lugar), cada poça a toca
+## em laço e cala quando o fogo some.
+func _test_burning_sound() -> void:
+	await _reset()
+	var stand_in: AudioStreamOggVorbis = load("res://assets/sounds/bottle_tap_1.ogg").duplicate()
+	main.sfx._streams["fire_loop"] = [stand_in]
+	main.break_molotov(OPEN)
+	await _frames(3)
+	var players := fire.get_children().filter(func(n: Node) -> bool: return n is AudioStreamPlayer3D and n.playing)
+	check(players.size() == 1, "a poça toca o fogo queimando (%d)" % players.size())
+	check(stand_in.loop, "em laço")
+	main.open_shop()
+	check(fire.get_children().filter(func(n: Node) -> bool: return n is AudioStreamPlayer3D and n.playing).is_empty(), "e cala quando o fogo some")
+	main.close_shop()
+	main.sfx._streams.erase("fire_loop")
+
+func _test_grenade_unchanged() -> void:
+	await _reset()
+	main.explode(OPEN + Vector3(0, 0.1, 0))
+	await _frames(2)
+	check(main.fx.blasts.active_count() >= 1, "a granada continua com a explosão dela")
+	check(fire.active_pools() == 0 and fire.burning_bodies() == 0, "e não acende fogo")

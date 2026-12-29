@@ -21,14 +21,7 @@ float rnd(float s, float k) {
 	return fract(sin(s * 91.345 + k * 47.853) * 43758.5453);
 }
 
-vec3 fire_ramp(float t) {
-	t = clamp(t, 0.0, 1.0);
-	vec3 c = mix(vec3(0.03, 0.01, 0.005), vec3(0.40, 0.05, 0.01), smoothstep(0.0, 0.25, t));
-	c = mix(c, vec3(1.25, 0.30, 0.02), smoothstep(0.25, 0.55, t));
-	c = mix(c, vec3(1.9, 0.75, 0.08), smoothstep(0.55, 0.85, t));
-	c = mix(c, vec3(2.8, 1.9, 0.6), smoothstep(0.85, 1.0, t));
-	return c;
-}
+#include "res://scripts/fx/fire_ramp.gdshaderinc"
 
 void vertex() {
 	float birth = INSTANCE_CUSTOM.x;

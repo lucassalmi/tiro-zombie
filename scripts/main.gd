@@ -301,6 +301,7 @@ func _clear_infected() -> void:
 
 ## Some com o chão que queima e as garrafas no ar (troca de fase, loja e cena final).
 func _clear_fire() -> void:
+	fx.fire.clear()
 	for group in [GroundHazard.GROUP, Molotov.GROUP]:
 		for n in get_tree().get_nodes_in_group(group):
 			n.remove_from_group(group)
@@ -799,6 +800,10 @@ func break_molotov(pos: Vector3) -> void:
 	pool.setup(self, Molotov.FIRE_RADIUS, Molotov.FIRE_LIFE, Molotov.FIRE_INFECTED_DPS, Molotov.FIRE_BOSS_DPS,
 		Molotov.FIRE_SOLDIER_DPS, Molotov.FIRE_AFTERBURN)
 	world.add_child(pool)
+	if sfx.has_sound("fire_loop"): # a gravação ainda vai chegar
+		fx.fire.loop = sfx.pick("fire_loop")
+	fx.fire.add_pool(at, Molotov.FIRE_RADIUS, Molotov.FIRE_LIFE)
+	fx.scorch(at)
 
 ## Há lugar para uma mina em `at`? Dentro da arena, fora das peças e dos poços.
 func can_place_mine(at: Vector3) -> bool:

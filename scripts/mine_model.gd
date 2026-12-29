@@ -10,7 +10,9 @@ const BODY := [Vector2(0.0, 0.0), Vector2(0.102, 0.0), Vector2(0.11, 0.008), Vec
 	Vector2(0.08, 0.038), Vector2(0.066, 0.040), Vector2(0.0, 0.040)]
 const PLATE := [Vector2(0.056, 0.039), Vector2(0.056, 0.047), Vector2(0.050, 0.051), Vector2(0.0, 0.052)]
 const LIGHT_AT := Vector3(0.078, 0.044, 0.0)
-const LIGHT_RADIUS := 0.014
+const LIGHT_RADIUS := 0.018
+const HALO := 0.3 # o brilho em volta, para achar no mato
+const HALO_COLOR := Color(0.85, 0.06, 0.02)
 
 static var _meshes := {}
 static var _materials := {}
@@ -37,14 +39,26 @@ static func build() -> Node3D:
 	red.emission_energy_multiplier = 3.0
 	var light := _add(root, "Light", bulb, red)
 	light.position = LIGHT_AT
+	var quad := QuadMesh.new()
+	quad.size = Vector2(HALO, HALO)
+	quad.orientation = PlaneMesh.FACE_Y # deitado em cima do disco: visto de cima e sem o chão cortar
+	var halo := StandardMaterial3D.new()
+	halo.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	halo.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	halo.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	halo.albedo_texture = Fx.shared_soft_texture()
+	halo.albedo_color = HALO_COLOR
+	_add(light, "Halo", quad, halo).position.y = 0.016
 	return root
 
 ## Acende ou apaga a luzinha (0 apagada, 1 acesa).
 static func glow(mine: Node3D, amount: float) -> void:
 	var light := mine.get_node("Light") as MeshInstance3D
-	(light.material_override as StandardMaterial3D).emission_energy_multiplier = 3.0 * amount
+	(light.material_override as StandardMaterial3D).emission_energy_multiplier = 5.0 * amount
+	var halo := (light.get_node("Halo") as MeshInstance3D).material_override as StandardMaterial3D
+	halo.albedo_color = HALO_COLOR * amount
 
-static func _add(root: Node3D, part: String, mesh: Mesh, mat: Material) -> MeshInstance3D:
+static func _add(root: Node, part: String, mesh: Mesh, mat: Material) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.name = part
 	mi.mesh = mesh
