@@ -294,6 +294,7 @@ static func wants_rescue_arg(args: PackedStringArray) -> bool:
 func _clear_infected() -> void:
 	fx.marks.clear()
 	_clear_fire()
+	arena.vegetation.restore_burnt()
 	_clear_mines()
 	for z in get_tree().get_nodes_in_group("zombies"):
 		z.remove_from_group("zombies")
@@ -302,6 +303,7 @@ func _clear_infected() -> void:
 ## Some com o chão que queima e as garrafas no ar (troca de fase, loja e cena final).
 func _clear_fire() -> void:
 	fx.fire.clear()
+	arena.vegetation.settle_fire()
 	for group in [GroundHazard.GROUP, Molotov.GROUP]:
 		for n in get_tree().get_nodes_in_group(group):
 			n.remove_from_group(group)
@@ -795,6 +797,7 @@ func spawn_molotov(pos: Vector3, vel: Vector3) -> void:
 func break_molotov(pos: Vector3) -> void:
 	var at := Vector3(pos.x, 0.0, pos.z)
 	sfx.play_at("molotov_break", at, 2.0, 0.06)
+	arena.vegetation.burn_circle(at, Molotov.FIRE_RADIUS)
 	var pool := GroundHazard.new()
 	pool.position = at
 	pool.setup(self, Molotov.FIRE_RADIUS, Molotov.FIRE_LIFE, Molotov.FIRE_INFECTED_DPS, Molotov.FIRE_BOSS_DPS,

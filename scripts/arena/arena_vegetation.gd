@@ -3,6 +3,9 @@ extends Node3D
 ## Mato dentro da arena (MultiMesh, sem colisão, baixo) e árvores extras do lado de fora.
 ## Tudo sorteado com semente fixa: a arena é sempre igual.
 
+const SHADER := preload("res://scripts/arena/vegetation.gdshader")
+const BURN_TIME := 4.0 # quanto uma planta leva para virar cinza
+const BURN_SPREAD := 0.35 # o fogo leva isso do meio até a beira da poça
 const GRASS_SEED := 20261215
 const TREE_SEED := 20261216
 const CENTER_CLEARANCE := 2.0 # nada de mato colado no soldado ao nascer
@@ -167,8 +170,16 @@ static func tree_positions() -> Array[Vector3]:
 		out.append(p)
 	return out
 
+var _material: ShaderMaterial # um só para todo o mato
+var _clock := 1.0 # relógio da queima; 0 nas plantas quer dizer "nunca pegou"
+var _burn_until := 0.0
+
 func build() -> void:
 	name = "Vegetation"
+	_material = ShaderMaterial.new()
+	_material.shader = SHADER
+	_material.set_shader_parameter("u_burn_time", BURN_TIME)
+	set_process(false)
 	_build_grass()
 	_build_trees()
 
@@ -198,8 +209,12 @@ func _add_plants(positions: Array[Vector3], smin: float, smax: float, rng: Rando
 				mine.append(positions[i])
 		if mine.is_empty():
 			continue
+		var tex: Texture2D = (found["mesh"] as Mesh).surface_get_material(0).albedo_texture
+		var leaf := 0.0 if tex.resource_path.ends_with("Grass.png") else 1.0
+		_material.set_shader_parameter("u_grass" if leaf == 0.0 else "u_leaves", tex)
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_custom_data = true
 		mm.mesh = found["mesh"]
 		mm.instance_count = mine.size()
 		for i in mine.size():
@@ -207,10 +222,12 @@ func _add_plants(positions: Array[Vector3], smin: float, smax: float, rng: Rando
 			var basis := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * s)
 			var xf := Transform3D(basis, mine[i]) * (found["xf"] as Transform3D)
 			mm.set_instance_transform(i, xf)
+			mm.set_instance_custom_data(i, Color(0.0, leaf, 0.0, 0.0))
 			if roof < 0.0:
-				_tufts.append({"mm": mm, "i": i, "xf": xf, "at": mine[i], "hidden": false})
+				_tufts.append({"mm": mm, "i": i, "xf": xf, "at": mine[i], "hidden": false, "leaf": leaf, "burn": 0.0})
 		var node := MultiMeshInstance3D.new()
 		node.multimesh = mm
+		node.material_override = _material
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if roof >= 0.0:
 			node.set_meta("teto", roof)
@@ -236,6 +253,48 @@ func restore_grass() -> void:
 		if t["hidden"]:
 			(t["mm"] as MultiMesh).set_instance_transform(t["i"], t["xf"])
 			t["hidden"] = false
+
+## Põe fogo no mato do chão num círculo; o fogo vai do meio para a beira. Devolve quantas pegaram.
+func burn_circle(center: Vector3, radius: float) -> int:
+	var n := 0
+	for t in _tufts:
+		var at: Vector3 = t["at"]
+		var d := Vector2(at.x - center.x, at.z - center.z).length()
+		if t["burn"] > 0.0 or d >= radius:
+			continue
+		_set_burn(t, _clock + BURN_SPREAD * d / radius)
+		_burn_until = maxf(_burn_until, t["burn"] + BURN_TIME)
+		n += 1
+	if n > 0:
+		set_process(true)
+	return n
+
+func burnt_grass() -> int:
+	return _tufts.reduce(func(sum: int, t: Dictionary) -> int: return sum + int(t["burn"] > 0.0), 0)
+
+func fire_clock() -> float:
+	return _clock
+
+## Termina de queimar na hora (loja, troca de fase): ficam as cinzas.
+func settle_fire() -> void:
+	_clock = maxf(_clock, _burn_until + 0.01)
+	_material.set_shader_parameter("u_now", _clock)
+	set_process(false)
+
+func restore_burnt() -> void:
+	for t in _tufts:
+		if t["burn"] > 0.0:
+			_set_burn(t, 0.0)
+
+func _set_burn(t: Dictionary, when: float) -> void:
+	t["burn"] = when
+	(t["mm"] as MultiMesh).set_instance_custom_data(t["i"], Color(when, t["leaf"], 0.0, 0.0))
+
+func _process(delta: float) -> void:
+	_clock += delta
+	_material.set_shader_parameter("u_now", _clock)
+	if _clock >= _burn_until:
+		set_process(false)
 
 func _build_trees() -> void:
 	var rng := RandomNumberGenerator.new()
