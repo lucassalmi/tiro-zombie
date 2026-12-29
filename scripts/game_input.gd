@@ -20,6 +20,8 @@ static func setup() -> void:
 	_labels("weapon_3", [KEY_3, KEY_KP_3])
 	_keys("weapon_debug", [KEY_T]) # troca a arma principal; só vale no Jogar fase.bat
 	_keys("grenade", [KEY_G])
+	_keys("gear", [KEY_F]) # molotov ou mina
+	_labels("gear", [KEY_F])
 	_keys("pause", [KEY_ESCAPE, KEY_P])
 	_keys("restart", [KEY_ENTER, KEY_KP_ENTER])
 	_mouse("shoot", [MOUSE_BUTTON_LEFT])

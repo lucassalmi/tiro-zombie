@@ -39,6 +39,10 @@ const GRIPS := {
 		"thumb": [Vector3(0.15, 0.6, -0.8), Vector3(-0.25, 0.2, -0.95), Vector3(-0.25, 0.0, -1.0)]},
 	"grenade": {"thumb": [], # só fecha os dedos: o punho fica como o braço deixa
 		"curls": {"Index": [35, 50, 35], "Middle": [40, 55, 35], "Ring": [45, 55, 35], "Pinky": [45, 55, 35]}},
+	# a garrafa do molotov: a mão abraça o corpo dela, com o polegar por baixo, do outro lado dos dedos
+	"bottle": {"twist": -90.0, "thumb_local": true,
+		"curls": {"Index": [40, 52, 35], "Middle": [45, 58, 40], "Ring": [48, 58, 40], "Pinky": [52, 58, 40]},
+		"thumb": [Vector3(-0.5, 0.45, 0.74), Vector3(-0.15, 0.6, 0.79), Vector3(0.15, 0.85, 0.5)]},
 	"cup": {"fingers": Vector3(0.66, 0.15, -0.74), "palm": Vector3(1.0, 0.2, 0.3), "center": Vector3(0.0, 0.075, 0.025), "twist": 0.0,
 		"curls": {"Index": [50, 65, 40], "Middle": [55, 70, 45], "Ring": [60, 70, 45], "Pinky": [65, 70, 45]},
 		"thumb": [Vector3(-0.35, 0.3, -0.9), Vector3(-0.1, 0.1, -1.0), Vector3(0.0, 0.0, -1.0)]},
@@ -107,6 +111,7 @@ const THROW_SIDE := Vector3(-0.45, -0.10, -0.20) # por onde a mão contorna o om
 const THROW_REACH := 0.47 # o braço tem 0,50 m: esticado até o fim, o cotovelo estala
 const GRENADE_SIZE := 0.11
 const GRENADE_IN_PALM := Vector3(0.0, 0.075, 0.045)
+const BOTTLE_IN_PALM := Vector3(0.0, 0.08, 0.055) # o raio dela por fora da palma
 ## Correndo com Shift a arma vem para o peito: `_carry` vai de 0 (fora) a 1 (no peito), por um caminho só, na
 ## ida e na volta. A volta é por tempo marcado (Weapons.TABLE "sprint_out", s): a boca chega na mira quando se espera.
 const CARRY_IN := 14.0
@@ -233,6 +238,9 @@ var _pulled := 0.0 # quanto a peça da bomba está puxada
 var reload_step := "" # passo da recarga (veja Reloader) e quanto dele já passou
 var reload_t := 0.0
 var throw_progress := 0.0
+var thrown := "grenade" ## o que a esquerda arremessa: "grenade" ou "molotov"
+var bottle: Node3D ## a garrafa, presa na palma esquerda
+var _bottle_turn: Node3D # o giro do punho no arremesso da garrafa (mistura o da arma com o do arremesso)
 var _throw_w := 0.0 # 0 = mão esquerda na arma, 1 = na granada (passa de uma à outra sem saltar)
 var _left_reach: Node3D # alvo do punho esquerdo: na arma, na granada ou no caminho
 
@@ -340,6 +348,15 @@ func _ready() -> void:
 	grenade.position = GRENADE_IN_PALM * unit - grenade.basis * gb.get_center()
 	grenade.visible = false
 	palm.add_child(grenade)
+	bottle = MolotovModel.build()
+	# o gargalo sai do lado do polegar
+	var thumb := signf(skel.get_bone_rest(skel.find_bone(_bone("hand_l") + "Thumb1")).origin.x)
+	bottle.basis = Basis(Vector3.BACK, -thumb * PI / 2.0).scaled(Vector3.ONE * unit)
+	bottle.position = BOTTLE_IN_PALM * unit
+	bottle.visible = false
+	palm.add_child(bottle)
+	_bottle_turn = Node3D.new()
+	add_child(_bottle_turn)
 
 	# Modificadores, nesta ordem: postura de tiro, deslizar, arma no ombro, IK dos braços e as mãos.
 	_stance = PoseOverlay.new()
@@ -643,10 +660,27 @@ func update_rig(delta: float) -> void:
 		var back := Vector3(-0.32, chest.y + 0.38, 0.28)
 		var front := Vector3(-0.12, chest.y + 0.22, -0.62)
 		grenade_hand.position = back.lerp(front, e) if throw_progress < 0.45 else front.lerp(Vector3(-0.25, chest.y - 0.25, -0.2), clamp((throw_progress - 0.45) / 0.55, 0.0, 1.0))
+		# a garrafa: palma virada para a cabeça, dedos de cima para a frente, gargalo para cima e para trás
+		var fingers := Vector3(0.0, 0.95, -0.3).lerp(Vector3(0.0, 0.5, -0.87), e).normalized()
+		grenade_hand.basis = Basis(fingers.cross(Vector3.RIGHT), fingers, Vector3.RIGHT)
 	_throw_w = move_toward(_throw_w, 1.0 if throwing else 0.0, delta * THROW_BLEND)
 	_aim_left_hand()
-	hand_grip.turns[1] = 1.0 - _throw_w # fora da arma a mão segue o antebraço
-	grenade.visible = throwing and throw_progress < 0.44 and _throw_w > 0.5
+	_turn_left_hand()
+	var holding := throwing and throw_progress < 0.44 and _throw_w > 0.5
+	grenade.visible = holding and thrown == "grenade"
+	bottle.visible = holding and thrown == "molotov"
+
+## Com a granada o punho fora da arma segue o antebraço; com a garrafa ele a mantém em pé.
+func _turn_left_hand() -> void:
+	if thrown == "molotov" and _throw_w > 0.0:
+		var on_gun := reload_hand.global_basis.get_rotation_quaternion()
+		var throwing_turn := grenade_hand.global_basis.get_rotation_quaternion()
+		_bottle_turn.global_basis = Basis(on_gun.slerp(throwing_turn, smoothstep(0.0, 1.0, _throw_w)))
+		hand_grip.targets[1] = _bottle_turn
+		hand_grip.turns[1] = 1.0
+	else:
+		hand_grip.targets[1] = reload_hand
+		hand_grip.turns[1] = 1.0 - _throw_w
 
 ## A mão esquerda na arma (com a bomba puxada, se for o caso) ou nos passos da recarga.
 func _move_left_hand(delta: float) -> void:
@@ -670,13 +704,14 @@ func _move_left_hand(delta: float) -> void:
 	_pull_pump(pulled)
 	var grip := _left_grip
 	if state == "throw": # a esquerda solta a arma para a granada
-		grip = "grenade"
+		grip = "bottle" if thrown == "molotov" else "grenade"
 	elif reloading:
 		grip = _grip_name(_reload_grip)
 	var g: Dictionary = GRIPS[grip]
 	_left_curls = _blend_curls(_left_curls, g["curls"], a)
 	hand_grip.curls[1] = _left_curls
 	hand_grip.thumbs[1] = g["thumb"]
+	hand_grip.thumb_in_hand[1] = g.get("thumb_local", false)
 	if g.has("twist"): # suave: um salto aqui torce o antebraço de um quadro para o outro
 		hand_grip.twist_centers[1] = lerpf(hand_grip.twist_centers[1], deg_to_rad(g["twist"]), a)
 

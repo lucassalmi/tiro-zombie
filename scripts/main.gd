@@ -244,7 +244,7 @@ func end_intro() -> void:
 	_show_game()
 
 func _actions_held() -> bool:
-	for a in ["shoot", "grenade", "slide", "reload"]:
+	for a in ["shoot", "grenade", "gear", "slide", "reload"]:
 		if Input.is_action_pressed(a):
 			return true
 	return false
@@ -298,11 +298,12 @@ func _clear_infected() -> void:
 		z.remove_from_group("zombies")
 		z.queue_free()
 
-## Some com o chão que queima (troca de fase, loja e cena final).
+## Some com o chão que queima e as garrafas no ar (troca de fase, loja e cena final).
 func _clear_fire() -> void:
-	for h in get_tree().get_nodes_in_group(GroundHazard.GROUP):
-		h.remove_from_group(GroundHazard.GROUP)
-		h.queue_free()
+	for group in [GroundHazard.GROUP, Molotov.GROUP]:
+		for n in get_tree().get_nodes_in_group(group):
+			n.remove_from_group(group)
+			n.queue_free()
 
 func start_phase(n: int) -> void:
 	_end_rescue()
@@ -777,6 +778,23 @@ func spawn_grenade(pos: Vector3, vel: Vector3) -> void:
 	g.position = pos
 	g.linear_velocity = vel
 	world.add_child(g)
+
+func spawn_molotov(pos: Vector3, vel: Vector3) -> void:
+	var m := Molotov.new()
+	m.main = self
+	m.position = pos
+	m.linear_velocity = vel
+	world.add_child(m)
+
+## A garrafa quebrou no chão: o fogo abre ali.
+func break_molotov(pos: Vector3) -> void:
+	var at := Vector3(pos.x, 0.0, pos.z)
+	sfx.play_at("molotov_break", at, 2.0, 0.06)
+	var pool := GroundHazard.new()
+	pool.position = at
+	pool.setup(self, Molotov.FIRE_RADIUS, Molotov.FIRE_LIFE, Molotov.FIRE_INFECTED_DPS, Molotov.FIRE_BOSS_DPS,
+		Molotov.FIRE_SOLDIER_DPS, Molotov.FIRE_AFTERBURN)
+	world.add_child(pool)
 
 func explode(pos: Vector3) -> void:
 	fx.explosion(pos)

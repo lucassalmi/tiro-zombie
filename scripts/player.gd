@@ -77,6 +77,7 @@ var untouchable := false
 var flashlight_on := true
 var _throw_t := 0.0
 var _threw := false
+var _throwing := "grenade" # o que está saindo da mão: "grenade" ou "molotov"
 var _sprint_lock := false
 var _since_hurt := 99.0
 var _since_step := 99.0
@@ -223,7 +224,7 @@ func _physics_process(delta: float) -> void:
 		_throw_t += delta
 		if _throw_t >= 0.22 and not _threw:
 			_threw = true
-			_release_grenade()
+			_release_throw()
 		if _throw_t >= 0.5:
 			state = "aim"
 	else:
@@ -236,9 +237,9 @@ func _physics_process(delta: float) -> void:
 			velocity = _slide_dir * SLIDE_SPEED
 			main.sfx.play("whoosh", -14.0)
 		elif not locked and Input.is_action_just_pressed("grenade") and grenades > 0:
-			state = "throw"
-			_throw_t = 0.0
-			_threw = false
+			_start_throw("grenade")
+		elif not locked and Input.is_action_just_pressed("gear") and gear == "molotov" and gear_count > 0:
+			_start_throw("molotov")
 
 	# ----- stamina -----
 	if state == "sprint":
@@ -540,8 +541,15 @@ func _eject_casing() -> void:
 	_spent[weapon] = false
 	main.fx.casings.eject(weapon, rig.gun_pivot.global_transform)
 
-func _release_grenade() -> void:
-	grenades -= 1
+func _start_throw(kind: String) -> void:
+	state = "throw"
+	_throw_t = 0.0
+	_threw = false
+	_throwing = kind
+	rig.thrown = kind
+
+## Solta o que está na mão: o mesmo arco e o mesmo alcance para a granada e o molotov.
+func _release_throw() -> void:
 	var start := global_position + global_transform.basis * Vector3(-0.25, 1.9, -0.3)
 	var target := aim_point
 	target.y = 0.0
@@ -553,7 +561,12 @@ func _release_grenade() -> void:
 	var g := 9.8
 	var v := (target - start) / t
 	v.y = ((target.y + 0.15) - start.y + 0.5 * g * t * t) / t
-	main.spawn_grenade(start, v)
+	if _throwing == "molotov":
+		gear_count -= 1
+		main.spawn_molotov(start, v)
+	else:
+		grenades -= 1
+		main.spawn_grenade(start, v)
 	main.sfx.play("whoosh", -18.0)
 
 func take_damage(amount: float) -> void:

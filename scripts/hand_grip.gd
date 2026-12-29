@@ -13,6 +13,7 @@ var weights: Array[float] = [1.0, 1.0]
 var turns: Array[float] = [1.0, 1.0] # 0 = só fecha os dedos, sem virar a mão (a da granada)
 var curls: Array = [{}, {}] # dedo -> [graus nas 3 juntas]
 var thumbs: Array = [[], []] # para onde aponta cada um dos 3 ossos do polegar, no espaço da arma
+var thumb_in_hand: Array[bool] = [false, false] # ou no espaço da própria mão (segurando algo solto da arma)
 var gun: Node3D
 var trigger := Vector3.ZERO # onde o indicador direito vai, no espaço da arma
 var twist_centers: Array[float] = [0.0, 0.0] # torção normal de cada pegada; o salto de 360° fica longe dela
@@ -66,6 +67,8 @@ func _point_thumb(s: Skeleton3D, i: int) -> void:
 	if gun == null:
 		return
 	var to_skel := s.global_transform.basis.inverse() * gun.global_transform.basis
+	if thumb_in_hand[i]:
+		to_skel = s.get_bone_global_pose(s.find_bone(prefix + SIDES[i] + "Hand")).basis.orthonormalized()
 	for j in thumbs[i].size():
 		var bone := s.find_bone("%s%sHandThumb%d" % [prefix, SIDES[i], j + 1])
 		var tip := s.find_bone("%s%sHandThumb%d" % [prefix, SIDES[i], j + 2])

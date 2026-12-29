@@ -12,6 +12,7 @@ const CONTROLS := [
 	["R", "RECARREGAR"],
 	["1 / 2 / 3", "PISTOLA / ARMAS PRINCIPAIS"],
 	["G / BOTÃO DIR", "GRANADA"],
+	["F", "MOLOTOV / MINA"],
 	["ESC", "PAUSA"],
 ]
 

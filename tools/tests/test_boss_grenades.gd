@@ -160,7 +160,7 @@ func _test_in_the_air(n: int) -> void:
 	# no ar quando o chão estoura
 	_start(n, 5)
 	await _until(func() -> bool: return main.boss_fight.ground != null, 3.0)
-	p._release_grenade()
+	p._release_throw()
 	var b := await _arrive()
 	check(p.grenades == 3, "fase %d: granada no ar no estouro, luta com 3 (%d)" % [n, p.grenades])
 	# no ar quando o chefe cai: é ela que mata
@@ -169,7 +169,7 @@ func _test_in_the_air(n: int) -> void:
 	p.grenades = 3
 	p.aim_point = b.global_position
 	main.auto_aim = b.global_position
-	p._release_grenade()
+	p._release_throw()
 	check(p.grenades == 2, "fase %d: jogou uma (%d)" % [n, p.grenades])
 	main.spawn_grenade(b.global_position + Vector3(0, 0.5, 0), Vector3.ZERO)
 	var killed := await _until(func() -> bool: return b.hp <= 0.0, 4.0)

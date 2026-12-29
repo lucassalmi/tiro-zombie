@@ -27,6 +27,7 @@ Campanha de 7 fases: cada fase tem um total de infectados, e **cada um que você
 | R | recarregar |
 | 1 / 2 / 3 / Q / roda do mouse | 1 pistola, 2 e 3 armas principais (a 3 só com o segundo espaço); Q e roda passam por todas |
 | G ou botão direito | granada (cai onde está a mira) |
+| F | molotov ou mina (o que se escolher na loja) |
 | Esc | pausa — Enter recomeça depois de morrer |
 
 ## Estrutura
