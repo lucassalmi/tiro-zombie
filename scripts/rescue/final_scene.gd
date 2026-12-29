@@ -135,6 +135,7 @@ func _clear_loose() -> void:
 	for n in main.world.get_children():
 		if n is Pickup or n is Grenade:
 			n.queue_free()
+	main.fx.burst.clear() # quem já inchava estoura antes do corte: a nuvem não vai para a cena
 
 func _set_world_look() -> void:
 	var lighting: ArenaLighting = main.arena.lighting

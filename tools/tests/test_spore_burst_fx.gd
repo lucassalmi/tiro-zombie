@@ -16,6 +16,10 @@ func _initialize() -> void:
 	current_scene = main
 	main.pending = 0
 	fx = main.fx.burst
+	await process_frame
+	check(fx.is_warming_up() and _drawing(), "o ensaio escondido é desenhado na abertura (o 1º estouro não engasga)")
+	var shader := (fx.get_node("Cloud") as MultiMeshInstance3D).material_override as ShaderMaterial
+	check(shader.shader.code.contains("fog_disabled"), "a névoa da fase não pinta os quadrados da nuvem")
 	await _frames(60)
 	check(not fx.is_warming_up() and fx.active_count() == 0 and not _drawing(), "em repouso, nada desenhado")
 	check(SporeBurstFx.MAX_BURSTS == 6, "até 6 ao mesmo tempo")

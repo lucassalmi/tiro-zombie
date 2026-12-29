@@ -71,7 +71,7 @@ func active_count() -> int:
 
 func clear() -> void:
 	for s in MAX_BURSTS:
-		if slot_birth[s] != FREE:
+		if slot_birth[s] != FREE and s != _warm_slot: # o ensaio termina sozinho: a abertura limpa o chão antes de ele ser desenhado
 			_free_slot(s)
 
 ## A vaga livre; sem nenhuma, a mais antiga.

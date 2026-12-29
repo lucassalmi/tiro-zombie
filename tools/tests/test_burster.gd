@@ -17,7 +17,9 @@ func _initialize() -> void:
 	root.add_child(main)
 	current_scene = main
 	p = main.player
-	await _frames(20)
+	_test_swell_warmup_on()
+	await _frames(60)
+	_test_swell_warmup_off()
 	_test_table()
 	await _test_birth()
 	await _test_swells_and_bursts()
@@ -34,10 +36,60 @@ func _initialize() -> void:
 	await _test_own_swell()
 	await _test_offscreen()
 	await _test_spawn_cap()
+	await _test_phase_already_won()
+	await _test_dead_soldier_does_not_freeze_it()
+	await _test_nothing_left_for_the_final_scene()
 	DirAccess.remove_absolute(TMP)
 	main.queue_free()
 	await process_frame
 	finish()
+
+## Ao abrir, um estourador é desenhado escondido debaixo do chão, para o primeiro de verdade não engasgar.
+func _test_swell_warmup_on() -> void:
+	var holder: Node3D = main.world.get_node_or_null("SwellWarmUp")
+	var warm := false
+	if holder != null:
+		for mi: MeshInstance3D in holder.find_children("*", "MeshInstance3D", true, false):
+			var mat := mi.get_surface_override_material(0) as ShaderMaterial
+			warm = warm or (mat != null and mat.shader == ZombieLook.SWELL_SHADER)
+		check(holder.position.y < -3.0, "o ensaio fica debaixo do chão")
+	check(warm, "o shader do inchaço é desenhado na abertura")
+
+func _test_swell_warmup_off() -> void:
+	check(main.world.get_node_or_null("SwellWarmUp") == null, "o ensaio some sozinho")
+
+## O último morreu e a fase fechou: o estouro atrasado não tira a fase vencida.
+func _test_phase_already_won() -> void:
+	await _reset()
+	main.campaign.state = "shop"
+	p.health = 5.0
+	var before := _hazards().size()
+	main.spore_burst(p.global_position)
+	await _frames(30)
+	check(p.health == 5.0 and _hazards().size() == before, "fase vencida: o estouro não fere (%.1f)" % p.health)
+
+## O soldado caiu enquanto ele inchava: estoura do mesmo jeito e não conta para a fase.
+func _test_dead_soldier_does_not_freeze_it() -> void:
+	await _reset()
+	var z := _walker(Vector3(0, 0, -1.8))
+	await _frames(20)
+	check(z.state == "swell", "começou a inchar (%s)" % z.state)
+	p.dead = true
+	var kills: int = main.campaign.phase_kills
+	await _frames(90)
+	check(not is_instance_valid(z), "com o soldado caído ele estoura, não fica congelado")
+	check(main.campaign.phase_kills == kills, "depois de o soldado cair não conta para a fase")
+
+## O corte da cena final não leva nuvem nem gosma junto.
+func _test_nothing_left_for_the_final_scene() -> void:
+	await _reset()
+	main.spore_burst(FAR)
+	check(main.fx.burst.active_count() > 0, "há um estouro no ar")
+	var scene := FinalScene.new()
+	scene.main = main
+	scene._clear_loose()
+	scene.free()
+	check(main.fx.burst.active_count() == 0, "o corte apaga o estouro")
 
 # ---------------- apoio ----------------
 

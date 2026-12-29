@@ -93,7 +93,7 @@ func _ready() -> void:
 	arena.name = "Arena"
 	world.add_child(arena)
 	arena.build()
-	ZombieLook.prewarm()
+	ZombieLook.prewarm(world)
 	AbominacaoLook.prewarm()
 	ReiLook.prewarm()
 	Helicopter.prewarm(world)
@@ -836,7 +836,8 @@ func spore_burst(pos: Vector3) -> void:
 		sfx.play_at("burster_pop", at, 2.0)
 	var d := Vector2(at.x - player.global_position.x, at.z - player.global_position.z).length()
 	shake(clamp(0.6 - d / 20.0, 0.1, 0.5))
-	if shop_open or in_ending or campaign.state == "won": # loja, cena final ou vitória: só o que se vê
+	# fase vencida (a loja a caminho ou aberta), cena final ou vitória: só o que se vê
+	if shop_open or in_ending or campaign.state in ["shop", "ending", "won"]:
 		return
 	var cloud := GroundHazard.new()
 	cloud.position = at

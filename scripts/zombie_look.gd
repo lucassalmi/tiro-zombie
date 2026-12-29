@@ -85,9 +85,18 @@ static func build(model_name: String) -> Node3D:
 
 ## Monta cada modelo uma vez e joga fora: carrega texturas e animações e mede antes do primeiro zumbi,
 ## para o jogo não engasgar (até 0,2 s) quando cada um aparecer.
-static func prewarm() -> void:
+## O do estourador tem shader próprio: com `parent`, um fica meio segundo escondido debaixo do chão, sendo desenhado.
+static func prewarm(parent: Node3D = null) -> void:
 	for model_name in MODELS:
 		build(model_name).free()
+	if parent == null:
+		return
+	var holder := Node3D.new()
+	holder.name = "SwellWarmUp"
+	holder.position.y = -8.0
+	parent.add_child(holder)
+	holder.add_child(build(BURSTER_MODEL))
+	parent.get_tree().create_timer(0.5).timeout.connect(holder.queue_free)
 
 ## Quanto o passo do modelo é maior ou menor que o do zumbi de referência: a perna manda na velocidade dos pés.
 static func stride(model_name: String) -> float:

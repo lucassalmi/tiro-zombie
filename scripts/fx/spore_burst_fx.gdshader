@@ -1,7 +1,8 @@
 // Estouro do estourador: cada quadrinho é uma coisa (anel de esporos, gosma, pedaço, fumo, clarão) e se move
 // pela idade. u_now vem do jogo, então a pausa para tudo. INSTANCE_CUSTOM = (nascimento, sorteio, tipo, semente).
 shader_type spatial;
-render_mode unshaded, blend_premul_alpha, depth_draw_never, cull_disabled, shadows_disabled;
+// fog_disabled: com alfa pré-multiplicado a névoa pintaria o quadrado inteiro.
+render_mode unshaded, blend_premul_alpha, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
 
 uniform sampler2D u_noise : filter_linear_mipmap, repeat_enable;
 uniform float u_now = 0.0;
@@ -115,6 +116,9 @@ void fragment() {
 		color = vec3(0.0);
 		alpha = 0.0;
 		add = smoothstep(1.0, 0.0, d) * left * 0.45;
+	}
+	if (alpha + add < 0.004) {
+		discard;
 	}
 	ALBEDO = color * alpha + vec3(0.45, 0.55, 0.06) * add;
 	ALPHA = clamp(alpha + add * 0.001, 0.0, 1.0);

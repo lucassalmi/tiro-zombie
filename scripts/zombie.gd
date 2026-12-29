@@ -239,6 +239,12 @@ func _physics_process(delta: float) -> void:
 	var dir := chase_direction(target.global_position)
 
 	if target.dead:
+		if state == "swell": # não volta atrás: estoura, sem contar para a fase de quem caiu
+			swell = clampf(_t / SWELL_TIME, 0.0, 1.0)
+			if _t >= SWELL_TIME:
+				_leave_the_horde()
+				_burst()
+			return
 		play_anim("Idle", 0.3)
 		velocity = Vector3.ZERO
 		return
