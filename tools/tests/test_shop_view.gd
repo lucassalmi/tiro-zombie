@@ -49,6 +49,7 @@ func _initialize() -> void:
 	await _test_replace()
 	await _test_gear()
 	await _test_vest_squares()
+	_test_bars()
 	await _test_motion_cut()
 	_test_close()
 	main.queue_free()
@@ -401,6 +402,16 @@ func _test_vest_squares() -> void:
 		var full: bool = view.gear.buy_buttons["colete"].text == "CHEIO"
 		check((squares == 5.0) == full, "colete com %.1f: os 5 cheios só com o botão CHEIO (%s)" % [armor, view.gear.buy_buttons["colete"].text])
 	check(_painted_squares("molotov") == 2.0 and _painted_squares("mina") == 0.0, "2 molotovs: 2 quadradinhos inteiros (%.1f); sem mina, nenhum (%.1f)" % [_painted_squares("molotov"), _painted_squares("mina")])
+
+## Barra curta (o PENTE de 6 da escopeta) corta a pintura em vez de espremê-la, senão vira um bloco borrado.
+func _test_bars() -> void:
+	var paint := Vector2(480, 40)
+	for ratio: float in [0.4, 0.5, 0.67, 1.0]:
+		check(ShopWidgets.bar_region(ratio, paint) == Rect2(Vector2.ZERO, paint), "barra em %.2f: a pintura inteira, como sempre" % ratio)
+	for ratio: float in [0.02, 0.1, 0.13, 0.3]:
+		var part := ShopWidgets.bar_region(ratio, paint)
+		check(part.position == Vector2.ZERO and part.size.y == paint.y, "barra em %.2f: começa na ponta esquerda e tem a altura toda" % ratio)
+		check(is_equal_approx(part.size.x / ratio, paint.x / 0.4), "barra em %.2f: não espreme mais que a de 0,4 (usa %.0f de 480)" % [ratio, part.size.x])
 
 ## Loja abrindo com a garrafa ou a mina ainda na mão: nada se gasta nem se duplica.
 func _test_motion_cut() -> void:

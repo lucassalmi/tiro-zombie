@@ -79,6 +79,8 @@ static func add_arrow(b: Button) -> void:
 		var tri := PackedVector2Array([at + Vector2(0.0, -icon * 0.5), at + Vector2(icon * 0.8, 0.0), at + Vector2(0.0, icon * 0.5)])
 		b.draw_colored_polygon(tri, HudStyle.INK))
 
+const BAR_WHOLE := 0.4 # daqui para cima a pintura da barra entra inteira
+
 ## Barra de FORÇA e PENTE, de ponta gasta, cheia até `ratio`.
 static func bar(ratio: float, height: int) -> Control:
 	var c := Control.new()
@@ -88,8 +90,14 @@ static func bar(ratio: float, height: int) -> Control:
 		var tall := c.size.y * 1.6 # a tinta passa um pouco da linha
 		var top := (c.size.y - tall) * 0.5
 		c.draw_texture_rect(Paint.tex("trilho"), Rect2(0.0, top, c.size.x, tall), false)
-		c.draw_texture_rect(Paint.tex("barra"), Rect2(0.0, top, c.size.x * clampf(ratio, 0.0, 1.0), tall), false))
+		var full := clampf(ratio, 0.0, 1.0)
+		var paint := Paint.tex("barra")
+		c.draw_texture_rect_region(paint, Rect2(0.0, top, c.size.x * full, tall), bar_region(full, paint.get_size())))
 	return c
+
+## O pedaço da pintura que a barra usa: inteira, e cortada nas curtas, que espremida demais vira um borrão.
+static func bar_region(ratio: float, paint: Vector2) -> Rect2:
+	return Rect2(0.0, 0.0, paint.x * minf(1.0, ratio / BAR_WHOLE), paint.y)
 
 ## O título numa pincelada larga e torta.
 static func tape(text: String, u: float) -> Control:
