@@ -26,6 +26,7 @@ var _decals: Array[Node3D] = []
 var _scorch_tex: Texture2D
 var blasts: BlastCloud # as explosões de granada
 var fire: FireFx # o fogo do molotov
+var burst: SporeBurstFx # o estouro do estourador
 var casings: ShellCasings # os estojos vazios das armas
 var smoke: GunSmoke # a fumacinha do cano
 var marks: BulletMarks # as marcas de tiro no concreto e no metal
@@ -80,6 +81,9 @@ func _ready() -> void:
 	fire = FireFx.new()
 	fire.name = "Fire"
 	add_child(fire)
+	burst = SporeBurstFx.new()
+	burst.name = "SporeBurst"
+	add_child(burst)
 	casings = ShellCasings.new()
 	casings.name = "Casings"
 	add_child(casings)

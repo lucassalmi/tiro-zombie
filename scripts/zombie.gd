@@ -156,7 +156,7 @@ func _show_swell(delta: float) -> void:
 	_beat += delta * lerpf(2.2, 26.0, swell)
 	var wave := 0.5 + 0.5 * sin(_beat)
 	_skin.set_instance_shader_parameter("swell", swell)
-	_skin.set_instance_shader_parameter("beat", lerpf(0.05 + 0.2 * wave, 0.5 + 1.2 * wave, swell))
+	_skin.set_instance_shader_parameter("beat", lerpf(0.04 + 0.12 * wave, 0.1 + 0.85 * wave, swell))
 	_skin.set_instance_shader_parameter("belly", _skeleton.get_bone_global_pose(_belly_bone) * _belly_offset)
 
 ## Quanto a sombra do sol mais baixo do dia se estica: um zumbi fora da tela ainda pode ter a sombra dentro dela.

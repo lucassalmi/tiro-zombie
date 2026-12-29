@@ -310,6 +310,7 @@ func _clear_infected() -> void:
 ## Some com o chão que queima, as garrafas no ar e os estouros pendentes (troca de fase, loja e cena final).
 func _clear_fire() -> void:
 	fx.fire.clear()
+	fx.burst.clear()
 	arena.vegetation.settle_fire()
 	for group in [GroundHazard.GROUP, Molotov.GROUP, Zombie.BURSTING_GROUP]:
 		for n in get_tree().get_nodes_in_group(group):
@@ -829,6 +830,7 @@ func break_molotov(pos: Vector3) -> void:
 ## O estourador estourou em `pos`: fere só o soldado e deixa uma nuvem que o queima. Nenhum infectado sofre.
 func spore_burst(pos: Vector3) -> void:
 	var at := Vector3(pos.x, 0.0, pos.z)
+	fx.burst.spawn(at)
 	fx.blood_pool(at, 2.4, 1.5)
 	if sfx.has_sound("burster_pop"): # a gravação ainda vai chegar
 		sfx.play_at("burster_pop", at, 2.0)

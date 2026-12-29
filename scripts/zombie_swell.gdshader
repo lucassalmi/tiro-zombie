@@ -8,8 +8,8 @@ uniform sampler2D rough_tex : hint_default_white, filter_linear_mipmap_anisotrop
 uniform sampler2D mask_tex : hint_default_black, filter_linear_mipmap;
 uniform vec3 glow_color : source_color = vec3(0.55, 0.72, 0.08);
 
-const float PUSH = 0.12; // m que a barriga avança, inchada de todo
-const float SWOLLEN_GLOW = 1.3;
+const float PUSH = 0.24; // m que a barriga avança, inchada de todo
+const float SWOLLEN_GLOW = 0.12;
 
 instance uniform float swell = 0.0; // 0 a 1
 instance uniform float beat = 0.0; // força do pulso agora
@@ -26,5 +26,5 @@ void fragment() {
 	ROUGHNESS = texture(rough_tex, UV).r;
 	METALLIC = 0.0;
 	vec2 mask = texture(mask_tex, UV).rg;
-	EMISSION = glow_color * (mask.g + mask.r * swell * 0.2) * (beat + swell * SWOLLEN_GLOW);
+	EMISSION = glow_color * (mask.g + mask.r * swell * 0.06) * (beat + swell * SWOLLEN_GLOW);
 }
