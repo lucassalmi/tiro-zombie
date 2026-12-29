@@ -32,7 +32,9 @@ const LIGHT_COLOR := Color(1.0, 0.42, 0.11)
 const ON_BODY := [Vector3(0.14, 1.25, 0.12), Vector3(-0.15, 1.05, -0.10), Vector3(0.02, 1.45, -0.12), Vector3(-0.08, 1.60, 0.10),
 	Vector3(0.20, 0.95, -0.08), Vector3(-0.20, 1.30, 0.05), Vector3(0.10, 0.65, 0.10), Vector3(-0.11, 0.45, -0.08), Vector3(0.0, 1.15, 0.20)]
 
-var loop: AudioStream ## o fogo queimando (quando houver a gravação)
+const LOOP_DB := -4.0 # volume do fogo queimando
+
+var loop: AudioStream ## o fogo queimando
 
 var slot_pos := PackedVector3Array()
 var slot_birth := PackedFloat32Array()
@@ -217,7 +219,8 @@ func add_pool(pos: Vector3, radius: float, life: float) -> void:
 			loop.loop = true
 		_players[slot].stream = loop
 		_players[slot].position = pos
-		_players[slot].play()
+		_players[slot].volume_db = LOOP_DB
+		_players[slot].play(randf() * loop.get_length()) # de um ponto qualquer: duas poças não estalam iguais
 
 ## Apaga tudo (troca de fase, loja e cena final).
 func clear() -> void:
@@ -473,9 +476,11 @@ func _process(delta: float) -> void:
 		if _clock > slot_end[slot]:
 			_free_slot(slot)
 		elif _lights[slot].visible:
+			var left := clampf(slot_end[slot] - _clock, 0.0, 1.0) # no último segundo a luz e o som morrem juntos
+			_players[slot].volume_db = LOOP_DB + linear_to_db(maxf(left, 0.001))
 			var flicker := 1.0 + 0.16 * sin(_clock * 17.0 + slot) + 0.10 * sin(_clock * 29.0 + slot * 2.0)
 			var burst := exp(-(_clock - slot_birth[slot]) / 0.12)
-			_lights[slot].light_energy = LIGHT_ENERGY * (flicker + burst) * clampf(slot_end[slot] - _clock, 0.0, 1.0)
+			_lights[slot].light_energy = LIGHT_ENERGY * (flicker + burst) * left
 	_refresh()
 	_mat.set_shader_parameter("u_now", _clock)
 	_ground_mat.set_shader_parameter("u_now", _clock)

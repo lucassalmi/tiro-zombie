@@ -816,14 +816,14 @@ func spawn_molotov(pos: Vector3, vel: Vector3) -> void:
 func break_molotov(pos: Vector3) -> void:
 	var at := Vector3(pos.x, 0.0, pos.z)
 	sfx.play_at("molotov_break", at, 2.0, 0.06)
+	sfx.play_at("fire_ignite", at, -3.0)
 	arena.vegetation.burn_circle(at, Molotov.FIRE_RADIUS)
 	var pool := GroundHazard.new()
 	pool.position = at
 	pool.setup(self, Molotov.FIRE_RADIUS, Molotov.FIRE_LIFE, Molotov.FIRE_INFECTED_DPS, Molotov.FIRE_BOSS_DPS,
 		Molotov.FIRE_SOLDIER_DPS, Molotov.FIRE_AFTERBURN)
 	world.add_child(pool)
-	if sfx.has_sound("fire_loop"): # a gravação ainda vai chegar
-		fx.fire.loop = sfx.pick("fire_loop")
+	fx.fire.loop = sfx.pick("fire_loop")
 	fx.fire.add_pool(at, Molotov.FIRE_RADIUS, Molotov.FIRE_LIFE)
 	fx.scorch(at, Molotov.FIRE_RADIUS * 2.0 + 0.4)
 
@@ -832,8 +832,7 @@ func spore_burst(pos: Vector3) -> void:
 	var at := Vector3(pos.x, 0.0, pos.z)
 	fx.burst.spawn(at)
 	fx.blood_pool(at, 2.4, 1.5)
-	if sfx.has_sound("burster_pop"): # a gravação ainda vai chegar
-		sfx.play_at("burster_pop", at, 2.0)
+	sfx.play_at("burster_pop", at, -1.0)
 	var d := Vector2(at.x - player.global_position.x, at.z - player.global_position.z).length()
 	shake(clamp(0.6 - d / 20.0, 0.1, 0.5))
 	# fase vencida (a loja a caminho ou aberta), cena final ou vitória: só o que se vê

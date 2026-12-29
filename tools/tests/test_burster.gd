@@ -23,6 +23,7 @@ func _initialize() -> void:
 	_test_table()
 	await _test_birth()
 	await _test_swells_and_bursts()
+	await _test_sounds()
 	await _test_escape()
 	await _test_touching()
 	await _test_shot_dead()
@@ -197,6 +198,23 @@ func _test_swells_and_bursts() -> void:
 	check(cloud.radius == 2.2 and cloud.player_dps == 8.0 and cloud.infected_dps == 0.0 and cloud.boss_dps == 0.0, "nuvem de 2,2 m, só no soldado")
 	await _frames(170)
 	check(_hazards().is_empty(), "a nuvem acaba em 2,5 s")
+
+## O aviso é ouvido quando começa a inchar, e o estouro uma vez; morto a tiro, só o estouro.
+func _test_sounds() -> void:
+	await _reset()
+	var heard: Array[String] = []
+	var listen := func(n: String, _positional: bool) -> void: heard.append(n)
+	main.sfx.played.connect(listen)
+	_still(Vector3(0, 0, -2.0))
+	await _frames(10)
+	check(heard.count("burster_swell") == 1 and not "burster_pop" in heard, "a pele estica ao inchar")
+	await _frames(70)
+	check(heard.count("burster_swell") == 1 and heard.count("burster_pop") == 1, "e rasga no estouro")
+	heard.clear()
+	_shoot(_still(FAR))
+	await _frames(25)
+	check(heard.count("burster_pop") == 1 and not "burster_swell" in heard, "morto a tiro, só o estouro")
+	main.sfx.played.disconnect(listen)
 
 ## Quem anda para trás desde o começo do inchaço escapa do estouro e da nuvem.
 func _test_escape() -> void:

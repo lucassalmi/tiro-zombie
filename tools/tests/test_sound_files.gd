@@ -13,6 +13,7 @@ const MIN_VARIATIONS := {
 	"ground_rumble": 1, "ground_burst": 1, "tunnel_groan": 4,
 	"rei_scream_long": 1, "rei_scream": 3, "rei_pain": 3, "rei_death": 1, "rei_spit": 3, "rei_splat": 2, "spore_burst": 3,
 	"step_concrete": 5, "step_grass": 5,
+	"molotov_break": 2, "bottle_tap": 3, "mine_arm": 1, "fire_ignite": 1, "fire_loop": 1, "burster_swell": 2, "burster_pop": 2,
 }
 
 func _initialize() -> void:
@@ -41,6 +42,12 @@ func _initialize() -> void:
 		if f.begins_with("tunnel_groan_") and f.ends_with(".ogg"):
 			var tg := load(DIR.path_join(f)) as AudioStream
 			check(tg != null and tg.get_length() >= 3.2 and tg.get_length() <= 4.2, "%s dura de 3,2 a 4,2 s (dura %.2f s)" % [f, tg.get_length() if tg != null else -1.0])
+
+	# o inchar acompanha o aviso do estourador e não sobra por cima do estouro
+	for f in files:
+		if f.begins_with("burster_swell_") and f.ends_with(".ogg"):
+			var sw := load(DIR.path_join(f)) as AudioStream
+			check(sw != null and absf(sw.get_length() - Zombie.SWELL_TIME) <= 0.1, "%s dura o tempo do inchaço" % f)
 
 	# tiro de rifle curto, para não embolar no automático (11 tiros/s)
 	for f in files:
@@ -88,7 +95,7 @@ func _initialize() -> void:
 	# todo arquivo tem crédito
 	var credits := FileAccess.get_file_as_string("res://assets/CREDITS.txt")
 	# os passos, a chuva e os equipamentos ficam fora até o dono abrir o assunto dos créditos (os planos mandam não mexer neles)
-	var no_credit_yet := ["step_", "rain_", "molotov_", "bottle_", "fire_", "mine_"]
+	var no_credit_yet := ["step_", "rain_", "molotov_", "bottle_", "fire_", "mine_", "burster_"]
 	for f in files:
 		if not no_credit_yet.any(func(pre: String) -> bool: return f.begins_with(pre)):
 			check(credits.contains(f), "crédito para " + f)

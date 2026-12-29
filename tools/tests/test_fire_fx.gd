@@ -222,21 +222,27 @@ func _test_phase_change() -> void:
 
 const FAR_SPOT := Vector3(-14, 0, 14)
 
-## A gravação do fogo queimando ainda não chegou: com ela (aqui, um som qualquer no lugar), cada poça a toca
-## em laço e cala quando o fogo some.
+## Cada poça toca o fogo queimando em laço, abaixa no último segundo e cala quando o fogo some.
 func _test_burning_sound() -> void:
 	await _reset()
-	var stand_in: AudioStreamOggVorbis = load("res://assets/sounds/bottle_tap_1.ogg").duplicate()
-	main.sfx._streams["fire_loop"] = [stand_in]
+	var heard: Array[String] = []
+	var listen := func(n: String, _positional: bool) -> void: heard.append(n)
+	main.sfx.played.connect(listen)
 	main.break_molotov(OPEN)
+	main.sfx.played.disconnect(listen)
+	check("fire_ignite" in heard, "o fogo acende com o sopro dele")
 	await _frames(3)
 	var players := fire.get_children().filter(func(n: Node) -> bool: return n is AudioStreamPlayer3D and n.playing)
 	check(players.size() == 1, "a poça toca o fogo queimando (%d)" % players.size())
-	check(stand_in.loop, "em laço")
+	check(players[0].stream.loop, "em laço")
+	check(is_equal_approx(players[0].volume_db, FireFx.LOOP_DB), "no volume dele")
+	await _frames(int((Molotov.FIRE_LIFE - 0.3) * 60.0))
+	check(players[0].playing and players[0].volume_db < FireFx.LOOP_DB - 6.0, "e abaixa enquanto o fogo morre (%.1f)" % players[0].volume_db)
+	main.break_molotov(OPEN)
+	check(is_equal_approx(fire._players[fire.latest_slot()].volume_db, FireFx.LOOP_DB), "a poça seguinte volta ao volume dele")
 	main.open_shop()
 	check(fire.get_children().filter(func(n: Node) -> bool: return n is AudioStreamPlayer3D and n.playing).is_empty(), "e cala quando o fogo some")
 	main.close_shop()
-	main.sfx._streams.erase("fire_loop")
 
 func _test_grenade_unchanged() -> void:
 	await _reset()

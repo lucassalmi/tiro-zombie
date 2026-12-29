@@ -1,7 +1,7 @@
 extends SceneTree
 # Medidor de desempenho (plano 10). Placa solta: sem vsync e sem trava de quadros.
 # Uso (com janela): godot --path . [--rendering-driver d3d12|vulkan] -s res://tools/stress_test.gd -- <saida.txt> [a|b] [alta|media|baixa] [raio-x]
-#   raio-x (plano 12, só medida): desliga uma coisa por vez: sem_animacao, sem_esbarrar, sem_caminho, sem_tiro, sem_poeira, com_vagalumes (liga os insetos da noite), com_fogo (3 poças de molotov sempre acesas na horda).
+#   raio-x (plano 12, só medida): desliga uma coisa por vez: sem_animacao, sem_esbarrar, sem_caminho, sem_tiro, sem_poeira, com_vagalumes (liga os insetos da noite), com_fogo (3 poças de molotov sempre acesas na horda), com_estouros (4 estouradores estourando juntos a cada 2,5 s).
 #   cena a: fase 7, 90 vivos, soldado andando em círculo, sem atirar.
 #   cena b: fase 6 (noite, postes e lanterna), 90 vivos, a AK atirando sem parar na horda.
 
@@ -14,7 +14,7 @@ const SETTLE_TIME := 3.0 # com a horda pronta, espera os zumbis saírem do chão
 const MEASURE_TIME := 15.0
 const WORST_PART := 0.01
 const SEED := 20261219
-const XRAY: Array[String] = ["", "sem_animacao", "sem_esbarrar", "sem_caminho", "sem_tiro", "sem_poeira", "com_vagalumes", "com_fogo"]
+const XRAY: Array[String] = ["", "sem_animacao", "sem_esbarrar", "sem_caminho", "sem_tiro", "sem_poeira", "com_vagalumes", "com_fogo", "com_estouros"]
 const ZOMBIE_BIT := 4 # o valor de camada em que os infectados se esbarram
 const PHASE_OF := {"a": 7, "b": 6}
 ## Quadros/s: o pior é o menor. Nos outros números o pior é o maior.
@@ -33,7 +33,7 @@ var _samples: Dictionary = {}
 var _alive_min := 9999
 var _shots := 0
 var _ammo_before := -1
-var _fire_at := 0.0
+var _fire_at := 0.0 # próxima leva de poças ou de estouros
 
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
@@ -116,6 +116,12 @@ func _apply_xray() -> void:
 				var at: Vector3 = main.player.global_position
 				for off in [Vector3(-2.5, 0, -3.5), Vector3(0, 0, -4.0), Vector3(2.5, 0, -3.5)]:
 					main.break_molotov(at + off)
+		"com_estouros":
+			if _t >= _fire_at:
+				_fire_at = _t + 2.5
+				var at: Vector3 = main.player.global_position
+				for off in [Vector3(-3.0, 0, -3.5), Vector3(-1.0, 0, -4.0), Vector3(1.0, 0, -4.0), Vector3(3.0, 0, -3.5)]:
+					main.spore_burst(at + off)
 
 ## A AK sem parar no infectado mais perto, com o pente sempre cheio.
 func _shoot_horde(p: Player) -> void:

@@ -109,8 +109,8 @@ void fragment() {
 		color = mix(vec3(0.035, 0.035, 0.003), vec3(0.22, 0.21, 0.02), smoothstep(0.35, 0.8, n)) * light;
 		alpha = blob * smoothstep(0.0, 0.3, left);
 	} else if (kind == CHUNK) {
-		float blob = smoothstep(0.85, 0.65, d + (n - 0.5) * 0.6); // redondo: quadrado preto não é pedaço
-		color = mix(vec3(0.16, 0.02, 0.012), vec3(0.42, 0.14, 0.07), n) * light;
+		float blob = smoothstep(0.85, 0.65, d + (n - 0.5) * 1.1); // beira torta: carne, não bolinha
+		color = mix(vec3(0.05, 0.004, 0.003), vec3(0.24, 0.025, 0.015), smoothstep(0.3, 0.75, n)) * light;
 		alpha = blob * smoothstep(0.0, 0.25, left);
 	} else {
 		color = vec3(0.0);

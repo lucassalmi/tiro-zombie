@@ -258,8 +258,7 @@ func _physics_process(delta: float) -> void:
 		_t = 0.0
 		play_anim("Idle", 0.15)
 		anim.speed_scale = 1.0
-		if main.sfx.has_sound("burster_swell"): # a gravação ainda vai chegar
-			main.sfx.play_at("burster_swell", global_position, 0.0)
+		main.sfx.play_at("burster_swell", global_position, -3.0, 0.05)
 		return
 
 	if state == "attack":
