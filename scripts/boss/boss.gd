@@ -147,6 +147,14 @@ func explode_damage(amount: float, push: Vector3) -> void:
 	else:
 		_on_grenade_hit()
 
+## Fogo no chão: tira vida sem sangue, sem som de dor e sem interromper.
+func burn_damage(amount: float) -> void:
+	if state == "rise" or state == "dead":
+		return
+	hp -= amount
+	if hp <= 0.0:
+		_die(-global_basis.z)
+
 func _die(dir: Vector3) -> void:
 	_set_state("dead")
 	collision_layer = 0

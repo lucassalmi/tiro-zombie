@@ -48,6 +48,9 @@ var _hurt_cd := 0.0
 var _path: ChasePath
 var _lift: ZombieHeadRaise
 var _shadowless := false
+var _fire_dps := 0.0
+var _fire_hold := 0.0 # ainda dentro da poça: queima com força inteira
+var _fire_after := 0.0 # saiu: continua queimando com metade
 
 ## Dificuldade em número (testes e ferramentas); o jogo usa setup_phase com a linha da fase.
 func setup(p_main: Node, p_target: Player, difficulty: float) -> void:
@@ -140,6 +143,8 @@ func _physics_process(delta: float) -> void:
 	_t += delta
 	var wind_v := _wind # o vento vale só neste quadro, aconteça o que acontecer
 	_wind = Vector3.ZERO
+	if on_fire():
+		_tick_fire(delta)
 	match state:
 		"rise":
 			model.position.y = min(0.0, model.position.y + delta * 2.4)
@@ -277,6 +282,34 @@ func explode_damage(amount: float, push: Vector3) -> void:
 		_die(push.normalized(), true)
 	else:
 		_stagger = 0.6
+
+## Pegou fogo (ou continua na poça): vale a força maior, sem somar.
+func catch_fire(dps: float, hold: float, after: float) -> void:
+	if state == "dead" or state == "crawl":
+		return
+	_fire_dps = maxf(dps, _fire_dps if on_fire() else 0.0)
+	_fire_hold = hold
+	_fire_after = after
+
+func on_fire() -> bool:
+	return state != "dead" and state != "crawl" and (_fire_hold > 0.0 or _fire_after > 0.0)
+
+## Fogo: tira vida sem sangue, empurrão nem tropeço, e o corpo cai inteiro.
+func burn_damage(amount: float) -> void:
+	if state == "dead" or state == "crawl":
+		return
+	last_hit_by = ""
+	hp -= amount
+	if hp <= 0.0:
+		die_whole(-global_basis.z)
+
+func _tick_fire(delta: float) -> void:
+	if _fire_hold > 0.0:
+		_fire_hold -= delta
+		burn_damage(_fire_dps * delta)
+	else:
+		_fire_after -= delta
+		burn_damage(_fire_dps * 0.5 * delta)
 
 ## Vento da hélice: velocidade (m/s) que entra uma vez no próximo quadro de física, só no chão.
 ## Quem quer vento chama todo quadro. Morto ou saindo do chão não pega.

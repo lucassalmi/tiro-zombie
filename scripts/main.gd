@@ -293,9 +293,16 @@ static func wants_rescue_arg(args: PackedStringArray) -> bool:
 ## Só há vivos quando testes e ferramentas trocam de fase.
 func _clear_infected() -> void:
 	fx.marks.clear()
+	_clear_fire()
 	for z in get_tree().get_nodes_in_group("zombies"):
 		z.remove_from_group("zombies")
 		z.queue_free()
+
+## Some com o chão que queima (troca de fase, loja e cena final).
+func _clear_fire() -> void:
+	for h in get_tree().get_nodes_in_group(GroundHazard.GROUP):
+		h.remove_from_group(GroundHazard.GROUP)
+		h.queue_free()
 
 func start_phase(n: int) -> void:
 	_end_rescue()
@@ -438,6 +445,7 @@ func start_ending() -> void:
 	if in_ending or rescue == null:
 		return
 	campaign.start_ending()
+	_clear_fire()
 	in_ending = true
 	arena.lighting.rain.sound.reset() # a cena final não tem chuva nem gotejar
 	hud.visible = false
@@ -473,6 +481,7 @@ func open_shop() -> void:
 	_shop_wait = -1.0
 	shop_open = true
 	fx.smoke.cut()
+	_clear_fire()
 	shop.stow(player.gear, player.gear_count)
 	player.gear = ""
 	player.gear_count = 0
