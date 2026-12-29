@@ -16,6 +16,11 @@ const SHOP_AFTER_FALL := 2.0 # o boss caiu: a loja abre depois disso (pedido do 
 const RAIN_HOLD_TIME := 20.0 # s de luta na última fase com a chuva forte (pedido do Lucas)
 const RAIN_FADE_TIME := 10.0 # s em que ela enfraquece até parar
 const BLAST_RADIUS := 5.5
+const BURST_RADIUS := 3.4 # estouro do estourador: só fere o soldado, menos quanto mais longe
+const BURST_DAMAGE := 40.0
+const BURST_CLOUD_RADIUS := 2.2
+const BURST_CLOUD_LIFE := 2.5
+const BURST_CLOUD_DPS := 8.0
 
 ## Fica verdadeiro depois da primeira abertura; sobrevive ao reload_current_scene.
 static var intro_done := false
@@ -46,6 +51,7 @@ var _rain_t := 0.0 # s de luta na última fase, até a chuva começar a parar
 var best_phase := 0 # recorde lido ao abrir a cena; não muda durante a partida
 var best_path := BEST_PATH # os testes trocam o caminho
 var _spawn_rng := RandomNumberGenerator.new() # os sorteios de onde o infectado nasce
+var _burster_rng := RandomNumberGenerator.new() # quem nasce estourador; separado, para não mexer nos outros sorteios
 var record_enabled := false
 var dev_run := false # aberto pelo Jogar fase.bat
 var _spawn_cd := 1.5
@@ -76,6 +82,7 @@ func _ready() -> void:
 	GameInput.setup()
 	randomize()
 	_spawn_rng.randomize()
+	_burster_rng.randomize()
 	_load_best()
 
 	world = Node3D.new()
@@ -300,11 +307,11 @@ func _clear_infected() -> void:
 		z.remove_from_group("zombies")
 		z.queue_free()
 
-## Some com o chão que queima e as garrafas no ar (troca de fase, loja e cena final).
+## Some com o chão que queima, as garrafas no ar e os estouros pendentes (troca de fase, loja e cena final).
 func _clear_fire() -> void:
 	fx.fire.clear()
 	arena.vegetation.settle_fire()
-	for group in [GroundHazard.GROUP, Molotov.GROUP]:
+	for group in [GroundHazard.GROUP, Molotov.GROUP, Zombie.BURSTING_GROUP]:
 		for n in get_tree().get_nodes_in_group(group):
 			n.remove_from_group(group)
 			n.queue_free()
@@ -708,15 +715,24 @@ func _is_hidden(p: Vector3) -> bool:
 ## Nasce perto da boca de um túnel, fora da tela, e a boca geme (a regra toda é do SpawnPicker).
 func _spawn_zombie() -> void:
 	var spot := SpawnPicker.pick(_spawn_rng, player.global_position, _is_hidden, player.velocity)
-	var z := _make_zombie(spot["pos"])
+	var z := _make_zombie(spot["pos"], _roll_burster())
 	z.killed.connect(_on_zombie_killed)
 	if spot["tunnel"] >= 0:
 		arena.tunnels[spot["tunnel"]].try_groan(sfx)
 
+## Este que vai nascer é um estourador? Só a horda sorteia (nem extras do Rei, nem cena final).
+func _roll_burster() -> bool:
+	if _burster_rng.randf() >= campaign.stats().get("burster", 0.0):
+		return false
+	var alive := get_tree().get_nodes_in_group("zombies").filter(func(z: Zombie) -> bool: return z.burster)
+	return alive.size() < Zombie.MAX_BURSTERS
+
 ## Um infectado da força da fase, saindo do chão em `pos` (a ordem dos sorteios é a de sempre).
-func _make_zombie(pos: Vector3) -> Zombie:
+func _make_zombie(pos: Vector3, burster := false) -> Zombie:
 	var z := Zombie.new()
 	z.setup_phase(self, player, campaign.stats())
+	if burster:
+		z.make_burster(campaign.stats()["walk_bonus"])
 	z.position = pos
 	z.rotation.y = randf() * TAU
 	zombies_node.add_child(z)
@@ -740,7 +756,8 @@ func _on_extra_killed(z: Zombie) -> void:
 		boss_fight.on_extra_killed() # o último extra com o boss já caído fecha a luta (mesmo com o soldado morto)
 
 func _on_zombie_killed(z: Zombie) -> void:
-	if z.last_hit_by != DoorGunner.SOURCE: # as mortes do atirador do helicóptero não contam nas MORTES
+	# as mortes do atirador do helicóptero e quem se estoura sozinho não contam nas MORTES
+	if z.last_hit_by != DoorGunner.SOURCE and z.last_hit_by != Zombie.SELF_BURST:
 		kills += 1
 	if player.dead: # granada que ainda estava no ar: a campanha não anda depois da morte
 		return
@@ -808,6 +825,23 @@ func break_molotov(pos: Vector3) -> void:
 		fx.fire.loop = sfx.pick("fire_loop")
 	fx.fire.add_pool(at, Molotov.FIRE_RADIUS, Molotov.FIRE_LIFE)
 	fx.scorch(at, Molotov.FIRE_RADIUS * 2.0 + 0.4)
+
+## O estourador estourou em `pos`: fere só o soldado e deixa uma nuvem que o queima. Nenhum infectado sofre.
+func spore_burst(pos: Vector3) -> void:
+	var at := Vector3(pos.x, 0.0, pos.z)
+	fx.blood_pool(at, 2.4, 1.5)
+	if sfx.has_sound("burster_pop"): # a gravação ainda vai chegar
+		sfx.play_at("burster_pop", at, 2.0)
+	var d := Vector2(at.x - player.global_position.x, at.z - player.global_position.z).length()
+	shake(clamp(0.6 - d / 20.0, 0.1, 0.5))
+	if shop_open or in_ending or campaign.state == "won": # loja, cena final ou vitória: só o que se vê
+		return
+	var cloud := GroundHazard.new()
+	cloud.position = at
+	cloud.setup(self, BURST_CLOUD_RADIUS, BURST_CLOUD_LIFE, 0.0, 0.0, BURST_CLOUD_DPS, 0.0)
+	world.add_child(cloud)
+	if d < BURST_RADIUS:
+		player.take_damage(BURST_DAMAGE * (1.0 - d / BURST_RADIUS))
 
 ## Há lugar para uma mina em `at`? Dentro da arena, fora das peças e dos poços.
 func can_place_mine(at: Vector3) -> bool:

@@ -1,6 +1,8 @@
 class_name Zombie
 extends CharacterBody3D
 ## Zumbi: sai do chão, persegue o jogador, ataca e morre.
+## O estourador (`burster`) não soca: perto do soldado incha ("swell") e estoura; morto, incha num instante
+## ("pop") e estoura do mesmo jeito.
 
 signal killed(z: Zombie)
 
@@ -23,6 +25,17 @@ const ATTACK_DAMAGE := 12.0
 const LUNGE_SPEED := 3.5 # enquanto levanta o braço ele dá um passo à frente: quem só anda para trás ainda leva o golpe
 const LUNGE_TIME := 0.35 # até a hora do golpe
 const SHADOW_MARGIN_MIN := 2.0 # folga mínima, em volta do corpo, para o zumbi contar como na tela
+
+const MAX_BURSTERS := 4 # estouradores vivos ao mesmo tempo
+const BURSTER_SPEED := 0.85 # da velocidade de quem anda
+const BURSTER_HP := 1.3 # da vida da fase
+const SWELL_RANGE := 2.3 # a esta distância ele para e incha
+const SWELL_TIME := 1.1 # o aviso: inchando
+const POP_TIME := 0.25 # morto, incha nisto antes de estourar
+const BURSTING_GROUP := "bursting" # já morreu e ainda vai estourar
+const SELF_BURST := "self" # `last_hit_by` de quem se estourou sozinho: conta para a fase, não para as MORTES
+const BELLY := Vector3(0.0, 1.03, 0.02) # meio da barriga no modelo parado
+const BELLY_BONE := "Spine"
 
 var main: Node
 var target: Player
@@ -51,6 +64,14 @@ var _shadowless := false
 var _fire_dps := 0.0
 var _fire_hold := 0.0 # ainda dentro da poça: queima com força inteira
 var _fire_after := 0.0 # saiu: continua queimando com metade
+var burster := false
+var swell := 0.0 # 0 a 1: quanto a barriga está inchada
+var _swell_from := 0.0
+var _beat := 0.0 # fase do pulso verde
+var _skin: MeshInstance3D # só no estourador
+var _skeleton: Skeleton3D
+var _belly_bone := -1
+var _belly_offset := Vector3.ZERO
 
 ## Dificuldade em número (testes e ferramentas); o jogo usa setup_phase com a linha da fase.
 func setup(p_main: Node, p_target: Player, difficulty: float) -> void:
@@ -78,6 +99,18 @@ func _pick_look() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
 	look = ZombieLook.pick_model(runner, rng)
+
+## Vira estourador (antes de entrar na cena): nunca corre, anda mais devagar e aguenta mais. O sorteio é dele,
+## para não mexer no dos outros.
+func make_burster(walk_bonus: float) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	burster = true
+	runner = false
+	speed = (rng.randf_range(1.5, 2.2) + walk_bonus) * BURSTER_SPEED
+	hp *= BURSTER_HP
+	look = ZombieLook.BURSTER_MODEL
+	_beat = rng.randf() * TAU
 
 func _ready() -> void:
 	add_to_group("zombies")
@@ -108,6 +141,23 @@ func _ready() -> void:
 	collision_layer = 0
 	_lift = model.find_child(ZombieHeadRaise.NODE_NAME, true, false) as ZombieHeadRaise
 	_watch_screen()
+	if burster:
+		_prepare_swell()
+
+func _prepare_swell() -> void:
+	_skin = model.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
+	_skeleton = model.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
+	_belly_bone = _skeleton.find_bone(BELLY_BONE)
+	_belly_offset = _skeleton.get_bone_global_rest(_belly_bone).affine_inverse() * BELLY
+	_show_swell(0.0)
+
+## Pulso fraco e lento andando; inchando, cada vez mais forte e depressa.
+func _show_swell(delta: float) -> void:
+	_beat += delta * lerpf(2.2, 26.0, swell)
+	var wave := 0.5 + 0.5 * sin(_beat)
+	_skin.set_instance_shader_parameter("swell", swell)
+	_skin.set_instance_shader_parameter("beat", lerpf(0.05 + 0.2 * wave, 0.5 + 1.2 * wave, swell))
+	_skin.set_instance_shader_parameter("belly", _skeleton.get_bone_global_pose(_belly_bone) * _belly_offset)
 
 ## Quanto a sombra do sol mais baixo do dia se estica: um zumbi fora da tela ainda pode ter a sombra dentro dela.
 static func shadow_margin() -> float:
@@ -145,6 +195,8 @@ func _physics_process(delta: float) -> void:
 	_wind = Vector3.ZERO
 	if on_fire():
 		_tick_fire(delta)
+	if burster:
+		_show_swell(delta)
 	match state:
 		"rise":
 			model.position.y = min(0.0, model.position.y + delta * 2.4)
@@ -156,6 +208,11 @@ func _physics_process(delta: float) -> void:
 			return
 		"crawl":
 			_crawl(delta)
+			return
+		"pop":
+			swell = lerpf(_swell_from, 1.0, clampf(_t / POP_TIME, 0.0, 1.0))
+			if _t >= POP_TIME:
+				_burst()
 			return
 		"dead":
 			if _t > 6.0:
@@ -186,6 +243,19 @@ func _physics_process(delta: float) -> void:
 		velocity = Vector3.ZERO
 		return
 
+	if state == "swell":
+		_swell_up(delta, wind_v)
+		return
+
+	if burster and dist < SWELL_RANGE:
+		state = "swell"
+		_t = 0.0
+		play_anim("Idle", 0.15)
+		anim.speed_scale = 1.0
+		if main.sfx.has_sound("burster_swell"): # a gravação ainda vai chegar
+			main.sfx.play_at("burster_swell", global_position, 0.0)
+		return
+
 	if state == "attack":
 		_t_attack(delta, dist)
 		velocity = _knock + wind_v
@@ -196,7 +266,7 @@ func _physics_process(delta: float) -> void:
 		_face_target(delta, 8.0)
 		return
 
-	if dist < ATTACK_RANGE and _attack_cd <= 0.0 and _stagger <= 0.0:
+	if not burster and dist < ATTACK_RANGE and _attack_cd <= 0.0 and _stagger <= 0.0:
 		state = "attack"
 		_t = 0.0
 		_attack_hit = false
@@ -221,6 +291,38 @@ func _physics_process(delta: float) -> void:
 	else:
 		play_anim("Walk", 0.2)
 		anim.speed_scale = speed / (WALK_ANIM_SPEED * _stride)
+
+## Parado, inchando: não volta atrás. Ao fim, estoura sozinho.
+func _swell_up(delta: float, wind_v: Vector3) -> void:
+	swell = clampf(_t / SWELL_TIME, 0.0, 1.0)
+	velocity = _knock + wind_v
+	_knock = _knock.move_toward(Vector3.ZERO, delta * 12.0)
+	_move()
+	_face_target(delta, 6.0)
+	if _t >= SWELL_TIME:
+		last_hit_by = SELF_BURST
+		_leave_the_horde()
+		killed.emit(self)
+		_burst()
+
+## Já vai estourar: não é mais alvo nem bloqueia ninguém.
+func _leave_the_horde() -> void:
+	state = "pop"
+	_t = 0.0
+	collision_layer = 0
+	collision_mask = 0
+	velocity = Vector3.ZERO
+	remove_from_group("zombies")
+	add_to_group(BURSTING_GROUP)
+
+func _burst() -> void:
+	remove_from_group(BURSTING_GROUP)
+	main.spore_burst(global_position)
+	queue_free()
+
+## Está fora de combate: morto, rastejando ou já estourando.
+func _down() -> bool:
+	return state == "dead" or state == "crawl" or state == "pop"
 
 ## Direção em que o zumbi anda: reta até o soldado, contornando obstáculo no meio (ChasePath).
 func chase_direction(goal: Vector3) -> Vector3:
@@ -256,7 +358,7 @@ func _face_target(delta: float, rate: float, look_dir := Vector3.ZERO) -> void:
 	rotation.y = lerp_angle(rotation.y, yaw, 1.0 - exp(-delta * rate))
 
 func take_damage(amount: float, dir: Vector3, at: Vector3, knock := 1.6, source := "") -> void:
-	if state == "dead" or state == "crawl":
+	if _down():
 		return
 	last_hit_by = source
 	hp -= amount
@@ -272,7 +374,7 @@ func take_damage(amount: float, dir: Vector3, at: Vector3, knock := 1.6, source 
 		main.sfx.play_at("zombie_hurt", global_position, -8.0)
 
 func explode_damage(amount: float, push: Vector3) -> void:
-	if state == "dead" or state == "crawl":
+	if _down():
 		return
 	last_hit_by = ""
 	hp -= amount
@@ -285,18 +387,18 @@ func explode_damage(amount: float, push: Vector3) -> void:
 
 ## Pegou fogo (ou continua na poça): vale a força maior, sem somar.
 func catch_fire(dps: float, hold: float, after: float) -> void:
-	if state == "dead" or state == "crawl":
+	if _down():
 		return
 	_fire_dps = maxf(dps, _fire_dps if on_fire() else 0.0)
 	_fire_hold = hold
 	_fire_after = after
 
 func on_fire() -> bool:
-	return state != "dead" and state != "crawl" and (_fire_hold > 0.0 or _fire_after > 0.0)
+	return not _down() and (_fire_hold > 0.0 or _fire_after > 0.0)
 
 ## Fogo: tira vida sem sangue, empurrão nem tropeço, e o corpo cai inteiro.
 func burn_damage(amount: float) -> void:
-	if state == "dead" or state == "crawl":
+	if _down():
 		return
 	last_hit_by = ""
 	hp -= amount
@@ -314,7 +416,7 @@ func _tick_fire(delta: float) -> void:
 ## Vento da hélice: velocidade (m/s) que entra uma vez no próximo quadro de física, só no chão.
 ## Quem quer vento chama todo quadro. Morto ou saindo do chão não pega.
 func wind(v: Vector3) -> void:
-	if state == "dead" or state == "crawl" or state == "rise":
+	if _down() or state == "rise":
 		return
 	_wind += Vector3(v.x, 0.0, v.z)
 
@@ -323,6 +425,12 @@ func die_whole(dir: Vector3) -> void:
 	_die(dir, false)
 
 func _die(dir: Vector3, by_grenade: bool) -> void:
+	if burster: # morto de qualquer jeito, incha num instante e estoura: sem queda nem metade rastejando
+		_swell_from = swell
+		_leave_the_horde()
+		main.sfx.play_at("zombie_death", global_position, -4.0)
+		killed.emit(self)
+		return
 	state = "dead"
 	_t = 0.0
 	collision_layer = 0
