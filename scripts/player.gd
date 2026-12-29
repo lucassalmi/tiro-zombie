@@ -52,6 +52,9 @@ var ammo := {}
 var reserve := {} # -1 = infinita
 var max_reserve := {}
 var grenades := 3
+var gear := "" # o equipamento da fase: "", "molotov" ou "mina" (tecla F)
+var gear_count := 0
+var armor := 0.0 # o que o colete ainda segura de golpe e explosão
 var aim_point := Vector3.ZERO
 var dead := false
 ## Travado pela abertura: sem andar, atirar, recarregar, trocar arma, granada nem deslizar.
@@ -556,7 +559,9 @@ func _release_grenade() -> void:
 func take_damage(amount: float) -> void:
 	if dead or untouchable:
 		return
-	health -= amount
+	var soaked := minf(armor, amount) # o colete primeiro
+	armor -= soaked
+	health -= amount - soaked
 	_since_hurt = 0.0
 	_since_feedback = 0.0
 	hurt.emit(amount)

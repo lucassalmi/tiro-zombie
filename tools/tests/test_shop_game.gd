@@ -76,6 +76,7 @@ func _initialize() -> void:
 	await _test_phase_done_and_wait()
 	await _test_buy_and_equip()
 	await _test_slot()
+	_test_gear()
 	await _test_close()
 	await _test_double_click_next()
 	await _test_crawlers()
@@ -169,6 +170,23 @@ func _test_slot() -> void:
 	p.set_primaries(["rifle"])
 	main.campaign.phase = 2
 	closed = 0 # a loja fica aberta, como o _test_close espera
+
+## Comprar e levar equipamento: com som, com aviso de mudança, e recusando o que não dá.
+func _test_gear() -> void:
+	var shop: Shop = main.shop
+	changed = 0
+	shop.money = 0
+	check(not main.shop_buy_gear("molotov") and changed == 0, "sem dinheiro não vende o molotov")
+	check(not main.shop_carry_gear("mina") and changed == 0, "sem mina, nada a levar")
+	shop.money = 1050
+	sounds.clear()
+	check(main.shop_buy_gear("molotov") and changed == 1 and sounds.has("pickup"), "compra o molotov, com o som")
+	check(main.shop_buy_gear("mina") and main.shop_buy_gear("colete") and shop.money == 0 and p.armor == 50.0, "compra a mina e o colete")
+	sounds.clear()
+	check(main.shop_carry_gear("molotov") and shop.carried == "molotov" and sounds.has("click") and changed == 4, "LEVAR troca, com o som")
+	shop.stock = {"molotov": 0, "mina": 0}
+	shop.carried = ""
+	p.armor = 0.0
 
 ## Fechar começa a contagem, apaga o aviso e o clique não vira tiro.
 func _test_close() -> void:

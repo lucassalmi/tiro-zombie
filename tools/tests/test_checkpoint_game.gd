@@ -142,6 +142,7 @@ func _initialize() -> void:
 	check(main.campaign.phase == 1 and main.shop.money == 0 and not main.shop_open, "depois da vitória, partida nova na fase 1")
 
 	await _check_slot_checkpoint()
+	await _check_gear_checkpoint()
 
 	DirAccess.remove_absolute(TMP)
 	finish()
@@ -180,3 +181,50 @@ func _check_slot_checkpoint() -> void:
 	check(main.campaign.phase == 4 and main.shop.extra_slot, "morreu na 5, volta à loja 4 com o espaço")
 	check(p.primaries == both and p.primary == "ak" and p.weapon == "ak", "e com as duas armas (%s, %s)" % [str(p.primaries), p.primary])
 	check(main.shop.slot == 0, "com os dois cheios a loja abre no espaço 1")
+
+## Morrer devolve os molotovs, as minas, o tipo escolhido, o colete e o dinheiro de antes da compra.
+func _check_gear_checkpoint() -> void:
+	var checkpoint: GDScript = load("res://scripts/checkpoint.gd")
+	checkpoint.forget()
+	main.close_shop() # o teste anterior acaba na loja
+	main.shop.stock = {"molotov": 0, "mina": 0}
+	main.shop.carried = ""
+	p.armor = 0.0
+	main.start_at_shop(3)
+	await _until_shop()
+	main.shop.money = 5000
+	check(main.shop_buy_gear("mina") and main.shop_buy_gear("mina") and main.shop_buy_gear("molotov"), "duas minas e um molotov")
+	await _next_phase()
+	p.armor = 12.0 # gasto antes da loja seguinte
+	await _finish_phase() # fase 3
+	var before := {"money": main.shop.money, "stock": main.shop.stock.duplicate(), "carried": main.shop.carried, "armor": p.armor}
+	check(before["stock"] == {"molotov": 1, "mina": 2} and before["carried"] == "molotov", "a loja 4 abre com o que sobrou (%s)" % str(before))
+	check(main.shop_buy_gear("molotov") and main.shop_buy_gear("colete") and main.shop_carry_gear("mina"), "compra e troca")
+	await _next_phase()
+	check(p.gear == "mina" and p.gear_count == 2 and p.armor == 50.0, "leva as minas, com o colete novo")
+	p.gear_count = 0 # gastou na fase
+	p.armor = 0.0
+	await _die_and_retry() # morreu na 4: volta à loja antes da 3
+	await _until_shop()
+	check(main.campaign.phase == 3, "volta à loja 3")
+	check(main.shop.stock == {"molotov": 0, "mina": 0} and main.shop.carried == "" and p.armor == 0.0, "na loja 3 não havia nada (%s, %.0f)" % [str(main.shop.stock), p.armor])
+	check(main.shop.money == 5000 - 5000 + Shop.dev_money(3), "com o dinheiro daquela loja (%d)" % main.shop.money)
+	checkpoint.forget()
+	main.shop.money = 5000
+	check(main.shop_buy_gear("mina") and main.shop_buy_gear("mina") and main.shop_buy_gear("molotov"), "de novo: duas minas e um molotov")
+	await _next_phase()
+	p.armor = 12.0
+	await _finish_phase() # fase 3
+	before = {"money": main.shop.money, "stock": main.shop.stock.duplicate(), "carried": main.shop.carried, "armor": p.armor}
+	await _next_phase()
+	await _finish_phase() # fase 4
+	check(main.shop_buy_gear("colete") and main.shop_carry_gear("mina"), "compra o colete e troca na loja 5")
+	await _next_phase()
+	p.gear_count = 0
+	p.armor = 0.0
+	await _die_and_retry() # morreu na 5: volta à loja antes da 4
+	await _until_shop()
+	check(main.campaign.phase == 4, "volta à loja 4")
+	check(main.shop.money == before["money"], "o dinheiro de antes da compra (%d, era %d)" % [main.shop.money, before["money"]])
+	check(main.shop.stock == before["stock"] and main.shop.carried == before["carried"], "os molotovs, as minas e o tipo (%s %s)" % [str(main.shop.stock), main.shop.carried])
+	check(p.armor == before["armor"], "o colete (%.0f, era %.0f)" % [p.armor, before["armor"]])

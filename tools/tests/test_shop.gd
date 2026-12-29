@@ -14,6 +14,7 @@ func _initialize() -> void:
 	_test_buy()
 	_test_pistol()
 	_test_slot()
+	_test_gear_shares_money()
 	_test_wait()
 	_test_texts()
 	finish()
@@ -111,6 +112,14 @@ func _test_slot() -> void:
 	check(s.money == 500 and s.extra_slot and s.slot == 1, "cobra 1000 e escolhe o espaço novo (%d)" % s.money)
 	s.money = 5000
 	check(s.slot_state(3) == "owned" and not s.buy_slot(3) and s.money == 5000, "comprar de novo não cobra")
+
+## Equipamento e arma saem do mesmo dinheiro.
+func _test_gear_shares_money() -> void:
+	var s := Shop.new()
+	s.money = 1000
+	check(s.card_state("shotgun", 2, "rifle") == "buy", "com 1000 dá a escopeta")
+	check(s.pay_gear("molotov", 0, 2), "compra um molotov")
+	check(s.card_state("shotgun", 2, "rifle") == "poor", "e a escopeta deixa de caber")
 
 func _test_wait() -> void:
 	check(Shop.MAX_WAIT == 5.0, "espera máxima de 5 s (%.1f)" % Shop.MAX_WAIT)

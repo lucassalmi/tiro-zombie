@@ -15,6 +15,7 @@ static func save(phase: int, main: Node) -> void:
 		"primaries": main.player.primaries.duplicate(), "primary": main.player.primary,
 		"extra_slot": main.shop.extra_slot, "pistol_level": main.player.pistol_level,
 		"grenades": main.player.grenades, "kills": main.kills, "time": main.campaign.time,
+		"stock": main.shop.stock.duplicate(), "carried": main.shop.carried, "armor": main.player.armor,
 	}
 
 ## Devolve o que se tinha na loja antes da fase; sem nada guardado (teste pelo Jogar fase.bat), não mexe.
@@ -28,6 +29,9 @@ static func restore(phase: int, main: Node) -> void:
 	main.shop.extra_slot = had["extra_slot"]
 	main.player.set_primaries(had["primaries"], had["primary"])
 	main.player.grenades = had["grenades"]
+	main.shop.stock = had["stock"].duplicate()
+	main.shop.carried = had["carried"]
+	main.player.armor = had["armor"]
 	main.kills = had["kills"]
 	main.campaign.time = had["time"]
 

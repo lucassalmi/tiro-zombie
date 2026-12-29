@@ -473,6 +473,9 @@ func open_shop() -> void:
 	_shop_wait = -1.0
 	shop_open = true
 	fx.smoke.cut()
+	shop.stow(player.gear, player.gear_count)
+	player.gear = ""
+	player.gear_count = 0
 	Checkpoint.save(campaign.phase, self) # é para cá que se volta se morrer na fase seguinte a esta
 	player.refill_ammo() # o que se gastou na espera volta
 	# espaço comprado e ainda vazio: as compras já vão para ele
@@ -486,6 +489,8 @@ func close_shop() -> void:
 	if not shop_open:
 		return
 	shop_open = false
+	player.gear_count = shop.hand_out()
+	player.gear = shop.carried if player.gear_count > 0 else ""
 	_rain_t = 0.0
 	get_tree().paused = false
 	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
@@ -539,6 +544,24 @@ func shop_upgrade_pistol() -> bool:
 		return false
 	player.pistol_level += 1
 	sfx.play("pickup")
+	shop_changed.emit()
+	return true
+
+## Molotov, mina ou colete.
+func shop_buy_gear(id: String) -> bool:
+	var have: float = player.armor if id == Shop.VEST else float(shop.stock.get(id, 0))
+	if not shop.pay_gear(id, have, campaign.phase):
+		return false
+	if id == Shop.VEST:
+		player.armor = Shop.GEAR[id]["max"]
+	sfx.play("pickup")
+	shop_changed.emit()
+	return true
+
+func shop_carry_gear(id: String) -> bool:
+	if not shop.carry(id):
+		return false
+	sfx.play("click")
 	shop_changed.emit()
 	return true
 

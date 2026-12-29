@@ -23,11 +23,21 @@ const SLOT_OFFER := "LEVE MAIS UMA"
 const SLOT_OFFER_LINE := "2 principais + a pistola"
 const SLOT_EMPTY := "ESCOLHA UMA ARMA"
 const SLOT_REPLACE := "TROCAR ESTA" # os dois cheios: é a do quadro escolhido que sai
+## Equipamentos: o molotov e a mina se guardam no posto e só um tipo vai à fase; o colete é à parte (o "max"
+## dele é quanto dano segura).
+const GEAR := {
+	"molotov": {"price": 250, "max": 3, "shop_phase": 2},
+	"mina": {"price": 300, "max": 3, "shop_phase": 2},
+	"colete": {"price": 500, "max": 50, "shop_phase": 2},
+}
+const VEST := "colete"
 
 var money := 0
 var owned: Array[String] = START_OWNED.duplicate()
 var extra_slot := false # comprou o segundo espaço
 var slot := 0 # o espaço que as compras trocam
+var stock := {"molotov": 0, "mina": 0} # no posto; com a loja fechada, o tipo levado está com o soldado
+var carried := "" # "", "molotov" ou "mina": o que vai à próxima fase
 
 ## Paga a fase vencida e diz quanto entrou.
 func earn(finished_phase: int) -> int:
@@ -85,6 +95,50 @@ func buy_slot(shop_phase: int) -> bool:
 	extra_slot = true
 	slot = 1
 	return true
+
+## "" (não se vende), "full", "buy" ou "poor". `have` é quanto já se tem (no colete, o que ainda segura).
+func gear_state(id: String, have: float, shop_phase: int) -> String:
+	if not GEAR.has(id) or shop_phase < GEAR[id]["shop_phase"]:
+		return ""
+	if have >= GEAR[id]["max"]:
+		return "full"
+	return "buy" if money >= GEAR[id]["price"] else "poor"
+
+## Cobra. Molotov e mina vão para o posto, já escolhidos; o colete quem veste é o main, no Player.
+func pay_gear(id: String, have: float, shop_phase: int) -> bool:
+	if gear_state(id, have, shop_phase) != "buy":
+		return false
+	money -= GEAR[id]["price"]
+	if id != VEST:
+		stock[id] += 1
+		carried = id
+	return true
+
+## LEVAR: troca o tipo que vai à fase. Só o que se tem, e não o que já vai.
+func carry(id: String) -> bool:
+	if id == carried or stock.get(id, 0) <= 0:
+		return false
+	carried = id
+	return true
+
+## A loja abre: o que o soldado não gastou volta ao posto.
+func stow(id: String, count: int) -> void:
+	if stock.has(id):
+		stock[id] += count
+	if stock.get(carried, 0) > 0:
+		return
+	carried = "" # acabou o que ia: fica o que sobrou
+	for other in stock:
+		if stock[other] > 0:
+			carried = other
+			return
+
+## A loja fecha: tudo do tipo escolhido vai com o soldado. Devolve quantos.
+func hand_out() -> int:
+	var count: int = stock.get(carried, 0)
+	if count > 0:
+		stock[carried] = 0
+	return count
 
 ## A melhoria depois do nível `level`; vazio no nível máximo.
 static func _next_upgrade(level: int) -> Dictionary:
