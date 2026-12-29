@@ -44,8 +44,8 @@ void fragment() {
 	vec2 s = vec2(seed * 7.31, seed * 3.17);
 	vec2 warp = vec2(nz(np * 0.11 + s), nz(np * 0.11 - s + vec2(0.37, 0.71))) - 0.5;
 	float dist = (nz(np * 0.075 + warp * 0.10 + s * 2.0) - 0.5) * 1.8
-			+ (nz(np * 0.20 + warp * 0.12 + s + vec2(u_now * 0.004, 0.0)) - 0.5) * 0.65
-			+ (nz(np * 0.62 + s + vec2(0.0, u_now * 0.02)) - 0.5) * 0.14;
+			+ (nz(np * 0.20 + warp * 0.12 + s + vec2(u_now * 0.004, 0.0)) - 0.5) * 0.5
+			+ (nz(np * 0.62 + s + vec2(0.0, u_now * 0.02)) - 0.5) * 0.06;
 	dist = clamp(dist * k, -0.35, 0.25) * spread; // o que se vê bate com o que queima
 	float e = length(v_p) - (R + dist); // > 0 fora
 	float sd = e;
@@ -71,10 +71,10 @@ void fragment() {
 	float char_a = inside * mix(0.86, 0.96, m2) * (1.0 - gone) * smoothstep(0.0, 0.1, t);
 
 	// beirada: miolo amarelo-branco, laranja e um halo vermelho
-	float core = exp(-pow(sd / 0.018, 2.0));
-	float orange = exp(-abs(sd) / 0.036);
-	float halo = exp(-abs(sd) / 0.1) * (1.0 - smoothstep(0.27, 0.42, e));
-	vec3 rim = vec3(2.4, 1.45, 0.4) * core * smoothstep(0.5, 1.15, flick)
+	float core = exp(-pow(sd / 0.012, 2.0));
+	float orange = exp(-abs(sd) / 0.026);
+	float halo = exp(-abs(sd) / 0.08) * (1.0 - smoothstep(0.27, 0.42, e));
+	vec3 rim = vec3(2.0, 1.15, 0.3) * core * smoothstep(0.5, 1.15, flick)
 			+ vec3(1.35, 0.33, 0.015) * orange * (0.35 + 0.65 * flick)
 			+ vec3(0.22, 0.018, 0.0) * halo;
 	rim = mix(rim, rim * vec3(0.45, 0.18, 0.1), cool) * rim_on;

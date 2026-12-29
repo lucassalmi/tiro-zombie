@@ -28,6 +28,7 @@ func _initialize() -> void:
 	await _test_nothing_without_fire()
 	await _test_break_lights_it()
 	await _test_ground()
+	await _test_particles()
 	await _test_reuse_oldest()
 	await _test_pause()
 	await _test_burns_out()
@@ -110,6 +111,28 @@ func _test_ground() -> void:
 	main.open_shop()
 	check(not ground.visible, "a loja apaga o chão")
 	main.close_shop()
+
+## Labaredas, fagulhas e fumaça saem da placa de vídeo, um emissor só para as 3 poças.
+func _test_particles() -> void:
+	await _reset()
+	var parts: GPUParticles3D = fire.get_node_or_null("Particles")
+	check(parts != null, "existe o emissor do fogo (Particles)")
+	if parts == null:
+		return
+	check(not parts.visible, "sem fogo o emissor fica escondido")
+	main.break_molotov(OPEN)
+	await _frames(3)
+	check(parts.visible and parts.layers & 1 == 0 and parts.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF,
+		"com fogo aparece, fora da camada 1 e sem sombra")
+	for mat: ShaderMaterial in [parts.process_material, parts.material_override]:
+		check(RenderingServer.get_shader_parameter_list(mat.shader.get_rid()).size() > 0, "o shader das partículas compila")
+	var proc: ShaderMaterial = parts.process_material
+	var total: int = int(proc.get_shader_parameter("u_smoke")) + int(proc.get_shader_parameter("u_flame")) + int(proc.get_shader_parameter("u_ember"))
+	check(total * 3 == parts.amount, "as contagens do shader somam o emissor (%d e %d)" % [total * 3, parts.amount])
+	paused = true
+	fire.clear()
+	check(not parts.visible, "apagar na pausa esconde na hora")
+	paused = false
 
 func _test_reuse_oldest() -> void:
 	await _reset()

@@ -1,29 +1,32 @@
 class_name FireFx
 extends Node3D
-## O fogo do molotov: até 3 poças e 16 corpos pegando fogo num desenho só (um MultiMesh), com uma luz sem sombra
-## por poça. Sem fogo nada é desenhado; o relógio é do jogo, então congela na pausa.
+## O fogo do molotov: até 3 poças, cada uma com chão queimado, labaredas em partículas e uma luz sem sombra, e até
+## 16 corpos pegando fogo. São 3 desenhos no total (chão, partículas e o MultiMesh de cacos, clarão e corpos). Sem fogo nada é desenhado; o relógio é do jogo, então congela na pausa.
 
 const SHADER := preload("res://scripts/fx/fire_fx.gdshader")
 const GROUND_SHADER := preload("res://scripts/fx/fire_ground.gdshader")
+const PARTICLES_SHADER := preload("res://scripts/fx/fire_particles.gdshader")
+const FLAMES_SHADER := preload("res://scripts/fx/fire_flames.gdshader")
 
 const MAX_POOLS := 3
 const MAX_BODIES := 16
-const SMOKE := 0 # os números são os `tipo` do shader; a ordem em POOL_PARTS é a de desenho
-const FLAME := 1
 const BODY := 2
 const SHARD := 3
-const EMBER := 4
 const FLASH := 5
-const POOL_PARTS := [[SMOKE, 16], [FLAME, 130], [SHARD, 14], [EMBER, 36], [FLASH, 1]]
-const PER_POOL := 197 # a soma
-const CLUSTERS := 24 # moitas de labaredas
+const POOL_PARTS := [[SHARD, 14], [FLASH, 1]] # o que cada poça põe no MultiMesh (o resto são as partículas)
+const PER_POOL := 15 # a soma
+const SMOKES := 6 # partículas por poça
+const FLAMES := 110
+const EMBERS := 40
+const SPOTS := 128 # pontos onde as labaredas nascem, por poça
+const RIM_SPOTS := 32 # e os da beira
 const BODY_FLAMES := 9
 const SPREAD_TIME := 0.35 # o fogo corre do meio para a beira
 const FREE := -10000.0
 const WARM_AT := Vector3(0.0, -8.0, 0.0)
 const WARM_TIME := 0.5
-const LIGHT_ENERGY := 2.6
-const LIGHT_COLOR := Color(1.0, 0.52, 0.16)
+const LIGHT_ENERGY := 2.5
+const LIGHT_COLOR := Color(1.0, 0.42, 0.11)
 ## Onde as labaredas grudam no corpo (no espaço dele).
 const ON_BODY := [Vector3(0.14, 1.25, 0.12), Vector3(-0.15, 1.05, -0.10), Vector3(0.02, 1.45, -0.12), Vector3(-0.08, 1.60, 0.10),
 	Vector3(0.20, 0.95, -0.08), Vector3(-0.20, 1.30, 0.05), Vector3(0.10, 0.65, 0.10), Vector3(-0.11, 0.45, -0.08), Vector3(0.0, 1.15, 0.20)]
@@ -44,6 +47,11 @@ var _mm: MultiMesh
 var _cloud: MultiMeshInstance3D
 var _ground: MultiMeshInstance3D
 var _ground_mat: ShaderMaterial
+var _parts: GPUParticles3D
+var _proc_mat: ShaderMaterial
+var _draw_mat: ShaderMaterial
+var _spot_img: Image
+var _spot_tex: ImageTexture
 var _mat: ShaderMaterial
 var _lights: Array[OmniLight3D] = []
 var _players: Array[AudioStreamPlayer3D] = []
@@ -71,10 +79,11 @@ func _ready() -> void:
 	_cloud.visible = false
 	add_child(_cloud)
 	_build_ground()
+	_build_particles()
 	for i in MAX_POOLS:
 		var l := OmniLight3D.new()
 		l.light_color = LIGHT_COLOR
-		l.omni_range = 8.0
+		l.omni_range = 6.0
 		l.shadow_enabled = false
 		l.visible = false
 		add_child(l)
@@ -112,6 +121,37 @@ static func _noise_texture(cells: bool) -> ImageTexture:
 	img.convert(Image.FORMAT_L8)
 	img.generate_mipmaps()
 	return ImageTexture.create_from_image(img)
+
+## Labaredas, fagulhas e fumaça das 3 poças num emissor só.
+func _build_particles() -> void:
+	_spot_img = Image.create(SPOTS + RIM_SPOTS, MAX_POOLS, false, Image.FORMAT_RGBAF)
+	_spot_tex = ImageTexture.create_from_image(_spot_img)
+	_proc_mat = ShaderMaterial.new()
+	_proc_mat.shader = PARTICLES_SHADER
+	for value in [["u_spots", _spot_tex], ["u_smoke", SMOKES], ["u_flame", FLAMES], ["u_ember", EMBERS],
+			["u_clump_spots", SPOTS], ["u_rim_spots", RIM_SPOTS]]:
+		_proc_mat.set_shader_parameter(value[0], value[1])
+	_draw_mat = ShaderMaterial.new()
+	_draw_mat.shader = FLAMES_SHADER
+	_draw_mat.set_shader_parameter("u_noise", _noise_texture(false))
+	_parts = GPUParticles3D.new()
+	_parts.name = "Particles"
+	_parts.amount = (SMOKES + FLAMES + EMBERS) * MAX_POOLS
+	_parts.lifetime = 3600.0 # cada partícula se renova sozinha no shader
+	_parts.explosiveness = 1.0
+	_parts.fixed_fps = 0
+	_parts.local_coords = true
+	_parts.draw_order = GPUParticles3D.DRAW_ORDER_INDEX
+	_parts.process_material = _proc_mat
+	var quad := QuadMesh.new()
+	quad.size = Vector2.ONE
+	_parts.draw_pass_1 = quad
+	_parts.material_override = _draw_mat
+	_parts.layers = 2
+	_parts.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF # com sombra, emissor parado desenha borrão
+	_parts.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	_parts.visible = false
+	add_child(_parts)
 
 ## O chão queimado: um quadrado por vaga, que o shader recorta nas bocas de túnel e no muro.
 func _build_ground() -> void:
@@ -228,17 +268,44 @@ static func _free_spot(center: Vector3, radius: float, r: float, angle: float) -
 		angle = randf() * TAU
 	return Vector3.INF
 
-## Os centros das moitas, espalhados pela poça e só em chão livre.
-static func _clumps(pos: Vector3, radius: float) -> Array[Vector3]:
-	var out: Array[Vector3] = []
-	for i in CLUSTERS:
-		var r := (radius - 0.3) * sqrt((i + 0.5) / float(CLUSTERS))
-		var at := _free_spot(pos, radius - 0.3, r, i * 2.39996 + randf_range(-0.4, 0.4))
+## Onde as labaredas nascem: moitas grandes no meio, menores para fora, e foguinhos soltos perto da beira.
+## O resto da poça fica no carvão. Nenhum ponto cai em peça, muro ou boca de túnel.
+func _fill_spots(slot: int, pos: Vector3, radius: float) -> void:
+	var clumps: Array = [] # [centro, tamanho, raio da moita, peso]
+	var front := pos + Vector3(0.0, 0.0, radius * 0.12) # a labareda sobe na tela: a base vai um pouco para a câmera
+	for i in 7:
+		var r := radius * 0.7 * sqrt((i + 0.5) / 7.0)
+		var at := _free_spot(front, radius * 0.7, r, i * 2.39996 + randf_range(-0.5, 0.5))
 		if at != Vector3.INF:
-			out.append(at)
-	if out.is_empty():
-		out.append(pos)
-	return out
+			clumps.append([at, lerpf(0.65, 1.2, 1.0 - r / radius) * randf_range(0.75, 1.25), radius * 0.27, 8])
+	for i in 4:
+		var r := radius * randf_range(0.66, 0.86)
+		var at := _free_spot(pos, radius * 0.86, r, i * TAU / 4.0 + randf_range(-0.35, 0.35))
+		if at != Vector3.INF:
+			clumps.append([at, randf_range(0.45, 0.75), radius * 0.07, 4])
+	if clumps.is_empty():
+		clumps.append([pos, 1.0, radius * 0.07, 1])
+	var bag: Array[int] = []
+	for i in clumps.size():
+		for j in clumps[i][3]:
+			bag.append(i)
+	var spots := PackedVector3Array()
+	for i in SPOTS:
+		var cl: Array = clumps[bag[i % bag.size()]]
+		var centre: Vector3 = cl[0]
+		var at := _free_spot(centre, cl[2], cl[2] * sqrt(randf()), randf() * TAU)
+		if at == Vector3.INF or Vector2(at.x - pos.x, at.z - pos.z).length() > radius:
+			at = centre
+		var off := Vector2(at.x - centre.x, at.z - centre.z).length() / maxf(cl[2], 0.01)
+		_spot_img.set_pixel(i, slot, Color(at.x, at.z, cl[1] * lerpf(1.15, 0.7, clampf(off, 0.0, 1.0)), 1.0))
+		spots.append(at)
+	for i in RIM_SPOTS:
+		var at := _free_spot(pos, radius, radius * randf_range(0.86, 1.0), (i + randf()) * TAU / RIM_SPOTS)
+		if at == Vector3.INF:
+			at = clumps[0][0]
+		_spot_img.set_pixel(SPOTS + i, slot, Color(at.x, at.z, 0.5, 1.0))
+	_spots[slot] = spots
+	_spot_tex.update(_spot_img)
 
 func _fill(slot: int, pos: Vector3, radius: float, life: float) -> void:
 	var end := _clock + life
@@ -246,40 +313,28 @@ func _fill(slot: int, pos: Vector3, radius: float, life: float) -> void:
 	slot_birth[slot] = _clock
 	slot_end[slot] = end
 	_set_ground(slot, pos, Color(_clock, end, randf(), radius))
-	var spots := PackedVector3Array()
+	_fill_spots(slot, pos, radius)
 	var k := slot * PER_POOL
-	var smoke_first := -1
-	var clumps := _clumps(pos, radius)
 	for part in POOL_PARTS:
-		var kind: int = part[0]
 		for i in part[1]:
-			var at := pos
-			var born := _clock
-			match kind:
-				FLAME:
-					var around: Vector3 = clumps[i % clumps.size()]
-					at = _free_spot(around, 0.3, randf() * 0.3, randf() * TAU)
-					if at != Vector3.INF and Vector2(at.x - pos.x, at.z - pos.z).length() > radius:
-						at = around
-					if at != Vector3.INF:
-						spots.append(at)
-						born += SPREAD_TIME * Vector2(at.x - pos.x, at.z - pos.z).length() / radius
-				SMOKE, EMBER:
-					if kind == SMOKE and smoke_first < 0:
-						smoke_first = k
-					at = spots[randi() % spots.size()] if not spots.is_empty() else (_free_spot(pos, radius, radius * 0.5, randf() * TAU))
-					born += SPREAD_TIME
-			if at == Vector3.INF:
-				_hide(k)
-			else:
-				_put(k, at, kind, born, end)
+			_put(k, pos, part[0], _clock, end)
 			k += 1
-	# a fumaça vem antes das labaredas no desenho, mas nasce em cima delas
-	for i in POOL_PARTS[0][1]:
-		if not spots.is_empty():
-			_put(smoke_first + i, spots[randi() % spots.size()], SMOKE, _clock, end)
-	_spots[slot] = spots
+	_push_pools()
 	_refresh()
+
+## Conta para o emissor onde está cada poça e até quando.
+func _push_pools() -> void:
+	var data: Array[Vector4] = []
+	var radius: Array[float] = []
+	var height: Array[float] = []
+	for slot in MAX_POOLS:
+		var used := slot_birth[slot] != FREE
+		data.append(Vector4(slot_pos[slot].x, slot_pos[slot].z, slot_birth[slot] if used else 1.0e9, slot_end[slot] if used else 0.0))
+		radius.append(ground_data[slot].a)
+		height.append(slot_pos[slot].y)
+	_proc_mat.set_shader_parameter("u_pool", data)
+	_proc_mat.set_shader_parameter("u_radius", radius)
+	_proc_mat.set_shader_parameter("u_pool_y", height)
 
 func _free_slot(slot: int) -> void:
 	slot_birth[slot] = FREE
@@ -291,6 +346,7 @@ func _free_slot(slot: int) -> void:
 	_lights[slot].visible = false
 	_players[slot].stop()
 	_set_ground(slot, Vector3.ZERO, Color(FREE, FREE, 0.0, 0.0))
+	_push_pools()
 
 func _free_body(i: int) -> void:
 	if _bodies[i] == null:
@@ -342,8 +398,10 @@ func _refresh() -> void:
 		_cloud.custom_aabb = box
 	_cloud.visible = any
 	_ground.visible = active_pools() > 0 or _warm_slot >= 0
+	_parts.visible = _ground.visible
 	if _ground.visible:
 		_ground.custom_aabb = _cloud.custom_aabb
+		_parts.visibility_aabb = _cloud.custom_aabb
 
 func _process(delta: float) -> void:
 	_track_bodies()
@@ -364,7 +422,10 @@ func _process(delta: float) -> void:
 	_refresh()
 	_mat.set_shader_parameter("u_now", _clock)
 	_ground_mat.set_shader_parameter("u_now", _clock)
+	_proc_mat.set_shader_parameter("u_now", _clock)
+	_draw_mat.set_shader_parameter("u_now", _clock)
 	var env := get_world_3d().environment # a luz da fase: a fumaça de noite é mais escura
 	if env != null:
 		var c := env.ambient_light_color * env.ambient_light_energy
 		_mat.set_shader_parameter("u_ambient", Vector3(c.r, c.g, c.b))
+		_draw_mat.set_shader_parameter("u_ambient", Vector3(c.r, c.g, c.b))

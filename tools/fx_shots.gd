@@ -61,6 +61,28 @@ func _fire_shots() -> void:
 				await RenderingServer.frame_post_draw
 				_shot("fogo_fase%d_%s_%s" % [hour, aa, moment[0]])
 			await create_timer(1.0).timeout
+	await _fire_corners()
+
+## Três poças uma em cima da outra, uma encostada no muro e uma na boca de um túnel.
+func _fire_corners() -> void:
+	root.msaa_3d = Viewport.MSAA_4X
+	root.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
+	var t: Dictionary = ArenaLayout.TUNNELS[0]
+	var mouth: Vector3 = (t["pos"] as Vector3) + ArenaLayout.tunnel_dir(t) * (ArenaLayout.TUNNEL_DEPTH + 0.8)
+	mouth.y = 0.0
+	var scenes := {"tres_pocas": [Vector3(-0.6, 0, -3), Vector3(0.4, 0, -3.4), Vector3(0.2, 0, -2.4)],
+		"muro": [Vector3(0, 0, -ArenaLayout.HALF_SIZE + 0.6)], "tunel": [mouth]}
+	for name in scenes:
+		main.start_phase(4)
+		main.pending = 0
+		var at: Vector3 = scenes[name][0]
+		main.player.global_position = at + Vector3(0, 0, 4.5 if at.z < 20.0 else -4.5)
+		await create_timer(2.0).timeout
+		for spot: Vector3 in scenes[name]:
+			main.break_molotov(spot)
+		await create_timer(1.6).timeout
+		await RenderingServer.frame_post_draw
+		_shot("fogo_" + name)
 
 func _shot(name: String) -> void:
 	root.get_texture().get_image().save_png(out_dir.path_join(name + ".png"))
