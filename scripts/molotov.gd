@@ -15,12 +15,12 @@ const ROLL_HOP := 0.9
 const MAX_TIME := 6.0 # segurança: depois disto quebra no chão livre mais perto
 
 # o fogo que ela abre
-const FIRE_RADIUS := 3.0
+const FIRE_RADIUS := 1.5 # 3 m de largura
 const FIRE_LIFE := 6.0
 const FIRE_INFECTED_DPS := 60.0
 const FIRE_BOSS_DPS := 25.0
 const FIRE_SOLDIER_DPS := 12.0
-const FIRE_AFTERBURN := 1.5 # s que o infectado segue queimando depois de sair
+const FIRE_AFTERBURN := 3.0 # s que o infectado segue queimando depois de sair
 
 var main: Node
 var _t := 0.0

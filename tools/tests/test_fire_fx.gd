@@ -141,10 +141,10 @@ func _test_no_flame_inside_pieces() -> void:
 		var outside_box := 0
 		for s in spots:
 			inside += int(ArenaLayout.is_blocked(s, 0.0))
-			far += int(Vector2(s.x - at.x, s.z - at.z).length() > 3.05)
+			far += int(Vector2(s.x - at.x, s.z - at.z).length() > Molotov.FIRE_RADIUS + 0.05)
 			outside_box += int(not box.has_point(s + Vector3(0, 1.2, 0)))
 		check(inside == 0, "nenhuma chama dentro de peça ou poço (%d em %s)" % [inside, at])
-		check(far == 0, "chamas só dentro dos 3 m (%d fora)" % far)
+		check(far == 0, "chamas só dentro da poça (%d fora)" % far)
 		check(outside_box == 0, "a caixa de visão cobre as chamas (%d fora)" % outside_box)
 
 func _test_bodies() -> void:

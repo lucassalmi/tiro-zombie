@@ -219,8 +219,19 @@ func _test_breaks_on_floor() -> void:
 	check("molotov_break" in sounds, "som da garrafa quebrando")
 	check(_bottles().is_empty(), "a garrafa some ao quebrar")
 	var h: Node3D = _pools()[0]
-	check(h.radius == 3.0 and h.life == 6.0, "poça de 3 m por 6 s (%.1f m, %.1f s)" % [h.radius, h.life])
-	check(h.infected_dps == 60.0 and h.boss_dps == 25.0 and h.player_dps == 12.0 and h.afterburn == 1.5, "os danos do fogo")
+	check(h.radius == 1.5 and h.life == 6.0, "poça de 1,5 m de raio por 6 s (%.1f m, %.1f s)" % [h.radius, h.life])
+	check(h.infected_dps == 60.0 and h.boss_dps == 25.0 and h.player_dps == 12.0 and h.afterburn == 3.0, "os danos do fogo")
+	# um corredor (110 de vida) passa só 0,75 s no fogo e mesmo assim morre queimado depois de sair
+	var z: Zombie = main._make_zombie(OPEN + Vector3(8, 0, 0))
+	z.hp = 110.0
+	z.speed = 0.0
+	z.state = "chase"
+	z.set_physics_process(false)
+	z.catch_fire(h.infected_dps, 0.75, h.afterburn)
+	for i in 300:
+		if z.on_fire():
+			z._tick_fire(1.0 / 60.0)
+	check(z.state == "dead", "o corredor morre queimado depois de atravessar a poça (%s, %.0f de vida)" % [z.state, z.hp])
 	check(main.sfx.has_sound("molotov_break") and main.sfx.has_sound("bottle_tap"), "os sons da garrafa existem")
 
 func _test_wall() -> void:

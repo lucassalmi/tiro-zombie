@@ -803,7 +803,7 @@ func break_molotov(pos: Vector3) -> void:
 	if sfx.has_sound("fire_loop"): # a gravação ainda vai chegar
 		fx.fire.loop = sfx.pick("fire_loop")
 	fx.fire.add_pool(at, Molotov.FIRE_RADIUS, Molotov.FIRE_LIFE)
-	fx.scorch(at)
+	fx.scorch(at, Molotov.FIRE_RADIUS * 2.0 + 0.4)
 
 ## Há lugar para uma mina em `at`? Dentro da arena, fora das peças e dos poços.
 func can_place_mine(at: Vector3) -> bool:

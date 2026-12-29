@@ -482,7 +482,7 @@ func blood_decal(pos: Vector3, size := 1.0) -> void:
 func blood_pool(pos: Vector3, size: float, seconds: float) -> void:
 	pools.add(pos, size, seconds, randf() * TAU)
 
-func scorch(pos: Vector3) -> void:
+func scorch(pos: Vector3, size := 4.5) -> void:
 	var d: Decal
 	# com o limite cheio, a mais velha muda de lugar em vez de ser apagada e criada de novo
 	if _decals.size() >= MAX_DECALS:
@@ -492,7 +492,7 @@ func scorch(pos: Vector3) -> void:
 		d.cull_mask = 1
 		add_child(d)
 	d.texture_albedo = _scorch_tex
-	d.size = Vector3(4.5, 1.0, 4.5)
+	d.size = Vector3(size, 1.0, size)
 	d.modulate = Color(1, 1, 1, 0.85)
 	d.upper_fade = 0.3
 	d.lower_fade = 0.3
