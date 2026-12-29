@@ -23,6 +23,7 @@ func _initialize() -> void:
 	_test_phases(main)
 	await _test_break(main, 3, false, true)
 	await _test_break(main, 7, true, false)
+	await _test_death(main)
 	main.queue_free()
 	await process_frame
 	finish()
@@ -32,6 +33,20 @@ func _test_phases(main: Node) -> void:
 	for n in range(1, Phases.count() + 1):
 		main.start_phase(n)
 		check(main.player.flashlight_on == (n >= 3 and n <= 6), "fase %d: lanterna %s" % [n, main.player.flashlight_on])
+
+## De noite o soldado cai: a lanterna apaga e continua apagada.
+func _test_death(main: Node) -> void:
+	main.start_phase(3)
+	main.pending = 0
+	var player: Player = main.player
+	await physics_frame
+	await physics_frame
+	check(player.flashlight.visible, "de noite, vivo: acesa")
+	player.untouchable = false
+	player.take_damage(9999.0)
+	for i in 30:
+		await physics_frame
+	check(player.dead and not player.flashlight.visible, "caído: a lanterna apaga")
 
 ## Na loja e na contagem vale a hora da fase que acabou; a da nova entra quando ela começa.
 func _test_break(main: Node, n: int, before: bool, after: bool) -> void:

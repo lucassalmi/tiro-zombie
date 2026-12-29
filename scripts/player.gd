@@ -641,6 +641,7 @@ func _die() -> void:
 	state = "dead"
 	cancel_reload()
 	rig.play_once("Death", 0.1)
+	flashlight.visible = false # caído, o facho não fica aceso no chão
 	died.emit()
 
 ## Falta reserva em alguma das principais levadas?
