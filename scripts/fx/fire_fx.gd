@@ -40,6 +40,7 @@ var ground_data: Array[Color] = [] ## o que cada quadrado do chão recebeu (sem 
 
 var _clock := 0.0
 var _latest := -1
+var _open_ground := false # sem peça nem boca de túnel por perto: não precisa conferir ponto a ponto
 var _warm_slot := -1
 var _spots: Array[PackedVector3Array] = []
 var _bodies: Array = []
@@ -258,11 +259,11 @@ func _take_slot() -> int:
 	return best
 
 ## Um ponto livre do chão a até `radius` do meio; Vector3.INF se cair sempre em peça, poço ou muro.
-static func _free_spot(center: Vector3, radius: float, r: float, angle: float) -> Vector3:
+func _free_spot(center: Vector3, radius: float, r: float, angle: float) -> Vector3:
 	var edge := ArenaLayout.HALF_SIZE - 0.15
 	for attempt in 6:
 		var p := center + Vector3(cos(angle), 0.0, sin(angle)) * r
-		if absf(p.x) < edge and absf(p.z) < edge and not ArenaLayout.is_blocked(p, 0.0):
+		if absf(p.x) < edge and absf(p.z) < edge and (_open_ground or not ArenaLayout.is_blocked(p, 0.0)):
 			return p
 		r = radius * sqrt(randf())
 		angle = randf() * TAU
@@ -272,6 +273,7 @@ static func _free_spot(center: Vector3, radius: float, r: float, angle: float) -
 ## O resto da poça fica no carvão. Nenhum ponto cai em peça, muro ou boca de túnel.
 func _fill_spots(slot: int, pos: Vector3, radius: float) -> void:
 	var clumps: Array = [] # [centro, tamanho, raio da moita, peso]
+	_open_ground = not ArenaLayout.is_blocked(pos, radius + 0.5)
 	var front := pos + Vector3(0.0, 0.0, radius * 0.12) # a labareda sobe na tela: a base vai um pouco para a câmera
 	for i in 7:
 		var r := radius * 0.7 * sqrt((i + 0.5) / 7.0)
