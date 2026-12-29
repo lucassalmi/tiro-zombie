@@ -48,6 +48,7 @@ func _initialize() -> void:
 	await _test_slot_sizes()
 	await _test_replace()
 	await _test_gear()
+	await _test_vest_squares()
 	await _test_motion_cut()
 	_test_close()
 	main.queue_free()
@@ -374,6 +375,32 @@ func _test_gear() -> void:
 			var width: float = view.gear.panels[id].get_global_rect().size.x
 			check(width <= view.gear.WIDTHS[id] * u + 1.0, "%s: o quadro %s não estica sem dinheiro (%.0f de %.0f)" % [vs, id, width, view.gear.WIDTHS[id] * u])
 	check(view.texture_filter == CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS, "as fotos pequenas usam os mipmaps")
+
+## Quantos quadradinhos estão pintados no quadro do equipamento (4,5 = quatro inteiros e um pela metade).
+func _painted_squares(id: String) -> float:
+	var painted := 0.0
+	var square := 0.0
+	for c: ColorRect in view.gear.panels[id].find_children("*", "ColorRect", true, false):
+		square = maxf(square, c.size.x)
+		if c.color == HudStyle.SPORE:
+			painted += c.size.x
+	return snappedf(painted / square, 0.1)
+
+## Colete quase cheio não pode parecer cheio: a loja ainda cobra $500 por ele.
+func _test_vest_squares() -> void:
+	var shop: Shop = main.shop
+	shop.money = 9000
+	shop.stock = {"molotov": 2, "mina": 0}
+	var want := {0.0: 0.0, 1.0: 0.5, 10.0: 1.0, 25.0: 2.5, 40.0: 4.0, 41.0: 4.5, 45.0: 4.5, 49.0: 4.5, 49.9: 4.5, 50.0: 5.0}
+	for armor: float in want:
+		p.armor = armor
+		main.shop_changed.emit()
+		await _frames(2)
+		var squares := _painted_squares("colete")
+		check(squares == want[armor], "colete com %.1f: %.1f quadradinhos pintados (esperado %.1f)" % [armor, squares, want[armor]])
+		var full: bool = view.gear.buy_buttons["colete"].text == "CHEIO"
+		check((squares == 5.0) == full, "colete com %.1f: os 5 cheios só com o botão CHEIO (%s)" % [armor, view.gear.buy_buttons["colete"].text])
+	check(_painted_squares("molotov") == 2.0 and _painted_squares("mina") == 0.0, "2 molotovs: 2 quadradinhos inteiros (%.1f); sem mina, nenhum (%.1f)" % [_painted_squares("molotov"), _painted_squares("mina")])
 
 ## Loja abrindo com a garrafa ou a mina ainda na mão: nada se gasta nem se duplica.
 func _test_motion_cut() -> void:

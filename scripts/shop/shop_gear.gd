@@ -49,8 +49,7 @@ func _build(main: Node, id: String, u: float) -> void:
 		names.add_child(ShopWidgets.label(Shop.GEAR_KEY, ShopWidgets.Paint.bold(), ShopWidgets.px(u, BUTTON_FONT), HudStyle.YELLOW))
 	var have := _have(main, id)
 	var total: int = VEST_PIPS if id == Shop.VEST else Shop.GEAR[id]["max"]
-	var filled := ceili(have * total / Shop.GEAR[id]["max"])
-	names.add_child(_pips(u, filled, total, 0.95 if id == Shop.VEST else 1.6))
+	names.add_child(_pips(u, have * total / Shop.GEAR[id]["max"], total, 0.95 if id == Shop.VEST else 1.6))
 
 	var row := ShopWidgets.box(false, ShopWidgets.px(u, 0.4))
 	column.add_child(row)
@@ -75,11 +74,18 @@ func _button(u: float, text: String, kind: String, font: float) -> Button:
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	return b
 
-func _pips(u: float, filled: int, total: int, width: float) -> Control:
+## O quadradinho começado fica pela metade: colete quase cheio não pode parecer cheio, que a loja ainda cobra.
+func _pips(u: float, filled: float, total: int, width: float) -> Control:
 	var pips := ShopWidgets.box(false, ShopWidgets.px(u, 0.25))
 	for i in total:
 		var pip := ColorRect.new()
 		pip.custom_minimum_size = Vector2(width, 0.8) * u
-		pip.color = HudStyle.SPORE if i < filled else Color(HudStyle.CREAM, 0.2)
+		pip.color = HudStyle.SPORE if filled >= i + 1 else Color(HudStyle.CREAM, 0.2)
+		if filled > i and filled < i + 1:
+			var half := ColorRect.new()
+			half.color = HudStyle.SPORE
+			half.anchor_right = 0.5
+			half.anchor_bottom = 1.0
+			pip.add_child(half)
 		pips.add_child(pip)
 	return pips
