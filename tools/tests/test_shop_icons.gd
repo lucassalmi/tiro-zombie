@@ -14,4 +14,8 @@ func _initialize() -> void:
 		var bottom := img.get_height() - 1
 		var corners := [Vector2i(0, 0), Vector2i(right, 0), Vector2i(0, bottom), Vector2i(right, bottom)]
 		check(corners.all(func(c: Vector2i) -> bool: return img.get_pixelv(c).a < 0.05), "%s: os cantos são transparentes" % id)
+	for id in Shop.GEAR:
+		var path := Shop.icon_path(id)
+		var tex := load(path) as Texture2D if ResourceLoader.exists(path) else null
+		check(tex != null and tex.get_image().get_pixel(0, 0).a < 0.05, "%s: tem a foto, de fundo transparente" % id)
 	finish()

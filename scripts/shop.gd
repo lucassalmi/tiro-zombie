@@ -31,6 +31,10 @@ const GEAR := {
 	"colete": {"price": 500, "max": 50, "shop_phase": 2},
 }
 const VEST := "colete"
+const GEAR_KEY := "TECLA F"
+const CARRY := "LEVAR"
+const CARRYING := "LEVANDO"
+const FULL_TEXT := "CHEIO"
 
 var money := 0
 var owned: Array[String] = START_OWNED.duplicate()
@@ -207,18 +211,26 @@ static func slot_key(i: int) -> String:
 static func slot_button_text(state: String) -> String:
 	return "COMPRAR " + money_text(SLOT_PRICE) if state == "buy" else NO_MONEY_TEXT
 
+static func gear_button_text(state: String, id: String) -> String:
+	match state:
+		"buy":
+			return "COMPRAR " + money_text(GEAR[id]["price"])
+		"full":
+			return FULL_TEXT
+	return NO_MONEY_TEXT
+
 static func pistol_line(level: int) -> String:
 	var dmg := roundi(Weapons.damage("pistol", level))
 	if level <= 0:
-		return "sempre com você · dano %d" % dmg
-	return "sempre com você · nível %d · dano %d" % [level, dmg]
+		return "dano %d" % dmg
+	return "nível %d · dano %d" % [level, dmg]
 
 static func pistol_action_text(state: String, level: int) -> String:
 	match state:
 		"upgrade":
 			return "MELHORAR " + money_text(_next_upgrade(level)["price"])
 		"later":
-			return "nível %d chega na loja da fase %d" % [level + 1, _next_upgrade(level)["shop_phase"]]
+			return "nível %d na loja da fase %d" % [level + 1, _next_upgrade(level)["shop_phase"]]
 		"max":
 			return MAX_LEVEL_TEXT
 	return NO_MONEY_TEXT

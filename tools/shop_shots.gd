@@ -18,6 +18,14 @@ const SHOTS := {
 const SMALL_SHOTS: Array[String] = ["loja_fase7", "loja_espaco_a_venda", "loja_duas_armas", "loja_trocar_arma", "loja_fase6_nomes_compridos"]
 const SMALL := Vector2i(1280, 720)
 
+# equipamentos em algumas fotos: [molotovs, minas, levado, colete]
+const GEAR := {
+	"loja_fase4": [2, 1, "molotov", 20.0],
+	"loja_fase4_sem_dinheiro": [0, 0, "", 0.0],
+	"loja_fase7": [3, 0, "molotov", 50.0],
+	"loja_duas_armas": [1, 3, "mina", 0.0],
+}
+
 var out_dir := "user://"
 var main: Node
 
@@ -58,6 +66,10 @@ func _shot(setup_name: String, file_name: String) -> void:
 	main.player.set_primaries(c[3])
 	main.shop.slot = 1 if c[5] and (c[3] as Array).size() < 2 else 0
 	main.player.pistol_level = c[4]
+	var gear: Array = GEAR.get(setup_name, [0, 0, "", 0.0])
+	main.shop.stock = {"molotov": gear[0], "mina": gear[1]}
+	main.shop.carried = gear[2]
+	main.player.armor = gear[3]
 	main.shop_changed.emit()
 	for i in 6:
 		await process_frame

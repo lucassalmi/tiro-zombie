@@ -11,12 +11,79 @@ const NAME_SIZE := 20.0
 const NAME_FLASH := 0.4 # o quanto o nome cresce no pisca da troca
 const RES_SIZE := 15.0
 const NAME_GAP := 10.0 # entre o nome e a reserva
+const MARGIN_X := 0.035
+const BASE_Y := 0.94
+const ICON_STEP := 18.0 # granadas e equipamentos, da direita para a esquerda
+const ICON_SIZE := Vector2(12.0, 17.0)
+const GEAR_GAP := 8.0 # entre as granadas e o equipamento
+const VEST_SEGMENTS := 5
+const VEST_LIFT := 24.0 # o colete fica acima da palavra VIDA
+const VEST_COLOR := Color("#93AFC0")
 
 static func draw(hud: Hud) -> void:
 	var vs := hud.get_viewport_rect().size
 	var s := HudStyle.scale_for(vs)
 	_draw_health(hud, vs, s)
+	_draw_armor(hud, vs, s)
 	_draw_weapon(hud, vs, s)
+	_draw_gear(hud, vs, s)
+
+## Os lugares dos ícones do canto direito (granadas e, depois delas, o equipamento).
+static func grenade_rects(vs: Vector2, count: int) -> Array[Rect2]:
+	return _icon_rects(vs, 0.0, count)
+
+static func gear_rects(vs: Vector2, grenades: int, count: int) -> Array[Rect2]:
+	var skip := grenades * ICON_STEP + (GEAR_GAP if grenades > 0 else 0.0)
+	return _icon_rects(vs, skip, count)
+
+static func _icon_rects(vs: Vector2, skip: float, count: int) -> Array[Rect2]:
+	var s := HudStyle.scale_for(vs)
+	var right := vs.x * (1.0 - MARGIN_X) - skip * s
+	var out: Array[Rect2] = []
+	for i in count:
+		out.append(Rect2(Vector2(right - ICON_SIZE.x * s - i * ICON_STEP * s, vs.y * BASE_Y - ICON_SIZE.y * s), ICON_SIZE * s))
+	return out
+
+static func health_rect(vs: Vector2) -> Rect2:
+	var s := HudStyle.scale_for(vs)
+	var top := vs.y * BASE_Y - (SEG_H + 20.0) * s # conta a palavra VIDA
+	return Rect2(vs.x * MARGIN_X, top, (10 * SEG_STEP + SKEW) * s, (SEG_H + 20.0) * s)
+
+static func armor_rect(vs: Vector2) -> Rect2:
+	var s := HudStyle.scale_for(vs)
+	var top := vs.y * BASE_Y - (SEG_H + VEST_LIFT + SEG_H) * s
+	return Rect2(vs.x * MARGIN_X, top, (VEST_SEGMENTS * SEG_STEP + SKEW) * s, SEG_H * s)
+
+static func name_rect(vs: Vector2, wname: String, res_txt: String) -> Rect2:
+	var s := HudStyle.scale_for(vs)
+	var width := weapon_width(vs, wname, res_txt)
+	var height := NAME_SIZE * (1.0 + NAME_FLASH) * s
+	return Rect2(vs.x * (1.0 - MARGIN_X) - width, vs.y * BASE_Y - 26.0 * s - height, width, height)
+
+static func _draw_armor(hud: Hud, vs: Vector2, s: float) -> void:
+	var armor: float = hud.player.armor
+	if armor <= 0.0:
+		return
+	var r := armor_rect(vs)
+	HudStyle.text(hud, HudStyle.label(), Vector2(r.position.x, r.position.y - 8.0 * s), "COLETE", roundi(12.0 * s), VEST_COLOR)
+	var each: float = Shop.GEAR[Shop.VEST]["max"] / float(VEST_SEGMENTS)
+	for i in VEST_SEGMENTS:
+		_seg(hud, r.position.x + i * SEG_STEP * s, r.position.y, clampf(armor / each - i, 0.0, 1.0), VEST_COLOR, s)
+
+## Garrafinhas (molotov) ou disquinhos (mina), só quando há algum.
+static func _draw_gear(hud: Hud, vs: Vector2, s: float) -> void:
+	var player: Player = hud.player
+	if player.gear == "" or player.gear_count <= 0:
+		return
+	for r in gear_rects(vs, player.grenades, player.gear_count):
+		var c := r.get_center()
+		if player.gear == "mina":
+			hud.draw_circle(Vector2(c.x, r.end.y - 6.0 * s), 6.0 * s, HudStyle.YELLOW)
+			hud.draw_circle(Vector2(c.x, r.end.y - 6.0 * s), 2.0 * s, HudStyle.INK)
+		else:
+			hud.draw_rect(Rect2(c.x - 4.0 * s, r.end.y - 11.0 * s, 8.0 * s, 11.0 * s), HudStyle.YELLOW)
+			hud.draw_rect(Rect2(c.x - 1.5 * s, r.position.y + 2.0 * s, 3.0 * s, 5.0 * s), HudStyle.YELLOW)
+			hud.draw_circle(Vector2(c.x + 1.0 * s, r.position.y + 1.5 * s), 2.0 * s, HudStyle.RED)
 
 static func _seg(hud: Hud, x: float, y: float, frac: float, col: Color, s: float) -> void:
 	var w := SEG_W * s

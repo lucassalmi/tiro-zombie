@@ -47,6 +47,7 @@ func _initialize() -> void:
 	await _test_slots()
 	await _test_slot_sizes()
 	await _test_replace()
+	await _test_gear()
 	_test_close()
 	main.queue_free()
 	await process_frame
@@ -75,7 +76,7 @@ func _test_content() -> void:
 	var fresh := _card("bullpup")
 	check(fresh.new_tag != null and fresh.get_global_rect().encloses(fresh.new_tag.get_global_rect()), "a etiqueta NOVO fica dentro do cartão (%s em %s)" % [fresh.new_tag.get_global_rect() if fresh.new_tag != null else "sem etiqueta", fresh.get_global_rect()])
 	check(view.money_label.text == "$3.200" and view.subtitle_text == "PRÓXIMA: FASE 4", "dinheiro e subtítulo (%s / %s)" % [view.money_label.text, view.subtitle_text])
-	check(view.pistol_button == null and view.pistol_action == "nível 2 chega na loja da fase 7", "pistola: %s" % view.pistol_action)
+	check(view.pistol_button == null and view.pistol_action == "nível 2 na loja da fase 7", "pistola: %s" % view.pistol_action)
 	check(_card("ak").button.disabled, "EQUIPADA não clica")
 
 	shop.money = 2600
@@ -152,6 +153,8 @@ func _test_sizes() -> void:
 		for c in view.cards:
 			boxes[c.id] = c
 		check(view.cards.size() == 6, "%s: 6 cartões" % vs)
+		for id in view.gear.panels:
+			boxes[id] = view.gear.panels[id]
 		var screen := Rect2(Vector2.ZERO, vs)
 		var names: Array = boxes.keys()
 		for i in names.size():
@@ -245,6 +248,8 @@ func _test_slot_sizes() -> void:
 			for c in view.cards:
 				boxes[c.id] = c
 			check(view.cards.size() == 6, "%s: 6 cartões" % who)
+			for id in view.gear.panels:
+				boxes[id] = view.gear.panels[id]
 			var screen := Rect2(Vector2.ZERO, vs)
 			var names: Array = boxes.keys()
 			for i in names.size():
@@ -302,3 +307,60 @@ func _test_replace() -> void:
 	check(_texts(view.slots.boxes[1]) == ["ARMA 2", "TECLA 3", "ESCOLHA UMA ARMA"] and _texts(view.slots.boxes[0])[1] == "TECLA 2", "com o espaço vazio escolhido ninguém diz TROCAR ESTA")
 	shop.extra_slot = false
 	shop.slot = 0
+
+## Molotov, mina e colete: três quadros ao lado da pistola, só com foto, nome, quadradinhos e botões.
+func _test_gear() -> void:
+	var shop: Shop = main.shop
+	main.close_shop()
+	main.start_at_shop(4)
+	await _until_open()
+	shop.stock = {"molotov": 0, "mina": 0}
+	shop.carried = ""
+	p.armor = 0.0
+	shop.money = 1100
+	main.shop_changed.emit()
+	await _frames(2)
+	var gear: Control = view.gear
+	check(gear.panels.keys() == ["molotov", "mina", "colete"], "três quadros %s" % [gear.panels.keys()])
+	check(_texts(gear.panels["molotov"]) == ["MOLOTOV"], "sem texto explicando: %s" % [_texts(gear.panels["molotov"])])
+	check(gear.buy_buttons["molotov"].text == "COMPRAR $250" and gear.buy_buttons["colete"].text == "COMPRAR $500", "preços")
+	check(not gear.carry_buttons.has("molotov"), "sem nenhum, não há LEVAR")
+	gear.buy_buttons["molotov"].pressed.emit()
+	await _frames(2)
+	gear = view.gear
+	check(shop.money == 850 and shop.stock["molotov"] == 1 and shop.carried == "molotov", "comprou o molotov no clique")
+	check(_texts(gear.panels["molotov"]) == ["MOLOTOV", "TECLA F"], "o levado diz a tecla: %s" % [_texts(gear.panels["molotov"])])
+	check(gear.carry_buttons["molotov"].text == "LEVANDO" and gear.carry_buttons["molotov"].disabled, "LEVANDO")
+	gear.buy_buttons["mina"].pressed.emit()
+	await _frames(2)
+	gear = view.gear
+	check(shop.carried == "mina" and gear.carry_buttons["molotov"].text == "LEVAR" and not gear.carry_buttons["molotov"].disabled, "comprar a mina passa a levá-la")
+	await _click_after_frames(gear.carry_buttons["molotov"])
+	gear = view.gear
+	check(shop.carried == "molotov", "LEVAR troca (%s)" % shop.carried)
+	gear.buy_buttons["colete"].pressed.emit()
+	await _frames(2)
+	gear = view.gear
+	check(p.armor == 50.0 and shop.money == 50 and gear.buy_buttons["colete"].text == "CHEIO" and gear.buy_buttons["colete"].disabled, "vestiu o colete (%s)" % gear.buy_buttons["colete"].text)
+	check(gear.buy_buttons["mina"].disabled and gear.buy_buttons["mina"].text == "SEM $ SUFICIENTES", "sem dinheiro")
+	shop.stock = {"molotov": 3, "mina": 3}
+	shop.money = 9000
+	p.armor = 20.0
+	main.shop_changed.emit()
+	for vs in SIZES:
+		view.build(vs)
+		await _frames(2)
+		gear = view.gear
+		var right := 0.0
+		for id in gear.panels:
+			var r: Rect2 = gear.panels[id].get_global_rect()
+			right = maxf(right, r.end.x)
+			for c: Control in gear.panels[id].find_children("*", "Button", true, false) + gear.panels[id].find_children("*", "Label", true, false):
+				check(r.encloses(c.get_global_rect()), "%s: \"%s\" dentro do quadro %s" % [vs, c.get("text"), id])
+		check(right < view.next_button.get_global_rect().position.x, "%s: a faixa acaba antes do PRÓXIMA FASE" % vs)
+	check(gear.buy_buttons["molotov"].text == "CHEIO", "com 3, CHEIO")
+
+func _click_after_frames(b: Button) -> void:
+	await _frames(2)
+	await _click(b.get_global_rect().get_center())
+	await _frames(2)

@@ -12,6 +12,8 @@ const UPGRADE_GUARD := 0.6
 const SLOTS_AT := Vector2(46.9, 2.1) # os quadros das duas armas, entre a fita (e o subtítulo) e o dinheiro
 # sem class_name de propósito: o Jogar.bat só lista as classes na primeira vez (cópia já preparada não abriria)
 const ShopSlots := preload("res://scripts/shop/shop_slots.gd")
+const ShopGear := preload("res://scripts/shop/shop_gear.gd")
+const PISTOL_WIDTH := 16.4 # em u
 
 var main: Node
 var cards: Array[ShopCard] = []
@@ -25,6 +27,7 @@ var subtitle_box: Control
 var money_box: Control
 var pistol_box: Control
 var slots: ShopSlots # null antes da loja que vende o segundo espaço
+var gear: ShopGear # a faixa de baixo: pistola, molotov, mina e colete
 var _content: Control
 var _upgrade_wait := 0.0
 
@@ -139,35 +142,38 @@ func _build_cards(u: float, left: float) -> void:
 				card.button.pressed.connect(func() -> void: main.shop_equip(id))
 		cards.append(card)
 
-## Faixa da pistola: ela é sempre do soldado; aqui só melhora.
+## Faixa de baixo. A pistola é sempre do soldado (aqui só melhora); ao lado, os equipamentos.
 func _build_pistol(u: float, left: float, height: float) -> void:
 	var level: int = main.player.pistol_level
 	var panel := PanelContainer.new()
 	panel.add_theme_stylebox_override("panel", ShopWidgets.card_box(u))
-	panel.custom_minimum_size = Vector2(58.0 * u, 0)
-	var pad := ShopWidgets.margin(ShopWidgets.px(u, 1.4), ShopWidgets.px(u, 1.0))
+	panel.custom_minimum_size = Vector2(PISTOL_WIDTH, ShopGear.HEIGHT) * u
+	var pad := ShopWidgets.margin(ShopWidgets.px(u, 0.55), ShopWidgets.px(u, 0.5))
 	panel.add_child(pad)
-	var row := ShopWidgets.box(false, ShopWidgets.px(u, 1.4))
-	pad.add_child(row)
-	row.add_child(ShopWidgets.photo("pistol", Vector2(7.5, 4.6) * u, u, u * 0.4))
-	var names := ShopWidgets.box(true, 0)
+	var column := ShopWidgets.box(true, ShopWidgets.px(u, 0.45))
+	pad.add_child(column)
+	var head := ShopWidgets.box(false, ShopWidgets.px(u, 0.6))
+	head.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	column.add_child(head)
+	head.add_child(ShopWidgets.photo("pistol", Vector2(5.0, 3.5) * u, u, u * 0.25))
+	var names := ShopWidgets.box(true, ShopWidgets.px(u, 0.25))
 	names.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	names.add_child(ShopWidgets.label(Weapons.TABLE["pistol"]["name"], HudStyle.stencil(), ShopWidgets.px(u, 1.7), HudStyle.CREAM))
-	names.add_child(ShopWidgets.label(Shop.pistol_line(level), HudStyle.label(), ShopWidgets.px(u, 1.05), Color(HudStyle.CREAM, 0.8)))
-	names.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(names)
-	var pips := ShopWidgets.box(false, ShopWidgets.px(u, 0.4))
-	pips.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	head.add_child(names)
+	names.add_child(ShopWidgets.label(Weapons.TABLE["pistol"]["name"], HudStyle.stencil(), ShopWidgets.px(u, 1.35), HudStyle.CREAM))
+	names.add_child(ShopWidgets.label(Shop.pistol_line(level), HudStyle.label(), ShopWidgets.px(u, 0.95), Color(HudStyle.CREAM, 0.8)))
+	var pips := ShopWidgets.box(false, ShopWidgets.px(u, 0.25))
 	for i in Weapons.pistol_max_level() + 1:
 		var pip := ColorRect.new()
-		pip.custom_minimum_size = Vector2(2.4, 1.0) * u
+		pip.custom_minimum_size = Vector2(1.6, 0.8) * u
 		pip.color = HudStyle.SPORE if i <= level else Color(HudStyle.CREAM, 0.2)
 		pips.add_child(pip)
-	row.add_child(pips)
-	row.add_child(_pistol_action(u, level))
-	_content.add_child(panel)
+	names.add_child(pips)
+	column.add_child(_pistol_action(u, level))
 	pistol_box = panel
-	panel.position = Vector2(left + 3.0 * u, height - 2.6 * u - panel.get_combined_minimum_size().y)
+	gear = ShopGear.new()
+	_content.add_child(gear)
+	gear.setup(main, u, panel)
+	gear.position = Vector2(left + 3.0 * u, height - 2.6 * u - gear.get_combined_minimum_size().y)
 
 ## Botão de melhorar, ou só o texto quando não há o que vender agora.
 func _pistol_action(u: float, level: int) -> Control:
@@ -175,11 +181,12 @@ func _pistol_action(u: float, level: int) -> Control:
 	pistol_action = Shop.pistol_action_text(state, level)
 	pistol_button = null
 	if state == "later" or state == "max":
-		var text := ShopWidgets.label(pistol_action, HudStyle.label(), ShopWidgets.px(u, 1.0), HudStyle.CREAM)
-		text.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		var text := ShopWidgets.label(pistol_action, HudStyle.label(), ShopWidgets.px(u, 0.95), HudStyle.CREAM)
+		text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		text.custom_minimum_size.y = 1.9 * u
 		return text
-	pistol_button = ShopWidgets.button(pistol_action, "buy" if state == "upgrade" else "poor", u, ShopWidgets.px(u, 1.2), Vector2(u, u * 0.55))
-	pistol_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	pistol_button = ShopWidgets.button(pistol_action, "buy" if state == "upgrade" else "poor", u, ShopWidgets.px(u, 0.95), Vector2(u * 0.4, u * 0.32))
 	if state == "upgrade":
 		pistol_button.pressed.connect(_upgrade_pistol)
 	return pistol_button
