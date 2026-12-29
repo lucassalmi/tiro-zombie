@@ -135,7 +135,7 @@ func _test_without_molotov() -> void:
 		p.gear = case[0]
 		p.gear_count = case[1]
 		await _tap("gear")
-		check(_bottles().is_empty() and _pools().is_empty() and p.gear_count == case[1],
+		check(_bottles().is_empty() and _pools().is_empty() and (case[0] == "mina" or p.gear_count == case[1]),
 			"com %s x%d o F não joga garrafa" % [case[0] if case[0] != "" else "nada", case[1]])
 
 func _test_same_rules_as_grenade() -> void:

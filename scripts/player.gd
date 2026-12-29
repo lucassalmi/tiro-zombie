@@ -78,6 +78,10 @@ var flashlight_on := true
 var _throw_t := 0.0
 var _threw := false
 var _throwing := "grenade" # o que está saindo da mão: "grenade" ou "molotov"
+const PLACE_TIME := 0.5 # deixar a mina no chão
+const PLACE_DROP := 0.32 # quando ela sai da mão
+const PLACE_AHEAD := 0.6 # m à frente dos pés
+var _place_t := 0.0
 var _sprint_lock := false
 var _since_hurt := 99.0
 var _since_step := 99.0
@@ -220,6 +224,13 @@ func _physics_process(delta: float) -> void:
 		_slide_t -= delta
 		if _slide_t <= 0.0:
 			state = "sprint" if wants_sprint else "aim"
+	elif state == "place":
+		_place_t += delta
+		if _place_t >= PLACE_DROP and not _threw:
+			_threw = true
+			_set_down_mine()
+		if _place_t >= PLACE_TIME:
+			state = "aim"
 	elif state == "throw":
 		_throw_t += delta
 		if _throw_t >= 0.22 and not _threw:
@@ -240,6 +251,11 @@ func _physics_process(delta: float) -> void:
 			_start_throw("grenade")
 		elif not locked and Input.is_action_just_pressed("gear") and gear == "molotov" and gear_count > 0:
 			_start_throw("molotov")
+		elif not locked and Input.is_action_just_pressed("gear") and gear == "mina" and gear_count > 0 \
+				and main.can_place_mine(_mine_spot()):
+			state = "place"
+			_place_t = 0.0
+			_threw = false
 
 	# ----- stamina -----
 	if state == "sprint":
@@ -262,6 +278,8 @@ func _physics_process(delta: float) -> void:
 			target_vel = _slide_dir * sp
 		"throw":
 			target_vel = move_dir * WALK_SPEED * 0.6
+		"place":
+			target_vel = Vector3.ZERO # agachado
 		_:
 			target_vel = move_dir * WALK_SPEED * (0.75 if is_reloading() else 1.0)
 	if state == "slide":
@@ -276,7 +294,8 @@ func _physics_process(delta: float) -> void:
 	if state == "sprint" or state == "slide":
 		face = _slide_dir if state == "slide" else (move_dir.normalized() if move_dir.length() > 0.1 else aim_dir)
 	var want_yaw := atan2(-face.x, -face.z)
-	rotation.y = lerp_angle(rotation.y, want_yaw, 1.0 - exp(-delta * (10.0 if state == "sprint" else 22.0)))
+	if state != "place": # agachado, não gira: a mina vai para onde ele olhava
+		rotation.y = lerp_angle(rotation.y, want_yaw, 1.0 - exp(-delta * (10.0 if state == "sprint" else 22.0)))
 
 	# ----- tiro -----
 	_tick_pump(delta)
@@ -308,11 +327,12 @@ func _physics_process(delta: float) -> void:
 	else:
 		rig.state = state
 	rig.throw_progress = clamp(_throw_t / 0.5, 0.0, 1.0)
+	rig.place_progress = clamp(_place_t / PLACE_TIME, 0.0, 1.0)
 	rig.pump = pump_progress()
 	rig.reload_step = reloader.step() if reloading else ""
 	rig.reload_t = reloader.step_progress()
 	rig.update_rig(delta)
-	flashlight.visible = flashlight_on and (state == "aim" or state == "throw")
+	flashlight.visible = flashlight_on and (state == "aim" or state == "throw" or state == "place")
 
 ## Empurrão (investida e soco do boss): soma só na hora de mover, para não entrar na aceleração do andar.
 func push(v: Vector3) -> void:
@@ -355,7 +375,7 @@ func _cycle_weapon(step: int) -> void:
 	_switch(order[posmod(order.find(weapon) + step, order.size())])
 
 func _switch(w: String) -> void:
-	if w == weapon or state == "throw":
+	if w == weapon or state == "throw" or state == "place":
 		return
 	if Weapons.is_primary(w):
 		primary = w
@@ -547,6 +567,16 @@ func _start_throw(kind: String) -> void:
 	_threw = false
 	_throwing = kind
 	rig.thrown = kind
+
+func _mine_spot() -> Vector3:
+	var at := global_position - global_basis.z * PLACE_AHEAD
+	return Vector3(at.x, 0.0, at.z)
+
+func _set_down_mine() -> void:
+	var at := _mine_spot()
+	if main.can_place_mine(at): # empurrado para cima de uma peça: fica na mão
+		gear_count -= 1
+		main.place_mine(at)
 
 ## Solta o que está na mão: o mesmo arco e o mesmo alcance para a granada e o molotov.
 func _release_throw() -> void:

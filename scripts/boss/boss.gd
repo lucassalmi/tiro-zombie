@@ -136,15 +136,15 @@ func take_damage(amount: float, dir: Vector3, at: Vector3, _knock := 0.0) -> voi
 		_pain_cd = PAIN_COOLDOWN
 		main.sfx.play_at(spec.pain_sound, global_position, -4.0)
 
-## Granada: vale 4 vezes e nunca corta ao meio nem empurra.
-func explode_damage(amount: float, push: Vector3) -> void:
+## Explosão: a granada vale 4 vezes e nunca corta ao meio nem empurra. A mina (`interrupt` falso) não o para.
+func explode_damage(amount: float, push: Vector3, interrupt := true) -> void:
 	if state == "rise" or state == "dead":
 		return
 	hp -= amount * _damage_factor(true)
 	main.fx.blood_hit(global_position + Vector3(0, 1.5, 0), push.normalized(), 20)
 	if hp <= 0.0:
 		_die(push.normalized())
-	else:
+	elif interrupt:
 		_on_grenade_hit()
 
 ## Fogo no chão: tira vida sem sangue, sem som de dor e sem interromper.

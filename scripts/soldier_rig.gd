@@ -2,7 +2,7 @@ class_name SoldierRig
 extends Node3D
 ## Visual do soldado: modelo + animações + arma na mão (IK nos dois braços).
 ## Frente do rig = -Z. Estados: "aim" (mirando), "sprint" (arma no peito),
-## "slide" (deslizando), "reload", "throw" e "dead".
+## "slide" (deslizando), "reload", "throw", "place" (deixando a mina) e "dead".
 
 ## Um pé acabou de tocar o chão, andando, correndo ou ao parar ("Left" ou "Right").
 signal footstep(foot: String)
@@ -43,6 +43,10 @@ const GRIPS := {
 	"bottle": {"twist": -90.0, "thumb_local": true,
 		"curls": {"Index": [40, 52, 35], "Middle": [45, 58, 40], "Ring": [48, 58, 40], "Pinky": [52, 58, 40]},
 		"thumb": [Vector3(-0.5, 0.45, 0.74), Vector3(-0.15, 0.6, 0.79), Vector3(0.15, 0.85, 0.5)]},
+	# a mina: a mão por cima do disco, os dedos dobrando na borda de lá e o polegar na borda de dentro
+	"disc": {"twist": -90.0, "thumb_local": true,
+		"curls": {"Index": [18, 32, 35], "Middle": [20, 34, 36], "Ring": [22, 36, 36], "Pinky": [28, 40, 38]},
+		"thumb": [Vector3(-0.8, 0.4, 0.45), Vector3(-0.55, 0.62, 0.56), Vector3(-0.2, 0.7, 0.68)]},
 	"cup": {"fingers": Vector3(0.66, 0.15, -0.74), "palm": Vector3(1.0, 0.2, 0.3), "center": Vector3(0.0, 0.075, 0.025), "twist": 0.0,
 		"curls": {"Index": [50, 65, 40], "Middle": [55, 70, 45], "Ring": [60, 70, 45], "Pinky": [65, 70, 45]},
 		"thumb": [Vector3(-0.35, 0.3, -0.9), Vector3(-0.1, 0.1, -1.0), Vector3(0.0, 0.0, -1.0)]},
@@ -112,12 +116,34 @@ const THROW_REACH := 0.47 # o braço tem 0,50 m: esticado até o fim, o cotovelo
 const GRENADE_SIZE := 0.11
 const GRENADE_IN_PALM := Vector3(0.0, 0.075, 0.045)
 const BOTTLE_IN_PALM := Vector3(0.0, 0.08, 0.055) # o raio dela por fora da palma
+const MINE_IN_PALM := Vector3(0.0, 0.11, 0.075) # a base dela, com a placa encostada na palma
+## Deixando a mina: ajoelha no joelho direito e desce a mão esquerda até o chão, à frente.
+const PLACE_SPEED := 6.5 # o corpo desce e sobe em ~0,15 s
+const PLACE_UP := 0.7 # a partir deste ponto ele levanta
+const PLACE_DROPPED := 0.64 # a mina saiu da mão
+const PLACE_DEPTH := 0.5 # o quanto o quadril desce
+const PLACE_CHEST_OFFSET := Vector3(0, -0.62, -0.18) # o peito desce e vai à frente: a arma vai com ele
+const PLACE_HAND := Vector3(-0.10, 0.14, -0.58) # o punho, no espaço do soldado
+const PLACE_POSES := {
+	"mixamo": [
+		["spine0", Vector3(-28, 0, 0)],
+		["spine1", Vector3(-22, 0, 0)],
+		["chest", Vector3(-16, 0, 0)],
+		["head", Vector3(46, 0, 0)],
+		["upper_leg_l", Vector3(86, 0, 0)],
+		["lower_leg_l", Vector3(-96, 0, 0)],
+		["foot_l", Vector3(10, 0, 0)],
+		["upper_leg_r", Vector3(-8, 0, 0)],
+		["lower_leg_r", Vector3(-96, 0, 0)],
+		["foot_r", Vector3(40, 0, 0)],
+	],
+}
 ## Correndo com Shift a arma vem para o peito: `_carry` vai de 0 (fora) a 1 (no peito), por um caminho só, na
 ## ida e na volta. A volta é por tempo marcado (Weapons.TABLE "sprint_out", s): a boca chega na mira quando se espera.
 const CARRY_IN := 14.0
 const CARRY_OUT_TIME := 0.1
 ## Shift cortado: para recarregar e deslizar a arma sai do peito mais devagar, e a granada pede o braço livre logo.
-const CARRY_CUT := {"slide": 0.2, "reload": 0.2, "throw": 0.05}
+const CARRY_CUT := {"slide": 0.2, "reload": 0.2, "throw": 0.05, "place": 0.05}
 ## No corte o tronco ainda está virado da corrida: até ele desvirar (s) a arma passa um pouco mais à frente.
 const CUT_TURN_TIME := 0.35
 const CUT_CLEAR := Vector3(0, 0, -0.04)
@@ -165,6 +191,7 @@ const POSES := {
 		"slide": {"shoulder": true, "pocket": Vector3(0.0, 0.03, -0.05), "rot": Vector3(18, 6, -10)},
 		"reload": {"shoulder": true, "rot": Vector3(10, 7, -23)},
 		"throw": {"pos": Vector3(0.2, -0.16, -0.28), "rot": Vector3(-42, 5, -12)},
+		"place": {"pos": Vector3(0.22, -0.12, -0.22), "rot": Vector3(-20, 25, -15)},
 	},
 	"pistol": {
 		"aim": {"pos": Vector3(-0.05, 0.16, -0.52), "rot": Vector3(0, 0, 0)},
@@ -172,6 +199,7 @@ const POSES := {
 		"slide": {"pos": Vector3(0.06, 0.12, -0.42), "rot": Vector3(18, 0, 0)},
 		"reload": {"pos": Vector3(0.06, -0.01, -0.33), "rot": Vector3(5, 18, -30)},
 		"throw": {"pos": Vector3(0.10, -0.10, -0.22), "rot": Vector3(-45, 20, -10)},
+		"place": {"pos": Vector3(0.20, -0.14, -0.22), "rot": Vector3(-25, 20, -10)},
 	},
 }
 
@@ -240,7 +268,11 @@ var reload_t := 0.0
 var throw_progress := 0.0
 var thrown := "grenade" ## o que a esquerda arremessa: "grenade" ou "molotov"
 var bottle: Node3D ## a garrafa, presa na palma esquerda
-var _bottle_turn: Node3D # o giro do punho no arremesso da garrafa (mistura o da arma com o do arremesso)
+var _hand_turn: Node3D # o giro do punho com a garrafa ou a mina (mistura o da arma com o delas)
+var place_progress := 0.0
+var mine: Node3D ## a mina, presa na palma esquerda enquanto é deixada
+var _place_w := 0.0 # 0 = em pé, 1 = ajoelhado com a mão no chão
+var _crouch: PoseOverlay
 var _throw_w := 0.0 # 0 = mão esquerda na arma, 1 = na granada (passa de uma à outra sem saltar)
 var _left_reach: Node3D # alvo do punho esquerdo: na arma, na granada ou no caminho
 
@@ -355,8 +387,13 @@ func _ready() -> void:
 	bottle.position = BOTTLE_IN_PALM * unit
 	bottle.visible = false
 	palm.add_child(bottle)
-	_bottle_turn = Node3D.new()
-	add_child(_bottle_turn)
+	_hand_turn = Node3D.new()
+	add_child(_hand_turn)
+	mine = MineModel.build()
+	mine.basis = Basis(Vector3.RIGHT, -PI / 2.0).scaled(Vector3.ONE * unit) # a placa virada para a palma
+	mine.position = MINE_IN_PALM * unit
+	mine.visible = false
+	palm.add_child(mine)
 
 	# Modificadores, nesta ordem: postura de tiro, deslizar, arma no ombro, IK dos braços e as mãos.
 	_stance = PoseOverlay.new()
@@ -367,13 +404,20 @@ func _ready() -> void:
 	skel.add_child(_stance)
 	overlay = PoseOverlay.new()
 	overlay.rig = self
-	overlay.entries = _slide_entries()
+	overlay.entries = _pose_entries(SLIDE_POSES)
 	overlay.drop = 0.62
 	overlay.drop_bone = prof["drop_bone"]
 	overlay.feet = []
 	for f in prof["feet"]:
 		overlay.feet.append([_bone(f[0]), _bone(f[1])])
 	skel.add_child(overlay)
+	_crouch = PoseOverlay.new()
+	_crouch.rig = self
+	_crouch.entries = _pose_entries(PLACE_POSES)
+	_crouch.drop = PLACE_DEPTH
+	_crouch.drop_bone = prof["drop_bone"]
+	_crouch.feet = []
+	skel.add_child(_crouch)
 	var follow := ShoulderFollow.new()
 	follow.follow = _follow_shoulder.bind(skel.find_bone(_bone("upper_arm_r")))
 	skel.add_child(follow)
@@ -438,10 +482,10 @@ func _an(n: String) -> String:
 func _bone(key: String) -> String:
 	return PROFILES[profile]["bones"][key]
 
-## Lista de pose de deslizar com os nomes de osso do perfil.
-func _slide_entries() -> Array:
+## Lista de pose (deslizar ou deixar a mina) com os nomes de osso do perfil.
+func _pose_entries(poses: Dictionary) -> Array:
 	var out: Array = []
-	for e in SLIDE_POSES[profile]:
+	for e in poses[profile]:
 		out.append([_bone(e[0]), e[1]])
 	return out
 
@@ -597,7 +641,8 @@ func chest_local() -> Vector3:
 	if _chest < 0:
 		return Vector3(0, 1.25, 0)
 	var g: Vector3 = skel.global_transform * skel.get_bone_global_pose(_chest).origin
-	return global_transform.affine_inverse() * g
+	# ajoelhando, a leitura ainda é a do corpo em pé (os ajustes da pose vêm depois)
+	return global_transform.affine_inverse() * g + PLACE_CHEST_OFFSET * smoothstep(0.0, 1.0, _place_w)
 
 func update_rig(delta: float) -> void:
 	_kept_for += delta
@@ -625,6 +670,10 @@ func update_rig(delta: float) -> void:
 	_slide_w = move_toward(_slide_w, sw, delta * (7.0 if sw > 0.0 else 4.0))
 	overlay.weight = _slide_w
 	overlay.active = _slide_w > 0.001
+	var kneeling := state == "place" and place_progress < PLACE_UP
+	_place_w = move_toward(_place_w, 1.0 if kneeling else 0.0, delta * PLACE_SPEED)
+	_crouch.weight = smoothstep(0.0, 1.0, _place_w)
+	_crouch.active = _place_w > 0.001
 	_square_up(delta)
 
 	_place_gun(delta)
@@ -665,18 +714,24 @@ func update_rig(delta: float) -> void:
 		grenade_hand.basis = Basis(fingers.cross(Vector3.RIGHT), fingers, Vector3.RIGHT)
 	_throw_w = move_toward(_throw_w, 1.0 if throwing else 0.0, delta * THROW_BLEND)
 	_aim_left_hand()
+	if state == "place": # palma para baixo, dedos para a frente e um pouco para baixo
+		var down := Vector3(0.0, -0.3, -0.95).normalized()
+		var palm_down := Vector3(0.0, -0.95, 0.3).normalized()
+		grenade_hand.basis = Basis(down.cross(palm_down), down, palm_down)
+	mine.visible = state == "place" and place_progress < PLACE_DROPPED and _place_w > 0.3
 	_turn_left_hand()
 	var holding := throwing and throw_progress < 0.44 and _throw_w > 0.5
 	grenade.visible = holding and thrown == "grenade"
 	bottle.visible = holding and thrown == "molotov"
 
-## Com a granada o punho fora da arma segue o antebraço; com a garrafa ele a mantém em pé.
+## Com a granada o punho fora da arma segue o antebraço; a garrafa ele mantém em pé e a mina, deitada.
 func _turn_left_hand() -> void:
-	if thrown == "molotov" and _throw_w > 0.0:
+	var w := maxf(_place_w, _throw_w if thrown == "molotov" else 0.0)
+	if w > 0.0:
 		var on_gun := reload_hand.global_basis.get_rotation_quaternion()
-		var throwing_turn := grenade_hand.global_basis.get_rotation_quaternion()
-		_bottle_turn.global_basis = Basis(on_gun.slerp(throwing_turn, smoothstep(0.0, 1.0, _throw_w)))
-		hand_grip.targets[1] = _bottle_turn
+		var held := grenade_hand.global_basis.get_rotation_quaternion()
+		_hand_turn.global_basis = Basis(on_gun.slerp(held, smoothstep(0.0, 1.0, w)))
+		hand_grip.targets[1] = _hand_turn
 		hand_grip.turns[1] = 1.0
 	else:
 		hand_grip.targets[1] = reload_hand
@@ -699,12 +754,14 @@ func _move_left_hand(delta: float) -> void:
 	if reloading and reload_step == "pump": # a peça só anda depois que a mão chega, e vai com ela
 		var hand_z := minf(reload_hand.position.z, goal.origin.z) # vindo de trás, só puxa o que o passo já puxou
 		pulled = clampf(hand_z - l_target.position.z, 0.0, PUMP_TRAVEL) if reload_t >= PUMP_GRAB else 0.0
-	elif state == "throw": # a mão saiu para a granada: a peça fecha, sem ir e voltar sozinha
+	elif state == "throw" or state == "place": # a mão saiu da arma: a peça fecha, sem ir e voltar sozinha
 		pulled = move_toward(_pulled, 0.0, delta * PUMP_CLOSE)
 	_pull_pump(pulled)
 	var grip := _left_grip
 	if state == "throw": # a esquerda solta a arma para a granada
 		grip = "bottle" if thrown == "molotov" else "grenade"
+	elif state == "place":
+		grip = "disc"
 	elif reloading:
 		grip = _grip_name(_reload_grip)
 	var g: Dictionary = GRIPS[grip]
@@ -787,6 +844,9 @@ static func _blend_curls(from: Dictionary, to: Dictionary, a: float) -> Dictiona
 ## fora: em linha reta ela passaria dentro dele e o cotovelo viraria num estalo.
 func _aim_left_hand() -> void:
 	var on_gun: Vector3 = (gun_pivot.transform * reload_hand.transform).origin
+	if _place_w > 0.0:
+		_left_reach.position = on_gun.lerp(PLACE_HAND, smoothstep(0.0, 1.0, _place_w))
+		return
 	if _throw_w <= 0.0:
 		_left_reach.position = on_gun
 		return
@@ -898,7 +958,7 @@ func _square_up(delta: float) -> void:
 ## O resgate e a cena final desligam: quem manda é a animação. Com `fade` > 0 a força desce até 0 nesse tempo e só então
 ## cada camada desliga. Ligar volta tudo com força 1.
 func set_game_layers(on: bool, fade := 0.0) -> void:
-	var layers: Array[SkeletonModifier3D] = [ik, _stance, overlay, hand_grip]
+	var layers: Array[SkeletonModifier3D] = [ik, _stance, overlay, _crouch, hand_grip]
 	if _layers_tween != null:
 		_layers_tween.kill()
 		_layers_tween = null

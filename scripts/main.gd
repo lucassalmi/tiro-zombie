@@ -294,6 +294,7 @@ static func wants_rescue_arg(args: PackedStringArray) -> bool:
 func _clear_infected() -> void:
 	fx.marks.clear()
 	_clear_fire()
+	_clear_mines()
 	for z in get_tree().get_nodes_in_group("zombies"):
 		z.remove_from_group("zombies")
 		z.queue_free()
@@ -385,6 +386,7 @@ func start_rescue_test(corner := -1) -> void:
 ## Caiu o último da fase: paga, avisa e começa a esperar a loja.
 func _phase_done() -> void:
 	pending = 0
+	_pick_up_mines()
 	player.refill_for_phase()
 	var finished := campaign.phase - 1
 	shop_reward = shop.earn(finished)
@@ -447,6 +449,7 @@ func start_ending() -> void:
 		return
 	campaign.start_ending()
 	_clear_fire()
+	_clear_mines()
 	in_ending = true
 	arena.lighting.rain.sound.reset() # a cena final não tem chuva nem gotejar
 	hud.visible = false
@@ -483,6 +486,7 @@ func open_shop() -> void:
 	shop_open = true
 	fx.smoke.cut()
 	_clear_fire()
+	_pick_up_mines()
 	shop.stow(player.gear, player.gear_count)
 	player.gear = ""
 	player.gear_count = 0
@@ -796,26 +800,54 @@ func break_molotov(pos: Vector3) -> void:
 		Molotov.FIRE_SOLDIER_DPS, Molotov.FIRE_AFTERBURN)
 	world.add_child(pool)
 
-func explode(pos: Vector3) -> void:
+## Há lugar para uma mina em `at`? Dentro da arena, fora das peças e dos poços.
+func can_place_mine(at: Vector3) -> bool:
+	var edge := ArenaLayout.HALF_SIZE - 0.2
+	return absf(at.x) < edge and absf(at.z) < edge and not ArenaLayout.is_blocked(at, MineModel.DIAMETER / 2.0)
+
+func place_mine(at: Vector3) -> void:
+	var m := Mine.new()
+	m.main = self
+	m.position = Vector3(at.x, 0.0, at.z)
+	world.add_child(m)
+
+## Some com as minas sem explodir (troca de fase e cena final).
+func _clear_mines() -> void:
+	for m in get_tree().get_nodes_in_group(Mine.GROUP):
+		m.remove_from_group(Mine.GROUP)
+		m.queue_free()
+
+## Fim da fase: o que ficou no chão volta para o soldado.
+func _pick_up_mines() -> void:
+	player.gear_count += get_tree().get_nodes_in_group(Mine.GROUP).size()
+	_clear_mines()
+
+## Explosão de granada ou de mina (`boss_share`: quanto dela o boss leva; abaixo de 1 não o interrompe).
+func explode(pos: Vector3, boss_share := 1.0) -> void:
 	fx.explosion(pos)
 	sfx.play("explosion", 0.0, 0.1)
 	var d_player := pos.distance_to(player.global_position)
 	shake(clamp(1.1 - d_player / 25.0, 0.3, 1.0))
 	for group in ["zombies", "bosses"]:
 		for body in get_tree().get_nodes_in_group(group):
-			_blast(body, pos)
+			_blast(body, pos, boss_share)
 	if d_player < 4.0 and not player.dead and campaign.state != "won": # depois de ganhar, nada tira a vitória
 		player.take_damage(45.0 * (1.0 - d_player / 4.0))
 
 ## A explosão num infectado ou num boss: mais dano e empurrão quanto mais perto.
-func _blast(body: Node3D, pos: Vector3) -> void:
+func _blast(body: Node3D, pos: Vector3, boss_share: float) -> void:
 	var d := body.global_position.distance_to(pos)
 	if d >= BLAST_RADIUS:
 		return
 	var k := 1.0 - d / BLAST_RADIUS
 	var push := body.global_position - pos
 	push.y = 0.0
-	body.explode_damage(70.0 + 200.0 * k, push.normalized() * (2.0 + 9.0 * k))
+	var amount := 70.0 + 200.0 * k
+	var shove := push.normalized() * (2.0 + 9.0 * k)
+	if body is Boss:
+		body.explode_damage(amount * boss_share, shove, boss_share >= 1.0)
+	else:
+		body.explode_damage(amount, shove)
 
 # ---------------- fim de jogo ----------------
 
